@@ -423,4 +423,60 @@ describe('StockSimulatorModal — aparelho fictício e troca com vários aparelh
 
     expect(screen.getByPlaceholderText('iPhone 16 Pro Max 256GB')).toBeInTheDocument();
   });
+
+  describe('reservar com esta simulação', () => {
+    const reserveButtonName = 'Reservar com esta simulação';
+    const renderWithReserve = (item: StockItem = stockItem, onReserve?: ReturnType<typeof vi.fn>) => render(
+      <StockSimulatorModal
+        open
+        onClose={vi.fn()}
+        item={item}
+        simulatorTradeInValues={tradeInValues}
+        simulatorTradeInAdjustments={tradeInAdjustments}
+        cardFeeSettings={DEFAULT_CARD_FEE_SETTINGS}
+        onReserve={onReserve}
+      />,
+    );
+
+    it('leva o aparelho e a troca com o valor final, sem levar a entrada simulada', async () => {
+      const user = userEvent.setup();
+      const onReserve = vi.fn();
+      renderWithReserve(stockItem, onReserve);
+
+      await user.selectOptions(screen.getByLabelText('Modelo do trade-in'), 'iPhone 15 Pro Max');
+      await user.selectOptions(screen.getByLabelText('Armazenamento'), '256GB');
+      await user.clear(screen.getByLabelText('Valor final recebido'));
+      await user.type(screen.getByLabelText('Valor final recebido'), '2400');
+      expect(screen.queryByRole('button', { name: reserveButtonName })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: /Continuar/i }));
+      await user.click(screen.getByRole('button', { name: reserveButtonName }));
+
+      expect(onReserve).toHaveBeenCalledTimes(1);
+      const [item, tradeIns] = onReserve.mock.calls[0];
+      expect(item.id).toBe('stock-1');
+      expect(tradeIns).toEqual([expect.objectContaining({ label: 'iPhone 15 Pro Max 256GB', receivedValue: 2400 })]);
+    });
+
+    it('não aparece para aparelho já reservado', async () => {
+      const user = userEvent.setup();
+      renderWithReserve({ ...stockItem, status: StockStatus.RESERVED }, vi.fn());
+      await user.click(screen.getByRole('button', { name: /Continuar/i }));
+      expect(screen.queryByRole('button', { name: reserveButtonName })).not.toBeInTheDocument();
+    });
+
+    it('não aparece para quem não pode reservar', async () => {
+      const user = userEvent.setup();
+      renderWithReserve();
+      await user.click(screen.getByRole('button', { name: /Continuar/i }));
+      expect(screen.queryByRole('button', { name: reserveButtonName })).not.toBeInTheDocument();
+    });
+
+    it('não aparece na simulação livre, mesmo partindo de um aparelho do estoque', async () => {
+      const user = userEvent.setup();
+      renderWithReserve(stockItem, vi.fn());
+      await user.click(screen.getByRole('tab', { name: 'Outro aparelho' }));
+      await user.click(screen.getByRole('button', { name: /Continuar/i }));
+      expect(screen.queryByRole('button', { name: reserveButtonName })).not.toBeInTheDocument();
+    });
+  });
 });

@@ -4,7 +4,7 @@ import Modal from './ui/Modal';
 import IOSButton from './ui/IOSButton';
 import { Combobox } from './ui/Combobox';
 import { getCpfOrCnpjLabel, maskPhoneInput } from '../utils/inputMasks';
-import { Customer, StockItem, StockReservation, StockReservationInput } from '../types';
+import { Customer, ReservationTradeIn, StockItem, StockReservation, StockReservationInput } from '../types';
 import { toReservationCalendarDay } from '../utils/reservations';
 import {
   DEFAULT_RESERVATION_MESSAGE_TEMPLATE,
@@ -18,7 +18,7 @@ import {
   ReservationPaymentFields,
   depositDraftsFromReservation,
   depositPartsFromDrafts,
-  tradeInDraftFromReservation,
+  tradeInDraftFrom,
   tradeInFromDraft,
   validatePaymentDrafts,
   type DepositDraft,
@@ -47,6 +47,8 @@ interface StockReservationModalProps {
   open: boolean;
   stockItem?: StockItem | null;
   initialReservation?: StockReservation | null;
+  /** Troca já combinada (ex.: na simulação) para uma reserva NOVA; editável. */
+  initialTradeIn?: ReservationTradeIn | null;
   customers?: Customer[];
   customerToSelectId?: string | null;
   isSaving?: boolean;
@@ -90,6 +92,7 @@ export const StockReservationModal: React.FC<StockReservationModalProps> = ({
   open,
   stockItem,
   initialReservation,
+  initialTradeIn = null,
   customers = [],
   customerToSelectId,
   isSaving = false,
@@ -108,7 +111,7 @@ export const StockReservationModal: React.FC<StockReservationModalProps> = ({
   const [customerPhone, setCustomerPhone] = useState('');
   const [expiresAt, setExpiresAt] = useState('');
   const [deposits, setDeposits] = useState<DepositDraft[]>(() => depositDraftsFromReservation(null));
-  const [tradeIn, setTradeIn] = useState<TradeInDraft>(() => tradeInDraftFromReservation(null));
+  const [tradeIn, setTradeIn] = useState<TradeInDraft>(() => tradeInDraftFrom(null));
   const [notes, setNotes] = useState('');
   const [errors, setErrors] = useState<PaymentFieldErrors>({});
   const [sendMessage, setSendMessage] = useState(true);
@@ -130,18 +133,28 @@ export const StockReservationModal: React.FC<StockReservationModalProps> = ({
     setSelectedCustomerId(matchingCustomer?.id || (initialName ? manualReservationCustomerId : ''));
     setCustomerName(initialName);
     setCustomerPhone(initialPhone);
+  }, [customers, initialReservation, open]);
+
+  // Separado do cliente de propósito: cadastrar um cliente muda `customers` e não
+  // pode apagar a troca nem os sinais já preenchidos.
+  useEffect(() => {
+    if (!open) return;
     setExpiresAt(toDateInputValue(initialReservation?.expiresAt));
     setDeposits(depositDraftsFromReservation(initialReservation));
-    setTradeIn(tradeInDraftFromReservation(initialReservation));
+    setTradeIn(tradeInDraftFrom(initialReservation ? initialReservation.tradeIn : initialTradeIn));
     setNotes(initialReservation?.notes || '');
     setErrors({});
+  }, [initialReservation, initialTradeIn, open]);
+
+  useEffect(() => {
+    if (!open) return;
     setMessageDraft(messageTemplate?.trim() ? messageTemplate : DEFAULT_RESERVATION_MESSAGE_TEMPLATE);
     // Numa reserva NOVA o envio vem marcado (é o fim do cadastro que o cliente espera).
     // Ao EDITAR uma reserva já existente ele começa desmarcado: reenviar "sua reserva
     // foi concluída" a cada ajuste de observação seria spam.
     setSendMessage(!initialReservation && messageSendByDefault !== false);
     setTemplateFeedback('');
-  }, [customers, initialReservation, messageSendByDefault, messageTemplate, open]);
+  }, [initialReservation, messageSendByDefault, messageTemplate, open]);
 
   useEffect(() => {
     if (!open || !customerToSelectId) return;

@@ -1,3 +1,4 @@
+import type React from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -370,5 +371,49 @@ describe('StockReservationModal', () => {
     expect(phoneInput).toHaveAttribute('aria-invalid', 'true');
     expect(phoneInput).toHaveAccessibleDescription('Informe o telefone da reserva.');
     expect(onSave).not.toHaveBeenCalled();
+  });
+
+  describe('troca vinda da simulação', () => {
+    const simulatedTradeIn = { description: 'iPhone 11 64GB', value: 2400 };
+    const renderSimulated = (extra: Partial<React.ComponentProps<typeof StockReservationModal>> = {}) => (
+      <StockReservationModal
+        open
+        stockItem={{ ...stockItem, sellPrice: 8000 }}
+        initialTradeIn={simulatedTradeIn}
+        customers={customers}
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+        {...extra}
+      />
+    );
+
+    it('8.000 com troca de 2.400 e sinal de 150 deixa R$ 5.450 na tela e na mensagem', async () => {
+      const user = userEvent.setup();
+      render(renderSimulated());
+
+      expect(screen.getByLabelText('Aparelho da troca')).toHaveValue('iPhone 11 64GB');
+      expect(screen.getByLabelText('Sinal')).toHaveValue('');
+      await user.type(screen.getByLabelText('Sinal'), '15000');
+      await user.selectOptions(screen.getByLabelText('Forma do sinal'), 'Pix');
+
+      expect(screen.getByLabelText('Resumo do pagamento')).toHaveTextContent('R$ 5.450,00');
+      const preview = screen.getByTestId('reservation-message-preview');
+      expect(preview).toHaveTextContent('Seu iPhone 11 64GB na troca: R$ 2.400,00');
+      expect(preview).toHaveTextContent('R$ 5.450,00');
+    });
+
+    it('mantém troca e sinal quando um cliente é cadastrado no meio da reserva', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(renderSimulated());
+      await user.type(screen.getByLabelText('Sinal'), '15000');
+      await user.type(screen.getByLabelText('Aparelho da troca'), ' Preto');
+
+      const newCustomer = { ...customers[0], id: 'cust-new', name: 'CLIENTE NOVO' };
+      rerender(renderSimulated({ customers: [...customers, newCustomer], customerToSelectId: 'cust-new' }));
+
+      expect(screen.getByRole('combobox', { name: 'Cliente' })).toHaveTextContent('CLIENTE NOVO');
+      expect(screen.getByLabelText('Aparelho da troca')).toHaveValue('iPhone 11 64GB Preto');
+      expect(screen.getByLabelText('Sinal')).toHaveDisplayValue(/150,00/);
+    });
   });
 });

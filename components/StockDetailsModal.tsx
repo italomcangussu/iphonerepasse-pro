@@ -15,6 +15,7 @@ import {
   resolveReservationSellerName
 } from '../utils/reservations';
 import { DEFAULT_CARD_FEE_SETTINGS } from '../utils/cardFees';
+import type { SimulatedTradeIn } from '../lib/reservationTradeIn';
 import { StockSimulatorModal } from './StockSimulatorModal';
 import { supportsDeviceRam } from './stock-form/stockDeviceOptions';
 import { fetchMediaFiles, fileNameFromUrl, safeBaseName, selectShareMediaUrls, usePreparedShareFiles } from '../utils/stockShareMedia';
@@ -28,6 +29,7 @@ interface StockDetailsModalProps {
   onEditReservation?: () => void;
   onReleaseReservation?: () => void;
   onSellReserved?: () => void;
+  onReserveWithSimulation?: (item: StockItem, tradeIns: SimulatedTradeIn[]) => void;
   isSendingToSale?: boolean;
   isReturningToStock?: boolean;
   isReleasingReservation?: boolean;
@@ -74,6 +76,7 @@ export const StockDetailsModal: React.FC<StockDetailsModalProps> = ({
   onEditReservation,
   onReleaseReservation,
   onSellReserved,
+  onReserveWithSimulation,
   isSendingToSale = false,
   isReturningToStock = false,
   isReleasingReservation = false,
@@ -668,6 +671,7 @@ export const StockDetailsModal: React.FC<StockDetailsModalProps> = ({
         simulatorTradeInValues={simulatorTradeInValues}
         simulatorTradeInAdjustments={simulatorTradeInAdjustments}
         cardFeeSettings={cardFeeSettings}
+        onReserve={onReserveWithSimulation}
       />
 
       <Modal

@@ -37,9 +37,9 @@ export const depositDraftsFromReservation = (reservation?: StockReservation | nu
   return parts.map((part) => ({ key: nextDraftKey(), amount: formatDraftAmount(part.amount), method: part.method || '' }));
 };
 
-export const tradeInDraftFromReservation = (reservation?: StockReservation | null): TradeInDraft => ({
-  description: reservation?.tradeIn?.description || '',
-  value: formatDraftAmount(reservation?.tradeIn?.value),
+export const tradeInDraftFrom = (tradeIn?: ReservationTradeIn | null): TradeInDraft => ({
+  description: tradeIn?.description || '',
+  value: formatDraftAmount(tradeIn?.value),
 });
 
 const parseDraftAmount = (value: string): number | null => {

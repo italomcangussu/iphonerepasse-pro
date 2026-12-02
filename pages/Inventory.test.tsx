@@ -78,10 +78,12 @@ vi.mock('../components/StockFormModal', () => ({
 vi.mock('../components/StockReservationModal', () => ({
   StockReservationModal: ({
     open,
+    initialTradeIn,
     onSave,
     onRequestCreateCustomer,
   }: {
     open: boolean;
+    initialTradeIn?: { description: string; value: number } | null;
     onSave: (input: any, message: any) => Promise<void> | void;
     onRequestCreateCustomer?: () => void;
   }) => {
@@ -97,6 +99,7 @@ vi.mock('../components/StockReservationModal', () => ({
     const message = { content: 'Olá Cliente Reserva! Sua reserva foi concluída.', template: '{{cliente}}' };
     return (
       <div role="dialog" aria-label="Reservar aparelho">
+        <p>{initialTradeIn ? `Troca ${initialTradeIn.description} = ${initialTradeIn.value}` : 'Sem troca'}</p>
         <button type="button" onClick={onRequestCreateCustomer}>
           Cadastrar cliente da reserva
         </button>
@@ -117,8 +120,12 @@ vi.mock('../components/StockDetailsModal', () => ({
     onEditReservation,
     onSellReserved,
     onReleaseReservation,
+    onReserveWithSimulation,
+    item,
   }: {
     open?: boolean;
+    item?: unknown;
+    onReserveWithSimulation?: (item: any, tradeIns: Array<{ label: string; receivedValue: number }>) => void;
     onEditReservation?: () => void;
     onSellReserved?: () => void;
     onReleaseReservation?: () => void;
@@ -132,6 +139,14 @@ vi.mock('../components/StockDetailsModal', () => ({
       {onSellReserved && (
         <button type="button" onClick={onSellReserved}>
           Vender reservado
+        </button>
+      )}
+      {onReserveWithSimulation && (
+        <button
+          type="button"
+          onClick={() => onReserveWithSimulation(item, [{ label: 'iPhone 11 64GB', receivedValue: 2400 }])}
+        >
+          Reservar com esta simulação
         </button>
       )}
       {onReleaseReservation && (
@@ -1244,6 +1259,33 @@ describe('Inventory table columns', () => {
     expect(screen.queryByRole('menuitem', { name: 'Editar' })).not.toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Reservar' })).not.toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Ver detalhes' })).toBeInTheDocument();
+  });
+
+  it('carries the simulated trade-in to the reservation and forgets it on the next one', async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><Inventory /></MemoryRouter>);
+
+    await user.click(screen.getByText('iPhone 16'));
+    await user.click(await screen.findByRole('button', { name: 'Reservar com esta simulação' }));
+
+    expect(screen.getByRole('dialog', { name: 'Reservar aparelho' })).toHaveTextContent('Troca iPhone 11 64GB = 2400');
+    expect(screen.queryByRole('dialog', { name: 'Detalhes do aparelho' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Salvar reserva sem mensagem mock' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Reservar aparelho' })).not.toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: 'Disponíveis' }));
+    await user.click(screen.getByRole('button', { name: /Reservar iPhone 14/i }));
+    expect(screen.getByRole('dialog', { name: 'Reservar aparelho' })).toHaveTextContent('Sem troca');
+  });
+
+  it('does not offer the reservation from a simulation without the reservation permission', async () => {
+    const user = userEvent.setup();
+    usePermissionsMock.mockReturnValue({ can: vi.fn((key: string) => key !== 'inventory_reserve') });
+    render(<MemoryRouter><Inventory /></MemoryRouter>);
+
+    await user.click(screen.getByText('iPhone 16'));
+    expect(await screen.findByRole('dialog', { name: 'Detalhes do aparelho' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reservar com esta simulação' })).not.toBeInTheDocument();
   });
 
   it('filters by storage tap on top of the search and clears it with "Limpar filtros"', async () => {

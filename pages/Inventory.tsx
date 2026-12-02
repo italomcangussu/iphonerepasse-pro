@@ -7,7 +7,7 @@ import { AlertTriangle, Battery, Calculator, Copy, Edit, Instagram, MessageCircl
 import { useToast } from '../components/ui/ToastProvider';
 import { useAsyncHandler } from '../hooks/useAsyncHandler';
 import { useData } from '../services/dataContext';
-import { Condition, Customer, PaymentMethod, StockItem, StockStatus } from '../types';
+import { Condition, Customer, PaymentMethod, ReservationTradeIn, StockItem, StockStatus } from '../types';
 import { StockFormModal } from '../components/StockFormModal';
 import { StockReservationModal } from '../components/StockReservationModal';
 import { AddCustomerModal } from '../components/AddCustomerModal';
@@ -45,6 +45,7 @@ import {
   type ShareChannel
 } from './inventory/inventoryViewModel';
 import ShareStockSheet from './inventory/ShareStockSheet';
+import { reservationTradeInFromSimulation, type SimulatedTradeIn } from '../lib/reservationTradeIn';
 import { releaseReservationFromPdvDraft, writePdvDraft } from './pdv/pdvDraft';
 
 export { buildStockShareText } from './inventory/inventoryViewModel';
@@ -101,6 +102,7 @@ const Inventory: React.FC = () => {
   const [selectedEditItem, setSelectedEditItem] = useState<StockItem | undefined>(undefined);
   const [selectedDetailItem, setSelectedDetailItem] = useState<StockItem | undefined>(undefined);
   const [selectedReservationItem, setSelectedReservationItem] = useState<StockItem | undefined>(undefined);
+  const [reservationInitialTradeIn, setReservationInitialTradeIn] = useState<ReservationTradeIn | null>(null);
   const { isOpen: isDetailsOpen, open: openDetails, close: closeDetails } = useDisclosure();
   const { isOpen: isReservationModalOpen, open: openReservationModal, close: closeReservationModal } = useDisclosure();
   const { isOpen: isCustomerModalOpen, open: openCustomerModal, close: closeCustomerModal } = useDisclosure();
@@ -483,13 +485,29 @@ const Inventory: React.FC = () => {
   const openReserveModal = (item: StockItem) => {
     if (!canManageReservations) return;
     setReservationCustomerToSelectId(null);
+    setReservationInitialTradeIn(null);
     setSelectedReservationItem(item);
     openReservationModal();
+  };
+
+  const reserveWithSimulation = (item: StockItem, tradeIns: SimulatedTradeIn[]) => {
+    // A simulação pode ter ficado aberta enquanto outro vendedor reservava ou vendia.
+    const currentItem = stock.find((entry) => entry.id === item.id);
+    if (currentItem?.status !== StockStatus.AVAILABLE) {
+      toast.error('Este aparelho não está mais disponível para reserva.');
+      return;
+    }
+    setIsSimulatorOpen(false);
+    closeDetails();
+    setSelectedDetailItem(undefined);
+    openReserveModal(currentItem);
+    setReservationInitialTradeIn(reservationTradeInFromSimulation(tradeIns));
   };
 
   const handleCloseReservationModal = () => {
     if (isSavingReservation) return;
     closeReservationModal();
+    setReservationInitialTradeIn(null);
     setReservationCustomerToSelectId(null);
     setSelectedReservationItem(undefined);
   };
@@ -571,6 +589,7 @@ const Inventory: React.FC = () => {
         await sendReservationConfirmation(selectedReservationItem, input, message.content);
       }
       closeReservationModal();
+      setReservationInitialTradeIn(null);
       closeDetails();
       setReservationCustomerToSelectId(null);
       setSelectedReservationItem(undefined);
@@ -1482,6 +1501,7 @@ const Inventory: React.FC = () => {
             simulatorTradeInValues={simulatorTradeInValues}
             simulatorTradeInAdjustments={simulatorTradeInAdjustments}
             cardFeeSettings={cardFeeSettings}
+            onReserve={canManageReservations ? reserveWithSimulation : undefined}
           />
         )}
 
@@ -1494,6 +1514,7 @@ const Inventory: React.FC = () => {
             simulatorTradeInValues={simulatorTradeInValues}
             simulatorTradeInAdjustments={simulatorTradeInAdjustments}
             cardFeeSettings={cardFeeSettings}
+            onReserveWithSimulation={canManageReservations ? reserveWithSimulation : undefined}
             onSendToSale={handleSendToSale}
             isSendingToSale={isSendingToSale}
             onEditReservation={
@@ -1539,6 +1560,7 @@ const Inventory: React.FC = () => {
             open={isReservationModalOpen}
             stockItem={selectedReservationItem}
             initialReservation={selectedReservationItem?.reservation || null}
+            initialTradeIn={reservationInitialTradeIn}
             customers={reservationCustomers}
             customerToSelectId={reservationCustomerToSelectId}
             isSaving={isSavingReservation}

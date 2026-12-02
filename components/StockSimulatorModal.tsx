@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useMemo, useState } from 'react';
-import { Copy, MessageCircle, Plus, Smartphone, Sparkles, Trash2 } from 'lucide-react';
+import { BookmarkCheck, Copy, MessageCircle, Plus, Smartphone, Sparkles, Trash2 } from 'lucide-react';
 import Modal from './ui/Modal';
 import IOSButton from './ui/IOSButton';
 import { useToast } from './ui/ToastProvider';
@@ -9,8 +9,10 @@ import {
   SimulatorTradeInAdjustment,
   SimulatorTradeInValue,
   StockItem,
+  StockStatus,
 } from '../types';
 import { DEFAULT_CARD_FEE_SETTINGS } from '../utils/cardFees';
+import type { SimulatedTradeIn } from '../lib/reservationTradeIn';
 import { useTradeInDrafts, type TradeInDraftView } from '../hooks/useTradeInDrafts';
 import {
   calculateSimulatorQuote,
@@ -37,6 +39,8 @@ type StockSimulatorModalProps = {
   simulatorTradeInValues?: SimulatorTradeInValue[];
   simulatorTradeInAdjustments?: SimulatorTradeInAdjustment[];
   cardFeeSettings?: CardFeeSettings;
+  /** Leva o aparelho e as trocas da simulação para a reserva. Sem ele, o botão não aparece. */
+  onReserve?: (item: StockItem, tradeIns: SimulatedTradeIn[]) => void;
 };
 
 const buildStockLabel = (item: StockItem | null | undefined) => !item ? '' : [item.model, item.capacity, item.color].filter(Boolean).join(' ');
@@ -120,6 +124,7 @@ export const StockSimulatorModal: React.FC<StockSimulatorModalProps> = ({
   simulatorTradeInValues = [],
   simulatorTradeInAdjustments = [],
   cardFeeSettings = DEFAULT_CARD_FEE_SETTINGS,
+  onReserve,
 }) => {
   const toast = useToast();
   const simulatorMessageLabelId = useId();
@@ -434,6 +439,14 @@ export const StockSimulatorModal: React.FC<StockSimulatorModalProps> = ({
     );
   };
 
+  const reservableItem = onReserve
+    && activeStep !== 'dados'
+    && desiredMode === 'stock'
+    && simulatorQuote.ok
+    && selectedStockItem?.status === StockStatus.AVAILABLE
+    ? selectedStockItem
+    : null;
+
   const footer = (
     <div className="grid gap-2 sm:flex sm:items-center sm:justify-between">
       <div className={`grid gap-2 ${activeStep !== 'dados' ? 'grid-cols-2' : 'grid-cols-1 justify-items-start'} sm:flex`}>
@@ -451,6 +464,16 @@ export const StockSimulatorModal: React.FC<StockSimulatorModalProps> = ({
         </IOSButton>
       </div>
       <div className="grid gap-2 sm:flex sm:justify-end">
+        {reservableItem && (
+          <IOSButton
+            variant="secondary"
+            onClick={() => onReserve?.(reservableItem, simulatorQuote.summary.tradeIns)}
+            leftIcon={<BookmarkCheck size={16} />}
+            className="order-last w-full justify-center sm:order-none sm:w-auto"
+          >
+            Reservar com esta simulação
+          </IOSButton>
+        )}
         {activeStep === 'dados' && (
           <IOSButton variant="primary" onClick={continueFromDados} className="w-full justify-center sm:w-auto">
             Continuar
