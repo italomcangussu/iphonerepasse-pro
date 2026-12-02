@@ -139,3 +139,9 @@ Uma entrada por sessão: data, o que mudou no contexto e por quê.
 - Tarefa: `utils/productSearch.ts` busca por termos (geração, capacidade, variante, cor PT/EN, IMEI) em Estoque, Em uso, Garantias, PDV e Orçamentos.
 - Contexto: `CLAUDE.md` (Conventions, 1 linha). Mapas regenerados.
 - Banco: nada (sem migration nem edge function).
+
+## 2026-12-02 — Reservar pela simulação, filtro de armazenamento e trocas da reserva levadas ao PDV
+- Modo: tarefa. Orquestrador: Opus 5.5. Commits 38040d8..38eb3d4.
+- Tarefa: "Reservar com esta simulação" leva as trocas à reserva; filtro de armazenamento no estoque; trocas da reserva (vários aparelhos, até 10) levadas ao PDV em "Vender reservado".
+- Contexto: `CLAUDE.md` (linha de deploy manual + índice de reservas), `conhecimento/reservas.md`, `arquitetura.md` (1 fluxo). Pendências em `.fabuloso/pendencias.md`.
+- Banco: migration `20261202120000_reservation_trade_in_items` aplicada no remoto (função `private.reservation_trade_in_item`); nenhuma edge function.

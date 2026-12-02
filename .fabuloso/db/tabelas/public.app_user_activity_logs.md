@@ -1,5 +1,5 @@
 # public.app_user_activity_logs
-> tabela · RLS on · ~<100k linhas
+> tabela · RLS on · ~<1M linhas
 
 ## Colunas
 | Coluna | Tipo | Nulo | Padrão | Nota |

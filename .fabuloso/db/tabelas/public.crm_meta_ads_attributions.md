@@ -1,5 +1,5 @@
 # public.crm_meta_ads_attributions
-> tabela · RLS on · ~<1k linhas
+> tabela · RLS on · ~<10k linhas
 
 ## Colunas
 | Coluna | Tipo | Nulo | Padrão | Nota |

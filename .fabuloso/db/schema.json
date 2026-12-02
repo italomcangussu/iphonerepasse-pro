@@ -6,7 +6,7 @@
     "private",
     "public"
   ],
-  "ultima_migracao": "20261111120000",
+  "ultima_migracao": "20261202120000",
   "extensoes": [
     "pg_cron 1.6.4",
     "pg_stat_statements 1.11",
@@ -1228,7 +1228,7 @@
       "tipo": "r",
       "rls": true,
       "rls_forcado": false,
-      "linhas_est": "<100k",
+      "linhas_est": "<1M",
       "opcoes": null,
       "comentario": null,
       "acesso": {
@@ -15779,7 +15779,7 @@
       "tipo": "r",
       "rls": true,
       "rls_forcado": false,
-      "linhas_est": "<1k",
+      "linhas_est": "<10k",
       "opcoes": null,
       "comentario": null,
       "acesso": {
@@ -21574,7 +21574,7 @@
       "tipo": "r",
       "rls": true,
       "rls_forcado": false,
-      "linhas_est": "<1k",
+      "linhas_est": "<10k",
       "opcoes": null,
       "comentario": null,
       "acesso": {
@@ -28473,6 +28473,19 @@
       "security_definer": true,
       "search_path": "search_path=public",
       "volatilidade": "v",
+      "exec_anon": false,
+      "exec_authenticated": false,
+      "comentario": null
+    },
+    {
+      "nome": "private.reservation_trade_in_item",
+      "args": "p_item jsonb",
+      "retorno": "jsonb",
+      "linguagem": "plpgsql",
+      "tipo": "f",
+      "security_definer": false,
+      "search_path": "search_path=public",
+      "volatilidade": "i",
       "exec_anon": false,
       "exec_authenticated": false,
       "comentario": null

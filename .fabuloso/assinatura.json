@@ -1,7 +1,7 @@
 {
   "versao": 3,
-  "geradoEm": "2026-11-23T14:51:31.680Z",
-  "commit": "e18d2295",
+  "geradoEm": "2026-12-02T20:57:22.940Z",
+  "commit": "38eb3d45",
   "pastas": [
     "components",
     "components/auth",
@@ -71,8 +71,8 @@
     "utils"
   ],
   "agentmap": {
-    "arquivos": 827,
-    "sha": "e18d229",
+    "arquivos": 834,
+    "sha": "38eb3d4",
     "hubs": [
       "scripts/n8n/tool/patch-kit.mjs",
       "types.ts",

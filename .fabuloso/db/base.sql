@@ -1,6 +1,6 @@
 -- base.sql — DDL do schema remoto. Gerado por `fabuloso.mjs db`; não edite.
 -- É a base do banco de teste em PGlite (`fabuloso.mjs pg`): schema real do remoto + migrations locais pendentes.
---@@ meta {"versao":1,"postgres":"17.6","schemas":["private","public"],"extensoes":[{"nome":"pg_cron","schema":"pg_catalog"},{"nome":"pg_stat_statements","schema":"extensions"},{"nome":"pgcrypto","schema":"extensions"},{"nome":"supabase_vault","schema":"vault"},{"nome":"uuid-ossp","schema":"extensions"}],"papeis":["anon","authenticated","authenticator","cli_login_postgres","dashboard_user","pgbouncer","postgres","service_role","supabase_auth_admin","supabase_etl_admin","supabase_privileged_role","supabase_read_only_user","supabase_realtime_admin","supabase_replication_admin","supabase_storage_admin"],"migracoes":["20260211124957","20260215173500","20260215175000","20260215213000","20260215232000","20260215235900","20260216090000","20260216103000","20260216123000","20260216150000","20260217103000","20260415183000","20260416113000","20260416143000","20260416154712","20260416155315","20260416162000","20260416162500","20260416170000","20260416174500","20260416191500","20260416220000","20260416230000","20260416231005","20260416233000","20260416234500","20260417125800","20260417141000","20260417194000","20260418123000","20260419093000","20260423120000","20260423193000","20260424140000","20260424150500","20260424160000","20260427000000","20260427133537","20260427133613","20260427200000","20260427210000","20260427220000","20260428000000","20260429000000","20260501000000","20260501090000","20260501120000","20260501121000","20260501130000","20260504130000","20260505161000","20260506164000","20260511125000","20260511161000","20260512090000","20260512120000","20260513205700","20260514155038","20260514160527","20260517120000","20260522170000","20260522170800","20260522174438","20260522180000","20260528130000","20260528133000","20260528160809","20260528161909","20260529130000","20260529143000","20260529162000","20260529163500","20260529170000","20260529171500","20260529173000","20260529174000","20260529174500","20260529175500","20260530120000","20260603120000","20260605120000","20260605134001","20260610150000","20260610154500","20260610161000","20260610162000","20260610162500","20260610175934","20260611181129","20260612143000","20260612144500","20260613134500","20260613150000","20260614160000","20260615120000","20260618150801","20260620230000","20260623160000","20260626120000","20260626120500","20260628120000","20260628130410","20260628140000","20260630182641","20260701130000","20260705120000","20260706151306","20260706153746","20260706190511","20260707143741","20260708120000","20260708150000","20260708154341","20260709150921","20260709151958","20260709153400","20260709153855","20260709154413","20260709154855","20260709160000","20260709160207","20260709161802","20260709162311","20260709163219","20260718120000","20260720120000","20260723120000","20260723150000","20260727190000","20260727205026","20260729170000","20260803120000","20260803132923","20260822120000","20260825160000","20260825200000","20260911011922","20260911113452","20260911113505","20260911113527","20260921181308","20260927205115","20260928212451","20260929131000","20261015120000","20261015120100","20261019120000","20261023120000","20261024120000","20261101120000","20261101130000","20261109190000","20261110120000","20261110150000","20261110170000","20261111120000"]}
+--@@ meta {"versao":1,"postgres":"17.6","schemas":["private","public"],"extensoes":[{"nome":"pg_cron","schema":"pg_catalog"},{"nome":"pg_stat_statements","schema":"extensions"},{"nome":"pgcrypto","schema":"extensions"},{"nome":"supabase_vault","schema":"vault"},{"nome":"uuid-ossp","schema":"extensions"}],"papeis":["anon","authenticated","authenticator","cli_login_postgres","dashboard_user","pgbouncer","postgres","service_role","supabase_auth_admin","supabase_etl_admin","supabase_privileged_role","supabase_read_only_user","supabase_realtime_admin","supabase_replication_admin","supabase_storage_admin"],"migracoes":["20260211124957","20260215173500","20260215175000","20260215213000","20260215232000","20260215235900","20260216090000","20260216103000","20260216123000","20260216150000","20260217103000","20260415183000","20260416113000","20260416143000","20260416154712","20260416155315","20260416162000","20260416162500","20260416170000","20260416174500","20260416191500","20260416220000","20260416230000","20260416231005","20260416233000","20260416234500","20260417125800","20260417141000","20260417194000","20260418123000","20260419093000","20260423120000","20260423193000","20260424140000","20260424150500","20260424160000","20260427000000","20260427133537","20260427133613","20260427200000","20260427210000","20260427220000","20260428000000","20260429000000","20260501000000","20260501090000","20260501120000","20260501121000","20260501130000","20260504130000","20260505161000","20260506164000","20260511125000","20260511161000","20260512090000","20260512120000","20260513205700","20260514155038","20260514160527","20260517120000","20260522170000","20260522170800","20260522174438","20260522180000","20260528130000","20260528133000","20260528160809","20260528161909","20260529130000","20260529143000","20260529162000","20260529163500","20260529170000","20260529171500","20260529173000","20260529174000","20260529174500","20260529175500","20260530120000","20260603120000","20260605120000","20260605134001","20260610150000","20260610154500","20260610161000","20260610162000","20260610162500","20260610175934","20260611181129","20260612143000","20260612144500","20260613134500","20260613150000","20260614160000","20260615120000","20260618150801","20260620230000","20260623160000","20260626120000","20260626120500","20260628120000","20260628130410","20260628140000","20260630182641","20260701130000","20260705120000","20260706151306","20260706153746","20260706190511","20260707143741","20260708120000","20260708150000","20260708154341","20260709150921","20260709151958","20260709153400","20260709153855","20260709154413","20260709154855","20260709160000","20260709160207","20260709161802","20260709162311","20260709163219","20260718120000","20260720120000","20260723120000","20260723150000","20260727190000","20260727205026","20260729170000","20260803120000","20260803132923","20260822120000","20260825160000","20260825200000","20260911011922","20260911113452","20260911113505","20260911113527","20260921181308","20260927205115","20260928212451","20260929131000","20261015120000","20261015120100","20261019120000","20261023120000","20261024120000","20261101120000","20261101130000","20261109190000","20261110120000","20261110150000","20261110170000","20261111120000","20261202120000"]}
 --@@ 10 schema private
 create schema if not exists private;
 --@@ 30 sequencia public.app_user_activity_logs_id_seq
@@ -2232,6 +2232,42 @@ begin
     perform private.mirror_primary_membership(v_follower.tenant_id, new.user_id, new.role);
   end loop;
   return new;
+end;
+$function$;
+--@@ 45 funcao private.reservation_trade_in_item(p_item jsonb)
+CREATE OR REPLACE FUNCTION private.reservation_trade_in_item(p_item jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_model text := nullif(btrim(coalesce(p_item ->> 'model', '')), '');
+  v_value numeric(10,2) := coalesce(nullif(p_item ->> 'value', '')::numeric(10,2), 0);
+  v_adjustments jsonb := '[]'::jsonb;
+begin
+  if v_model is null then
+    raise exception 'Informe o aparelho da troca.';
+  end if;
+  if v_value < 0 then
+    raise exception 'Valor da troca invalido.';
+  end if;
+  if jsonb_typeof(p_item -> 'adjustments') = 'array' then
+    select coalesce(jsonb_agg(jsonb_build_object(
+             'label', btrim(adjustment ->> 'label'),
+             'amount', coalesce(nullif(adjustment ->> 'amount', '')::numeric(10,2), 0)
+           ) order by position), '[]'::jsonb)
+      into v_adjustments
+      from jsonb_array_elements(p_item -> 'adjustments') with ordinality as entry(adjustment, position)
+     where nullif(btrim(coalesce(adjustment ->> 'label', '')), '') is not null;
+  end if;
+  return jsonb_strip_nulls(jsonb_build_object(
+    'model', v_model,
+    'capacity', nullif(btrim(coalesce(p_item ->> 'capacity', '')), ''),
+    'color', nullif(btrim(coalesce(p_item ->> 'color', '')), ''),
+    'value', v_value,
+    'adjustments', nullif(v_adjustments, '[]'::jsonb)
+  ));
 end;
 $function$;
 --@@ 45 funcao private.stock_item_is_transferable(p_item stock_items)
@@ -8662,12 +8698,30 @@ CREATE OR REPLACE FUNCTION public.reservation_payload_trade_in(p_payload jsonb)
  SET search_path TO 'public'
 AS $function$
 declare
-  v_description text := nullif(btrim(coalesce(p_payload -> 'tradeIn' ->> 'description', '')), '');
-  v_value numeric(10,2) := nullif(p_payload -> 'tradeIn' ->> 'value', '')::numeric(10,2);
+  v_trade_in jsonb := p_payload -> 'tradeIn';
+  v_description text;
+  v_value numeric(10,2);
+  v_items jsonb;
 begin
-  if jsonb_typeof(p_payload -> 'tradeIn') is distinct from 'object' then
+  if jsonb_typeof(v_trade_in) is distinct from 'object' then
     return null;
   end if;
+  v_description := nullif(btrim(coalesce(v_trade_in ->> 'description', '')), '');
+
+  if jsonb_typeof(v_trade_in -> 'items') = 'array' and jsonb_array_length(v_trade_in -> 'items') > 0 then
+    if jsonb_array_length(v_trade_in -> 'items') > 10 then
+      raise exception 'Reserva aceita no maximo 10 aparelhos na troca.';
+    end if;
+    select jsonb_agg(private.reservation_trade_in_item(item) order by position)
+      into v_items
+      from jsonb_array_elements(v_trade_in -> 'items') with ordinality as entry(item, position);
+    select sum((item ->> 'value')::numeric), coalesce(v_description, string_agg(item ->> 'model', ' + ' order by position))
+      into v_value, v_description
+      from jsonb_array_elements(v_items) with ordinality as entry(item, position);
+    return jsonb_build_object('description', v_description, 'value', v_value, 'items', v_items);
+  end if;
+
+  v_value := nullif(v_trade_in ->> 'value', '')::numeric(10,2);
   if v_value is not null and v_value < 0 then
     raise exception 'Valor da troca invalido.';
   end if;
@@ -14487,6 +14541,8 @@ revoke all on routine private.ensure_tenant_seller(uuid,uuid) from public, anon,
 revoke all on routine private.mirror_primary_membership(uuid,uuid,text) from public, anon, authenticated, service_role;
 --@@ 89 revoke-funcao private.propagate_primary_membership()
 revoke all on routine private.propagate_primary_membership() from public, anon, authenticated, service_role;
+--@@ 89 revoke-funcao private.reservation_trade_in_item(jsonb)
+revoke all on routine private.reservation_trade_in_item(jsonb) from public, anon, authenticated, service_role;
 --@@ 89 revoke-funcao private.stock_sale_prices(jsonb,text[])
 revoke all on routine private.stock_sale_prices(jsonb,text[]) from public, anon, authenticated, service_role;
 --@@ 89 revoke-funcao private.tenant_fill()

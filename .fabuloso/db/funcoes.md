@@ -1,5 +1,5 @@
 # Funções
-> 216 funções nos schemas private, public. Corpo completo sob demanda: `select pg_get_functiondef('<schema.nome>(<args>)'::regprocedure)`.
+> 217 funções nos schemas private, public. Corpo completo sob demanda: `select pg_get_functiondef('<schema.nome>(<args>)'::regprocedure)`.
 
 | Função | Argumentos | Retorno | Ling. | Segurança | anon | Nota |
 |---|---|---|---|---|---|---|
@@ -31,6 +31,7 @@
 | private.normalize_birth_day_month | `p_value text` | `text` | plpgsql | invoker | sim |  |
 | private.primary_tenant_id | — | `uuid` | sql | invoker | sim |  |
 | private.propagate_primary_membership | — | `trigger` | plpgsql | DEFINER | não |  |
+| private.reservation_trade_in_item | `p_item jsonb` | `jsonb` | plpgsql | invoker | não |  |
 | private.stock_item_is_transferable | `p_item stock_items` | `boolean` | sql | DEFINER | sim |  |
 | private.stock_sale_prices | `p_sale jsonb, p_item_ids text[]` | `jsonb` | plpgsql | invoker | não |  |
 | private.store_visible | `p_store_id text` | `boolean` | sql | DEFINER | sim |  |

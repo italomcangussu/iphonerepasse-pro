@@ -30,6 +30,8 @@ Edge-function (Deno) tests are excluded from Vitest. There is also a Node-enviro
 
 Smoke tests (Playwright + migration/severity checks): `npm run smoke:run` (or `smoke:test`, `smoke:migrations`, `smoke:severity` individually).
 
+Publicação do front: o `git push` NÃO publica (o GitHub não tem webhook, workflow nem deploy); o deploy é manual no painel do Easypanel (serviço `stc-iphonerepasse`). Depois do push, avise que falta publicar.
+
 ## Environment
 
 `.env.local` must define `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (see [services/supabase.ts](services/supabase.ts)). `GEMINI_API_KEY` is wired into `process.env.API_KEY` by Vite. Push/PWA and CRM origin vars are in [.env.example](.env.example). Edge functions read their own secrets from `supabase/functions/.env`.
@@ -56,7 +58,7 @@ Two layers gate the UI:
 - Orçamentos do PDV: .fabuloso/conhecimento/pdv-orcamentos.md — leia antes de mexer em `pages/pdv/quote/`, `services/quotesApi.ts` ou `pdv_quotes`.
 - Máscaras de campos: .fabuloso/conhecimento/mascaras.md — leia antes de criar campo de dinheiro, telefone ou documento digitado (`utils/inputMasks.ts`).
 - Financeiro: .fabuloso/conhecimento/financeiro.md — leia antes de mexer em `pages/Finance.tsx`, `pages/finance/` ou `lib/finance/accountSummary.ts`.
-- Reservas de estoque: .fabuloso/conhecimento/reservas.md — leia antes de mexer em `StockReservationModal`, `components/reservation/`, `lib/reservationDeposits.ts`, `reserve_stock_item`/`release_stock_reservation` ou `stock_reservations`.
+- Reservas de estoque: .fabuloso/conhecimento/reservas.md — leia antes de mexer em `StockReservationModal`, `StockSimulatorModal` (reservar com a simulação), `pages/pdv/reservationTradeIns.ts`, `components/reservation/`, `lib/reservationDeposits.ts`, `reserve_stock_item`/`release_stock_reservation` ou `stock_reservations`.
 - Multiempresa: .fabuloso/conhecimento/multiempresa.md — leia antes de mexer em `tenant_id`, políticas RLS, `AuthContext`/`TenantSwitcher`, `pages/Companies.tsx`, `components/companies/`, `services/tenants.ts` ou UNIQUEs de tabelas de negócio.
 
 ### Supabase Edge Functions (`supabase/functions/`)

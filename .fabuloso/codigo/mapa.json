@@ -4311,7 +4311,19 @@
    "ui": false
   },
   {
+   "nome": "TextField",
+   "arquivo": "components/reservation/ReservationPaymentFields.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
    "nome": "TradeInFields",
+   "arquivo": "components/reservation/ReservationPaymentFields.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "TradeInRow",
    "arquivo": "components/reservation/ReservationPaymentFields.tsx",
    "usos": 0,
    "ui": false
