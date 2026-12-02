@@ -1,8 +1,10 @@
 import React from 'react';
 import { AlertCircle, Plus, Trash2 } from 'lucide-react';
 import { formatCurrencyBRL, parseCurrencyBRL } from '../../utils/inputMasks';
-import type { ReservationDepositPart, ReservationTradeIn, StockReservation } from '../../types';
+import type { ReservationDepositPart, ReservationTradeIn, ReservationTradeInAdjustment, ReservationTradeInItem, StockReservation } from '../../types';
 import { reservationRemainingAmount, sumDepositParts } from '../../lib/reservationDeposits';
+import { buildReservationTradeIn, reservationTradeInItems } from '../../lib/reservationTradeIn';
+import { SIMULATOR_MAX_TRADE_INS } from '../../utils/simulator';
 
 /** Um sinal como o usuário digita: valor com máscara de moeda e a forma escolhida. */
 export interface DepositDraft {
@@ -11,9 +13,14 @@ export interface DepositDraft {
   method: string;
 }
 
+/** Um aparelho da troca como o usuário digita; os ajustes vêm da simulação e só acompanham. */
 export interface TradeInDraft {
-  description: string;
+  key: string;
+  model: string;
+  capacity: string;
+  color: string;
   value: string;
+  adjustments: ReservationTradeInAdjustment[];
 }
 
 export type PaymentFieldErrors = Partial<Record<string, string>>;
@@ -21,7 +28,7 @@ export type PaymentFieldErrors = Partial<Record<string, string>>;
 const DEPOSIT_METHODS = ['Pix', 'Dinheiro', 'Cartão', 'Cartão Débito', 'Outro'];
 
 let draftSequence = 0;
-const nextDraftKey = () => `deposit-${++draftSequence}`;
+const nextDraftKey = () => `draft-${++draftSequence}`;
 
 export const emptyDepositDraft = (): DepositDraft => ({ key: nextDraftKey(), amount: '', method: '' });
 
@@ -37,10 +44,24 @@ export const depositDraftsFromReservation = (reservation?: StockReservation | nu
   return parts.map((part) => ({ key: nextDraftKey(), amount: formatDraftAmount(part.amount), method: part.method || '' }));
 };
 
-export const tradeInDraftFrom = (tradeIn?: ReservationTradeIn | null): TradeInDraft => ({
-  description: tradeIn?.description || '',
-  value: formatDraftAmount(tradeIn?.value),
+export const emptyTradeInDraft = (): TradeInDraft => ({
+  key: nextDraftKey(), model: '', capacity: '', color: '', value: '', adjustments: [],
 });
+
+const tradeInDraftFromItem = (item: ReservationTradeInItem): TradeInDraft => ({
+  key: nextDraftKey(),
+  model: item.model,
+  capacity: item.capacity || '',
+  color: item.color || '',
+  value: formatDraftAmount(item.value),
+  adjustments: item.adjustments ?? [],
+});
+
+/** Sempre ao menos uma linha, para a troca poder ser digitada à mão. */
+export const tradeInDraftsFrom = (tradeIn?: ReservationTradeIn | null): TradeInDraft[] => {
+  const drafts = reservationTradeInItems(tradeIn).map(tradeInDraftFromItem);
+  return drafts.length > 0 ? drafts : [emptyTradeInDraft()];
+};
 
 const parseDraftAmount = (value: string): number | null => {
   if (!value.trim()) return null;
@@ -59,16 +80,31 @@ export const depositPartsFromDrafts = (drafts: DepositDraft[]): ReservationDepos
     .map((draft) => ({ amount: parseDraftAmount(draft.amount) ?? 0, method: draft.method.trim() }))
     .filter((part) => Number.isFinite(part.amount) && part.amount > 0);
 
-export const tradeInFromDraft = (draft: TradeInDraft): ReservationTradeIn | null => {
-  const description = draft.description.trim();
-  if (!description) return null;
-  return { description, value: parseDraftAmount(draft.value) ?? 0 };
+const tradeInItemFromDraft = (draft: TradeInDraft): ReservationTradeInItem => {
+  const capacity = draft.capacity.trim();
+  const color = draft.color.trim();
+  return {
+    model: draft.model.trim(),
+    value: parseDraftAmount(draft.value) ?? 0,
+    ...(capacity && { capacity }),
+    ...(color && { color }),
+    ...(draft.adjustments.length > 0 && { adjustments: draft.adjustments }),
+  };
 };
+
+export const tradeInFromDrafts = (drafts: TradeInDraft[]): ReservationTradeIn | null =>
+  buildReservationTradeIn(drafts.map(tradeInItemFromDraft).filter((item) => item.model));
+
+const tradeInFieldId = (field: 'description' | 'capacity' | 'color' | 'value', index: number) =>
+  `reservation-trade-in-${field}${index === 0 ? '' : `-${index + 1}`}`;
+const tradeInErrorKey = (index: number) => `tradeIn:${index}`;
+const isTradeInMissingModel = (draft: TradeInDraft) =>
+  !draft.model.trim() && Boolean(draft.value.trim() || draft.capacity.trim() || draft.color.trim());
 
 /** Erros por campo e o id do primeiro campo inválido, para levar o foco até ele. */
 export const validatePaymentDrafts = (
   drafts: DepositDraft[],
-  tradeIn: TradeInDraft
+  tradeIns: TradeInDraft[]
 ): { errors: PaymentFieldErrors; firstInvalidId: string | null } => {
   const errors: PaymentFieldErrors = {};
   let firstInvalidId: string | null = null;
@@ -86,10 +122,11 @@ export const validatePaymentDrafts = (
     }
   });
 
-  const tradeInValue = parseDraftAmount(tradeIn.value);
-  if (tradeInValue !== null && tradeInValue > 0 && !tradeIn.description.trim()) {
-    flag('tradeIn', 'reservation-trade-in-description', 'Informe o aparelho da troca.');
-  }
+  tradeIns.forEach((draft, index) => {
+    if (isTradeInMissingModel(draft)) {
+      flag(tradeInErrorKey(index), tradeInFieldId('description', index), 'Informe o aparelho da troca.');
+    }
+  });
 
   return { errors, firstInvalidId };
 };
@@ -175,47 +212,155 @@ const DepositRow: React.FC<DepositRowProps> = ({ draft, index, amountError, meth
   );
 };
 
-interface TradeInFieldsProps {
-  tradeIn: TradeInDraft;
-  error?: string;
+interface TextFieldProps {
+  id: string;
+  label: string;
+  value: string;
+  placeholder: string;
   disabled: boolean;
-  onChange: (tradeIn: TradeInDraft) => void;
+  error?: string;
+  inputMode?: 'numeric';
+  onChange: (value: string) => void;
 }
 
-const TradeInFields: React.FC<TradeInFieldsProps> = ({ tradeIn, error, disabled, onChange }) => (
-  <fieldset className="grid grid-cols-1 md:grid-cols-2 gap-3">
-    <legend className="ios-label mb-1">Aparelho na troca</legend>
-    <div className="min-w-0">
-      <label className="ios-label" htmlFor="reservation-trade-in-description">Aparelho da troca</label>
-      <input
-        id="reservation-trade-in-description"
-        className={`ios-input ${error ? 'ios-input-error' : ''}`}
-        value={tradeIn.description}
-        onChange={(event) => onChange({ ...tradeIn, description: event.target.value })}
-        placeholder="Opcional · ex.: iPhone 11 64GB"
-        disabled={disabled}
-        aria-invalid={!!error}
-        aria-describedby={error ? 'reservation-trade-in-error' : undefined}
-      />
-      {error && <FieldError id="reservation-trade-in-error">{error}</FieldError>}
-    </div>
-    <div className="min-w-0">
-      <label className="ios-label" htmlFor="reservation-trade-in-value">Valor da troca</label>
-      <input
-        id="reservation-trade-in-value"
-        className="ios-input"
-        inputMode="numeric"
-        value={tradeIn.value}
-        onChange={(event) => onChange({ ...tradeIn, value: maskCurrency(event.target.value) })}
-        placeholder="R$ 0,00"
-        disabled={disabled}
-      />
-    </div>
-    <p className="md:col-span-2 text-xs app-text-muted">
-      A troca entra no estoque só na venda, pelo PDV. Aqui ela serve para a mensagem e o saldo.
-    </p>
-  </fieldset>
+const TextField: React.FC<TextFieldProps> = ({ id, label, value, placeholder, disabled, error, inputMode, onChange }) => (
+  <div className="min-w-0">
+    <label className="ios-label" htmlFor={id}>{label}</label>
+    <input
+      id={id}
+      className={`ios-input ${error ? 'ios-input-error' : ''}`}
+      inputMode={inputMode}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      placeholder={placeholder}
+      disabled={disabled}
+      aria-invalid={!!error}
+      aria-describedby={errorIdFor(id, error)}
+    />
+    {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
+  </div>
 );
+
+const describeAdjustments = (adjustments: ReservationTradeInAdjustment[]) =>
+  adjustments.map(({ label, amount }) => `${label} (${amount < 0 ? '− ' : '+ '}${formatCurrencyBRL(Math.abs(amount))})`).join(' · ');
+
+interface TradeInRowProps {
+  draft: TradeInDraft;
+  index: number;
+  error?: string;
+  disabled: boolean;
+  onChange: (changes: Partial<TradeInDraft>) => void;
+  onRemove: () => void;
+}
+
+const TradeInRow: React.FC<TradeInRowProps> = ({ draft, index, error, disabled, onChange, onRemove }) => {
+  const suffix = index === 0 ? '' : ` ${index + 1}`;
+  return (
+    <div className="space-y-3">
+      {index > 0 && (
+        <div className="flex items-center justify-between gap-2 border-t app-border pt-2">
+          <p className="text-sm font-semibold app-text-primary">Troca{suffix}</p>
+          <button
+            type="button"
+            className="ios-button-secondary flex h-11 w-11 items-center justify-center p-0"
+            onClick={onRemove}
+            disabled={disabled}
+            aria-label={`Remover troca${suffix}`}
+            title={`Remover troca${suffix}`}
+          >
+            <Trash2 size={18} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <TextField
+          id={tradeInFieldId('description', index)}
+          label={`Aparelho da troca${suffix}`}
+          value={draft.model}
+          placeholder="Opcional · ex.: iPhone 11"
+          disabled={disabled}
+          error={error}
+          onChange={(model) => onChange({ model })}
+        />
+        <TextField
+          id={tradeInFieldId('value', index)}
+          label={`Valor da troca${suffix}`}
+          value={draft.value}
+          placeholder="R$ 0,00"
+          inputMode="numeric"
+          disabled={disabled}
+          onChange={(value) => onChange({ value: maskCurrency(value) })}
+        />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <TextField
+          id={tradeInFieldId('capacity', index)}
+          label={`Armazenamento${suffix}`}
+          value={draft.capacity}
+          placeholder="Ex.: 64 GB"
+          disabled={disabled}
+          onChange={(capacity) => onChange({ capacity })}
+        />
+        <TextField
+          id={tradeInFieldId('color', index)}
+          label={`Cor${suffix}`}
+          value={draft.color}
+          placeholder="Ex.: Preto"
+          disabled={disabled}
+          onChange={(color) => onChange({ color })}
+        />
+      </div>
+      {draft.adjustments.length > 0 && (
+        <p className="text-xs app-text-secondary">Ajustes da simulação: {describeAdjustments(draft.adjustments)}</p>
+      )}
+    </div>
+  );
+};
+
+interface TradeInFieldsProps {
+  tradeIns: TradeInDraft[];
+  errors: PaymentFieldErrors;
+  disabled: boolean;
+  onUpdate: (index: number, changes: Partial<TradeInDraft>) => void;
+  onRemove: (index: number) => void;
+  onAdd: () => void;
+}
+
+const TradeInFields: React.FC<TradeInFieldsProps> = ({ tradeIns, errors, disabled, onUpdate, onRemove, onAdd }) => {
+  const lastFilled = !!tradeIns[tradeIns.length - 1]?.model.trim();
+  const canAddMore = tradeIns.length < SIMULATOR_MAX_TRADE_INS;
+  return (
+    <fieldset className="space-y-3">
+      <legend className="ios-label mb-1">Aparelho na troca</legend>
+      {tradeIns.map((draft, index) => (
+        <TradeInRow
+          key={draft.key}
+          draft={draft}
+          index={index}
+          error={errors[tradeInErrorKey(index)]}
+          disabled={disabled}
+          onChange={(changes) => onUpdate(index, changes)}
+          onRemove={() => onRemove(index)}
+        />
+      ))}
+      {canAddMore && (
+        <button
+          type="button"
+          className="ios-button-secondary inline-flex h-11 items-center gap-1.5 px-3 text-xs"
+          onClick={onAdd}
+          disabled={disabled || !lastFilled}
+          title={lastFilled ? 'Registrar mais um aparelho na troca' : 'Preencha o aparelho acima primeiro'}
+        >
+          <Plus size={14} aria-hidden="true" />
+          Adicionar outra troca
+        </button>
+      )}
+      <p className="text-xs app-text-muted">
+        Em "Vender reservado" a troca já vai para o PDV. O aparelho só entra no estoque quando a venda é concluída.
+      </p>
+    </fieldset>
+  );
+};
 
 const BalanceLine: React.FC<{ label: string; value: string }> = ({ label, value }) => (
   <div className="flex justify-between gap-2"><dt className="app-text-muted">{label}</dt><dd className="app-text-primary">{value}</dd></div>
@@ -241,23 +386,23 @@ const PaymentBalance: React.FC<PaymentBalanceProps> = ({ price, parts, tradeIn }
 
 interface ReservationPaymentFieldsProps {
   deposits: DepositDraft[];
-  tradeIn: TradeInDraft;
+  tradeIns: TradeInDraft[];
   errors: PaymentFieldErrors;
   sellPrice?: number | null;
   disabled?: boolean;
   onDepositsChange: (deposits: DepositDraft[]) => void;
-  onTradeInChange: (tradeIn: TradeInDraft) => void;
+  onTradeInsChange: (tradeIns: TradeInDraft[]) => void;
   onClearError: (...keys: string[]) => void;
 }
 
 export const ReservationPaymentFields: React.FC<ReservationPaymentFieldsProps> = ({
   deposits,
-  tradeIn,
+  tradeIns,
   errors,
   sellPrice,
   disabled = false,
   onDepositsChange,
-  onTradeInChange,
+  onTradeInsChange,
   onClearError,
 }) => {
   const updateDeposit = (index: number, changes: Partial<DepositDraft>) => {
@@ -270,13 +415,19 @@ export const ReservationPaymentFields: React.FC<ReservationPaymentFieldsProps> =
     onClearError(amountErrorKey(index), methodErrorKey(index));
   };
 
-  const updateTradeIn = (next: TradeInDraft) => {
-    onTradeInChange(next);
-    onClearError('tradeIn');
+  const updateTradeIn = (index: number, changes: Partial<TradeInDraft>) => {
+    onTradeInsChange(tradeIns.map((draft, position) => (position === index ? { ...draft, ...changes } : draft)));
+    onClearError(tradeInErrorKey(index));
+  };
+
+  // Os erros são por posição: remover uma linha desloca as seguintes.
+  const removeTradeIn = (index: number) => {
+    onTradeInsChange(tradeIns.filter((_, position) => position !== index));
+    onClearError(...tradeIns.map((_, position) => tradeInErrorKey(position)));
   };
 
   const parts = depositPartsFromDrafts(deposits);
-  const parsedTradeIn = tradeInFromDraft(tradeIn);
+  const parsedTradeIn = tradeInFromDrafts(tradeIns);
   const price = typeof sellPrice === 'number' && sellPrice > 0 ? sellPrice : 0;
   const showBalance = price > 0 && (parts.length > 0 || !!parsedTradeIn?.value);
   const lastDepositFilled = !!parseDraftAmount(deposits[deposits.length - 1]?.amount ?? '');
@@ -309,7 +460,14 @@ export const ReservationPaymentFields: React.FC<ReservationPaymentFieldsProps> =
         </button>
       </fieldset>
 
-      <TradeInFields tradeIn={tradeIn} error={errors.tradeIn} disabled={disabled} onChange={updateTradeIn} />
+      <TradeInFields
+        tradeIns={tradeIns}
+        errors={errors}
+        disabled={disabled}
+        onUpdate={updateTradeIn}
+        onRemove={removeTradeIn}
+        onAdd={() => onTradeInsChange([...tradeIns, emptyTradeInDraft()])}
+      />
 
       {showBalance && <PaymentBalance price={price} parts={parts} tradeIn={parsedTradeIn} />}
     </div>

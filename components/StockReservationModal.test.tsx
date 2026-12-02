@@ -221,7 +221,7 @@ describe('StockReservationModal', () => {
         depositAmount: 800,
         depositPaymentMethod: 'Pix',
         depositParts: [{ amount: 500, method: 'Pix' }, { amount: 300, method: 'Dinheiro' }],
-        tradeIn: { description: 'iPhone 11 64GB', value: 1200 },
+        tradeIn: { description: 'iPhone 11 64GB', value: 1200, items: [{ model: 'iPhone 11 64GB', value: 1200 }] },
       }),
       expect.anything()
     );
@@ -400,6 +400,47 @@ describe('StockReservationModal', () => {
       const preview = screen.getByTestId('reservation-message-preview');
       expect(preview).toHaveTextContent('Seu iPhone 11 64GB na troca: R$ 2.400,00');
       expect(preview).toHaveTextContent('R$ 5.450,00');
+    });
+
+    it('edita, remove e soma mais de uma troca, sem erro de centavos', async () => {
+      const user = userEvent.setup();
+      const onSave = vi.fn();
+      render(renderSimulated({
+        onSave,
+        initialTradeIn: {
+          description: 'resumo',
+          value: 2400,
+          items: [
+            { model: 'iPhone 11', capacity: '64GB', color: 'Preto', value: 1400.1, adjustments: [{ label: 'Tela trocada', amount: -200 }] },
+            { model: 'iPhone XR', value: 999.9 },
+          ],
+        },
+      }));
+      await user.click(screen.getByRole('combobox', { name: 'Cliente' }));
+      await user.click(screen.getByRole('option', { name: /MARIA CLIENTE/i }));
+
+      expect(screen.getByLabelText('Armazenamento')).toHaveValue('64GB');
+      expect(screen.getByText(/Tela trocada \(− R\$\s200,00\)/)).toBeInTheDocument();
+      expect(screen.getByLabelText('Aparelho da troca 2')).toHaveValue('iPhone XR');
+      expect(screen.getByLabelText('Resumo do pagamento')).toHaveTextContent('R$ 5.600,00');
+
+      await user.click(screen.getByRole('button', { name: 'Remover troca 2' }));
+      expect(screen.getByLabelText('Resumo do pagamento')).toHaveTextContent('R$ 6.599,90');
+      await user.click(screen.getByRole('button', { name: 'Adicionar outra troca' }));
+      await user.type(screen.getByLabelText('Valor da troca 2'), '50000');
+      await user.click(screen.getByRole('button', { name: 'Salvar reserva' }));
+      expect(screen.getByLabelText('Aparelho da troca 2')).toHaveAccessibleDescription('Informe o aparelho da troca.');
+      expect(onSave).not.toHaveBeenCalled();
+
+      await user.type(screen.getByLabelText('Aparelho da troca 2'), 'iPhone 12');
+      await user.click(screen.getByRole('button', { name: 'Salvar reserva' }));
+      expect(onSave.mock.calls[0][0].tradeIn).toMatchObject({
+        value: 1900.1,
+        items: [
+          { model: 'iPhone 11', capacity: '64GB', color: 'Preto', value: 1400.1, adjustments: [{ label: 'Tela trocada', amount: -200 }] },
+          { model: 'iPhone 12', value: 500 },
+        ],
+      });
     });
 
     it('mantém troca e sinal quando um cliente é cadastrado no meio da reserva', async () => {

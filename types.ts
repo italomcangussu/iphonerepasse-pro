@@ -119,10 +119,28 @@ export interface ReservationDepositPart {
   refundTransactionId?: string | null;
 }
 
-/** Aparelho que o cliente deixa na troca (informativo até a venda no PDV). */
+export interface ReservationTradeInAdjustment {
+  label: string;
+  amount: number;
+}
+
+/** Um aparelho do pré-trade-in, com o valor final combinado. */
+export interface ReservationTradeInItem {
+  model: string;
+  capacity?: string;
+  color?: string;
+  value: number;
+  adjustments?: ReservationTradeInAdjustment[];
+}
+
+/**
+ * Pré-trade-in da reserva: não é estoque nem lançamento até a venda no PDV.
+ * `description` e `value` são o resumo; reservas antigas não têm `items`.
+ */
 export interface ReservationTradeIn {
   description: string;
   value: number;
+  items?: ReservationTradeInItem[];
 }
 
 export interface StockReservation {

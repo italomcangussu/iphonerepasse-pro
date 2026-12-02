@@ -1,4 +1,5 @@
 import type { ReservationDepositPart, ReservationTradeIn, StockReservation, StockReservationInput } from '../types';
+import { buildReservationTradeIn, parseReservationTradeInItems } from './reservationTradeIn';
 
 const toAmount = (value: unknown): number => {
   const amount = Number(value);
@@ -33,10 +34,11 @@ export const mapDepositPartsFromDb = (row: {
 
 export const mapTradeInFromDb = (raw: unknown): ReservationTradeIn | null => {
   if (!raw || typeof raw !== 'object') return null;
-  const tradeIn = raw as { description?: unknown; value?: unknown };
+  const tradeIn = raw as { description?: unknown; value?: unknown; items?: unknown };
   const description = String(tradeIn.description || '').trim();
   if (!description) return null;
-  return { description, value: toAmount(tradeIn.value) };
+  const items = parseReservationTradeInItems(tradeIn.items);
+  return { description, value: toAmount(tradeIn.value), ...(items.length > 0 && { items }) };
 };
 
 /** Sinais informados na tela, sem os zerados; aceita o formato antigo de sinal único. */
@@ -59,6 +61,10 @@ export const sumDepositParts = (parts: ReservationDepositPart[]): number =>
   parts.reduce((total, part) => total + toAmount(part.amount), 0);
 
 export const normalizeTradeIn = (tradeIn: ReservationTradeIn | null | undefined): ReservationTradeIn | null => {
+  const items = parseReservationTradeInItems(tradeIn?.items);
+  if (items.some((item) => item.value < 0)) throw new Error('Valor da troca inválido.');
+  if (items.length > 0) return buildReservationTradeIn(items);
+
   const description = tradeIn?.description?.trim() || '';
   const value = toAmount(tradeIn?.value);
   if (!description && value === 0) return null;

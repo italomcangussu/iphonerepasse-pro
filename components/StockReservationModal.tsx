@@ -18,8 +18,8 @@ import {
   ReservationPaymentFields,
   depositDraftsFromReservation,
   depositPartsFromDrafts,
-  tradeInDraftFrom,
-  tradeInFromDraft,
+  tradeInDraftsFrom,
+  tradeInFromDrafts,
   validatePaymentDrafts,
   type DepositDraft,
   type PaymentFieldErrors,
@@ -111,7 +111,7 @@ export const StockReservationModal: React.FC<StockReservationModalProps> = ({
   const [customerPhone, setCustomerPhone] = useState('');
   const [expiresAt, setExpiresAt] = useState('');
   const [deposits, setDeposits] = useState<DepositDraft[]>(() => depositDraftsFromReservation(null));
-  const [tradeIn, setTradeIn] = useState<TradeInDraft>(() => tradeInDraftFrom(null));
+  const [tradeIns, setTradeIns] = useState<TradeInDraft[]>(() => tradeInDraftsFrom(null));
   const [notes, setNotes] = useState('');
   const [errors, setErrors] = useState<PaymentFieldErrors>({});
   const [sendMessage, setSendMessage] = useState(true);
@@ -141,7 +141,7 @@ export const StockReservationModal: React.FC<StockReservationModalProps> = ({
     if (!open) return;
     setExpiresAt(toDateInputValue(initialReservation?.expiresAt));
     setDeposits(depositDraftsFromReservation(initialReservation));
-    setTradeIn(tradeInDraftFrom(initialReservation ? initialReservation.tradeIn : initialTradeIn));
+    setTradeIns(tradeInDraftsFrom(initialReservation ? initialReservation.tradeIn : initialTradeIn));
     setNotes(initialReservation?.notes || '');
     setErrors({});
   }, [initialReservation, initialTradeIn, open]);
@@ -167,7 +167,7 @@ export const StockReservationModal: React.FC<StockReservationModalProps> = ({
   }, [customerToSelectId, customers, open]);
 
   const depositParts = useMemo(() => depositPartsFromDrafts(deposits), [deposits]);
-  const parsedTradeIn = useMemo(() => tradeInFromDraft(tradeIn), [tradeIn]);
+  const parsedTradeIn = useMemo(() => tradeInFromDrafts(tradeIns), [tradeIns]);
 
   const customerOptions = useMemo(() => {
     const options = customers.map((customer) => ({
@@ -274,7 +274,7 @@ export const StockReservationModal: React.FC<StockReservationModalProps> = ({
   const handleSubmit = async () => {
     const trimmedName = customerName.trim();
     const trimmedPhone = customerPhone.trim();
-    const payment = validatePaymentDrafts(deposits, tradeIn);
+    const payment = validatePaymentDrafts(deposits, tradeIns);
     const nextErrors = withCustomerErrors(payment.errors, trimmedName, trimmedPhone);
 
     if (Object.keys(nextErrors).length > 0) {
@@ -394,12 +394,12 @@ export const StockReservationModal: React.FC<StockReservationModalProps> = ({
 
         <ReservationPaymentFields
           deposits={deposits}
-          tradeIn={tradeIn}
+          tradeIns={tradeIns}
           errors={errors}
           sellPrice={stockItem?.sellPrice}
           disabled={isSaving}
           onDepositsChange={setDeposits}
-          onTradeInChange={setTradeIn}
+          onTradeInsChange={setTradeIns}
           onClearError={(...keys) => setErrors((current) => {
             const next = { ...current };
             keys.forEach((key) => { delete next[key]; });
