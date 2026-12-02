@@ -35,9 +35,12 @@ import { asWhatsAppSendError, whatsAppSendErrorToastText } from '../utils/whatsa
 import type { ReservationMessageResult } from '../components/StockReservationModal';
 import {
   compareStockItemsForDisplay,
+  formatCapacityGb,
   getReservationSummary,
+  listCapacityOptions,
   isReservationExpired as getIsReservationExpired,
   resolveDefaultShareScope,
+  selectInventoryFacetItems,
   selectInventoryRows,
   type ShareChannel
 } from './inventory/inventoryViewModel';
@@ -118,6 +121,7 @@ const Inventory: React.FC = () => {
     return (saved as Condition | 'all') || 'all';
   });
   const [storeFilter, setStoreFilter] = useState<string>('all');
+  const [capacityFilter, setCapacityFilter] = useState<number | null>(null);
 
   const quickStoreFilters = useMemo(() => {
     const options: { id: string; label: string }[] = [{ id: 'all', label: 'Geral' }];
@@ -158,9 +162,22 @@ const Inventory: React.FC = () => {
       storeId: storeFilter,
       stores,
       ignoreCondition: isPreparationTab,
+      capacityGb: capacityFilter,
       now: new Date()
     });
-  }, [stock, searchTerm, statusFilter, conditionFilter, storeFilter, stores, isPreparationTab]);
+  }, [stock, searchTerm, statusFilter, conditionFilter, storeFilter, stores, isPreparationTab, capacityFilter]);
+
+  const capacityOptions = useMemo(() => listCapacityOptions(
+    selectInventoryFacetItems({
+      stock,
+      statuses: statusFilter,
+      condition: conditionFilter,
+      storeId: storeFilter,
+      stores,
+      ignoreCondition: isPreparationTab
+    }),
+    capacityFilter
+  ), [stock, statusFilter, conditionFilter, storeFilter, stores, isPreparationTab, capacityFilter]);
 
   const completeShareStock = useMemo(
     () => stock.filter((item) => COMPLETE_SHARE_STOCK_STATUSES.has(item.status)).sort(compareStockItemsForDisplay),
@@ -190,7 +207,7 @@ const Inventory: React.FC = () => {
   const inventoryPageSize = isMobile ? INVENTORY_PAGE_SIZE_MOBILE : INVENTORY_PAGE_SIZE_DESKTOP;
   const inventoryPagination = usePaginatedRows(filteredStock, {
     pageSize: inventoryPageSize,
-    resetKey: `${activeTab}|${searchTerm}|${statusFilter.join(',')}|${conditionFilter}|${storeFilter}|${isMobile ? 'mobile' : 'desktop'}`,
+    resetKey: `${activeTab}|${searchTerm}|${statusFilter.join(',')}|${conditionFilter}|${storeFilter}|${capacityFilter ?? 'all'}|${isMobile ? 'mobile' : 'desktop'}`,
   });
 
   const activeFilterChips = useMemo(() => {
@@ -217,13 +234,14 @@ const Inventory: React.FC = () => {
         chips.push({ key: 'store', label: `Loja: ${storeName}` });
       }
     }
+    if (capacityFilter !== null) chips.push({ key: 'capacity', label: `Armazenamento: ${formatCapacityGb(capacityFilter)}` });
     if (!isDefaultStatus) {
       statusFilter.forEach((status) => {
         chips.push({ key: `status:${status}`, label: `Status: ${status}` });
       });
     }
     return chips;
-  }, [conditionFilter, storeFilter, statusFilter, stores, activeTab, isPreparationTab]);
+  }, [conditionFilter, storeFilter, capacityFilter, statusFilter, stores, activeTab, isPreparationTab]);
 
   useEffect(() => {
     trackUxEvent({
@@ -233,11 +251,12 @@ const Inventory: React.FC = () => {
         search: searchTerm.length > 0,
         statusCount: statusFilter.length,
         hasCondition: !isPreparationTab && conditionFilter !== 'all',
-        hasStore: storeFilter !== 'all'
+        hasStore: storeFilter !== 'all',
+        hasCapacity: capacityFilter !== null
       },
       ts: new Date().toISOString()
     });
-  }, [searchTerm, statusFilter, conditionFilter, storeFilter, isPreparationTab]);
+  }, [searchTerm, statusFilter, conditionFilter, storeFilter, capacityFilter, isPreparationTab]);
 
   const getStoreName = (storeId: string) => stores.find((store) => store.id === storeId)?.name || 'Loja';
   const shareSelectedItems = useMemo(
@@ -926,6 +945,24 @@ const Inventory: React.FC = () => {
           </div>
         </div>
 
+        {capacityOptions.length > 1 && (
+          <div className="inventory-filter-row">
+            <div role="group" aria-label="Armazenamento" className="ios-segmented-control inventory-segment-strip">
+              {[null, ...capacityOptions].map((capacityGb) => (
+                <button
+                  key={capacityGb ?? 'all'}
+                  type="button"
+                  aria-pressed={capacityFilter === capacityGb}
+                  onClick={() => setCapacityFilter(capacityGb)}
+                  className={`ios-segment whitespace-nowrap ${capacityFilter === capacityGb ? 'ios-segment-active' : ''}`}
+                >
+                  {capacityGb === null ? 'Qualquer GB' : formatCapacityGb(capacityGb)}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div role="group" aria-labelledby="inventory-share-label" className="sm:flex sm:items-center sm:justify-end sm:gap-3">
           <p id="inventory-share-label" className="mb-1.5 text-xs font-semibold app-text-muted sm:mb-0">
             Compartilhar lista de aparelhos
@@ -968,6 +1005,7 @@ const Inventory: React.FC = () => {
               onClick={() => {
                 setConditionFilter('all');
                 setStoreFilter('all');
+                setCapacityFilter(null);
                 if (activeTab === 'prep') setStatusFilter(DEFAULT_PREP_STATUSES);
                 else if (activeTab === 'reserved') setStatusFilter(DEFAULT_RESERVED_STATUSES);
                 else setStatusFilter(DEFAULT_LIST_STATUSES);

@@ -23,6 +23,8 @@ export type InventorySelectionInput = {
   storeId: string;
   stores: StoreLocation[];
   ignoreCondition?: boolean;
+  /** Armazenamento em GB; null ou ausente = qualquer um. */
+  capacityGb?: number | null;
   now: Date;
 };
 
@@ -43,6 +45,22 @@ export const parseCapacityToGb = (value?: string): number => {
   const unit = match[2] || 'GB';
   if (unit === 'TB') return numericValue * 1024;
   return numericValue;
+};
+
+// Só armazenamento de verdade vira filtro: "45mm" (relógio) ou "8GB/256GB" não são uma capacidade.
+const STORAGE_CAPACITY = /^\s*\d+(?:[.,]\d+)?\s*(?:GB|TB)?\s*$/i;
+
+const storageGbOf = (item: StockItem): number =>
+  STORAGE_CAPACITY.test(item.capacity || '') ? parseCapacityToGb(item.capacity) : 0;
+
+export const formatCapacityGb = (gb: number): string => (gb >= 1024 && gb % 1024 === 0 ? `${gb / 1024} TB` : `${gb} GB`);
+
+/** Capacidades que existem na lista, da menor para a maior; a escolhida fica mesmo sem aparelhos. */
+export const listCapacityOptions = (items: StockItem[], selectedGb: number | null): number[] => {
+  const capacities = new Set(items.map(storageGbOf));
+  if (selectedGb !== null) capacities.add(selectedGb);
+  capacities.delete(0);
+  return [...capacities].sort((a, b) => a - b);
 };
 
 export const resolveBatterySortValue = (item: StockItem): number => {
@@ -75,22 +93,29 @@ const matchesStoreFilter = (item: StockItem, storeId: string, stores: StoreLocat
   return item.storeId === storeId;
 };
 
-export const selectInventoryRows = ({
+type InventoryFacets = Pick<InventorySelectionInput, 'stock' | 'statuses' | 'condition' | 'storeId' | 'stores' | 'ignoreCondition'>;
+
+/** Aparelhos dentro de situação, condição e loja, antes da busca e do armazenamento. */
+export const selectInventoryFacetItems = ({
   stock,
-  search,
   statuses,
   condition,
   storeId,
   stores,
   ignoreCondition = false
-}: InventorySelectionInput): StockItem[] => {
-  const filteredByFacets = stock.filter((item) => {
-    const matchesStatus = statuses.includes(item.status);
-    const matchesCondition = ignoreCondition || condition === 'all' ? true : item.condition === condition;
-    const matchesStore = matchesStoreFilter(item, storeId, stores);
+}: InventoryFacets): StockItem[] => stock.filter((item) => {
+  const matchesStatus = statuses.includes(item.status);
+  const matchesCondition = ignoreCondition || condition === 'all' ? true : item.condition === condition;
+  const matchesStore = matchesStoreFilter(item, storeId, stores);
 
-    return matchesStatus && matchesCondition && matchesStore;
-  });
+  return matchesStatus && matchesCondition && matchesStore;
+});
+
+export const selectInventoryRows = ({ search, capacityGb = null, ...facets }: InventorySelectionInput): StockItem[] => {
+  const facetItems = selectInventoryFacetItems(facets);
+  const filteredByFacets = capacityGb === null
+    ? facetItems
+    : facetItems.filter((item) => storageGbOf(item) === capacityGb);
 
   return filterStockItemsByProductSearch(
     filteredByFacets,

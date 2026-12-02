@@ -1246,6 +1246,27 @@ describe('Inventory table columns', () => {
     expect(screen.getByRole('menuitem', { name: 'Ver detalhes' })).toBeInTheDocument();
   });
 
+  it('filters by storage tap on top of the search and clears it with "Limpar filtros"', async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><Inventory /></MemoryRouter>);
+
+    const storage = screen.getByRole('group', { name: 'Armazenamento' });
+    expect(within(storage).getAllByRole('button').map((button) => button.textContent)).toEqual(['Qualquer GB', '128 GB', '256 GB']);
+
+    await user.click(within(storage).getByRole('button', { name: '128 GB' }));
+    expect(screen.getByText('iPhone 14')).toBeInTheDocument();
+    expect(screen.queryByText('iPhone 16')).not.toBeInTheDocument();
+    expect(screen.getByText('Armazenamento: 128 GB')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Buscar no estoque'), 'iphone 16');
+    expect(screen.queryByText('iPhone 14')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Limpar filtros' }));
+    expect(screen.getByText('iPhone 16')).toBeInTheDocument();
+    expect(screen.getByText('iPhone 14')).toBeInTheDocument();
+    expect(within(storage).getByRole('button', { name: 'Qualquer GB' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('filters quick store options for available and preparation tabs', async () => {
     render(<MemoryRouter><Inventory /></MemoryRouter>);
 

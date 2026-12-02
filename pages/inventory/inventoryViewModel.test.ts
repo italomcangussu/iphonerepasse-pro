@@ -3,8 +3,10 @@ import { Condition, DeviceType, StockStatus, WarrantyType, type StockItem, type 
 import {
   buildStockShareText,
   compareStockItemsForDisplay,
+  formatCapacityGb,
   getReservationSummary,
   isReservationExpired,
+  listCapacityOptions,
   parseCapacityToGb,
   selectInventoryRows
 } from './inventoryViewModel';
@@ -170,5 +172,32 @@ describe('inventory view model', () => {
       }
     });
     expect(getReservationSummary(reservedWithDirectSellerName, [])).toBe('Cliente Reserva · 02/06/2026 · Vendedor: Edson Gadelha');
+  });
+
+  it('lists only real storage capacities, sorted, and keeps the selected one', () => {
+    const items = ['1TB', '128 GB', '128GB', '64', '45mm', ''].map((capacity) => stockItem({ capacity }));
+    const options = listCapacityOptions(items, 512);
+
+    expect(options).toEqual([64, 128, 512, 1024]);
+    expect(options.map(formatCapacityGb)).toEqual(['64 GB', '128 GB', '512 GB', '1 TB']);
+  });
+
+  it('filters by storage regardless of how the capacity was typed', () => {
+    const rows = selectInventoryRows({
+      stock: [
+        stockItem({ id: 'spaced', capacity: '256 GB' }),
+        stockItem({ id: 'joined', capacity: '256GB' }),
+        stockItem({ id: 'other', capacity: '128 GB' })
+      ],
+      search: '',
+      statuses: [StockStatus.AVAILABLE],
+      condition: 'all',
+      storeId: 'all',
+      stores,
+      capacityGb: 256,
+      now: new Date('2026-06-13T12:00:00.000Z')
+    });
+
+    expect(rows.map((item) => item.id).sort()).toEqual(['joined', 'spaced']);
   });
 });
