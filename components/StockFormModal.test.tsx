@@ -593,6 +593,22 @@ describe('StockFormModal photo queue workflow', () => {
   });
 });
 
+describe('StockFormModal com dados da troca da reserva', () => {
+  it('abre preenchido, sem misturar com o cadastro de outra troca', () => {
+    const props = { open: true, onClose: vi.fn(), draftContext: 'pdv-tradein' as const };
+    const { unmount } = render(
+      <StockFormModal {...props} prefill={{ id: 'stk-a', model: 'iPhone 11', color: 'Preto', capacity: '64 GB', purchasePrice: 1400 }} />
+    );
+    expect(screen.getByText('iPhone 11')).toBeInTheDocument();
+    expect(screen.getByText('Preto')).toBeInTheDocument();
+    expect(screen.getByText('64 GB')).toBeInTheDocument();
+    unmount();
+
+    render(<StockFormModal {...props} />);
+    expect(screen.queryByText('iPhone 11')).not.toBeInTheDocument();
+  });
+});
+
 describe('StockFormModal repair cost tab', () => {
   const removeCostFromItemMock = vi.fn();
   const addCostToItemMock = vi.fn();

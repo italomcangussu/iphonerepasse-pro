@@ -23,6 +23,9 @@ const toCents = (value: unknown): number => {
 export const reservationTradeInLabel = ({ model, capacity, color }: ReservationTradeInItem): string =>
   [model, capacity, color].filter(Boolean).join(' ');
 
+export const describeTradeInAdjustments = (adjustments: ReservationTradeInAdjustment[]): string =>
+  adjustments.map(({ label, amount }) => `${label} (${amount < 0 ? '− ' : '+ '}${formatCurrencyBRL(Math.abs(amount))})`).join(' · ');
+
 const describeWithValue = (item: ReservationTradeInItem) =>
   `${reservationTradeInLabel(item)} (${formatCurrencyBRL(item.value)})`;
 

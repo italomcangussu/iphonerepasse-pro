@@ -35,7 +35,14 @@ import { formatDateTimeBRL, formatDecimalBRL, getCpfOrCnpjLabel, maskDecimalInpu
 import { buildCustomerReceiptFields, buildSaleReceiptData, toReceiptCustomer } from '../utils/receiptData';
 import { useReceiptPrint } from '../hooks/useReceiptPrint';
 import type { ReceiptPrintLayout } from '../utils/receiptPdf';
-import { ReservationTradeInReminder } from './pdv/ReservationTradeInReminder';
+import {
+  isReservationTradeInIncomplete,
+  keepActiveReservationTradeIns,
+  tradeInFormPrefill,
+  upsertTradeIn,
+  withoutReservationTradeIns,
+  type PdvTradeInItem
+} from './pdv/reservationTradeIns';
 import { buildSalePayload, type ClientRefundMethod } from './pdv/buildSalePayload';
 import {
   calculatePdvTotals,
@@ -109,7 +116,8 @@ const PDV: React.FC = () => {
   const [productConditionFilter, setProductConditionFilter] = useState<ProductConditionFilter>(Condition.USED);
   const [storeWarrantyDays, setStoreWarrantyDays] = useState<StoreWarrantyDays>(90);
   const [itemWarrantyDays, setItemWarrantyDays] = useState<WarrantyDaysByItem>({});
-  const [tradeInItems, setTradeInItems] = useState<StockItem[]>([]);
+  const [tradeInItems, setTradeInItems] = useState<PdvTradeInItem[]>([]);
+  const [tradeInPrefill, setTradeInPrefill] = useState<Partial<StockItem> | undefined>();
   const [negotiatedPrice, setNegotiatedPrice] = useState(0);
   const [negotiatedPriceInput, setNegotiatedPriceInput] = useState('');
   const [discountConfig, setDiscountConfig] = useState<{ type: DiscountInputType; value: number }>({
@@ -260,7 +268,13 @@ const PDV: React.FC = () => {
         setCartItems(productsFromDraft);
         if (draft.originalSaleId) setOriginalSaleId(draft.originalSaleId);
         if (draft.originalSaleDate) setOriginalSaleDate(draft.originalSaleDate);
-        if (draft.draftTradeIns && Array.isArray(draft.draftTradeIns)) setTradeInItems(draft.draftTradeIns);
+        if (Array.isArray(draft.draftTradeIns)) {
+          const validTradeIns = keepActiveReservationTradeIns(draft.draftTradeIns, productsFromDraft);
+          setTradeInItems(validTradeIns);
+          if (validTradeIns.length < draft.draftTradeIns.length) {
+            toast.error('A troca da reserva não é mais válida (reserva cancelada) e foi removida do rascunho.');
+          }
+        }
         if (draft.clientPaymentMode) setClientPaymentMode(draft.clientPaymentMode);
         if (draft.clientPaymentAccount) setClientPaymentAccount(draft.clientPaymentAccount);
         if (draft.clientPaymentMethod) {
@@ -298,6 +312,7 @@ const PDV: React.FC = () => {
     if (cartItems.some((item) => item.storeId !== selectedStore)) {
       setCartItems([]);
       setPayments([]);
+      setTradeInItems((prev) => keepActiveReservationTradeIns(prev, []));
       setFieldErrors((prev) => ({ ...prev, product: undefined, payment: undefined }));
     }
   }, [cartItems, selectedProduct, selectedStore]);
@@ -446,6 +461,7 @@ const PDV: React.FC = () => {
     setPayments((currentPayments) => currentPayments.filter((payment) => (
       payment.source === 'reservation_deposit' && payment.reservationId !== reservationId
     )));
+    setTradeInItems((prev) => withoutReservationTradeIns(prev, reservationId));
     setFieldErrors((prev) => ({ ...prev, payment: undefined }));
   };
 
@@ -552,13 +568,18 @@ const PDV: React.FC = () => {
   const formatCurrency = (value: number) =>
     value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+  const openTradeInForm = (prefill?: Partial<StockItem>) => {
+    setTradeInPrefill(prefill);
+    openTradeInModal();
+  };
+
   const addTradeInItem = (item: StockItem) => {
     if (!Number(item.purchasePrice) || Number(item.purchasePrice) <= 0) {
       toast.error('Valor recebido da troca deve ser maior que zero.');
       return false;
     }
 
-    setTradeInItems((prev) => (prev.some((existing) => existing.id === item.id) ? prev : [...prev, item]));
+    setTradeInItems((prev) => upsertTradeIn(prev, item));
     closeTradeInModal();
     return true;
   };
@@ -945,6 +966,18 @@ const PDV: React.FC = () => {
       ));
       setFieldErrors((prev) => ({ ...prev, payment: 'O sinal da reserva não é mais válido.' }));
       toast.error('O sinal desta reserva foi estornado ou retido. Ele foi removido — refaça o pagamento.');
+      return;
+    }
+    const validTradeIns = keepActiveReservationTradeIns(tradeInItems, liveCartItems);
+    if (validTradeIns.length < tradeInItems.length) {
+      setTradeInItems(validTradeIns);
+      toast.error('A reserva desta troca foi cancelada. A troca foi removida — refaça o pagamento.');
+      return;
+    }
+    const incompleteTradeIn = tradeInItems.find(isReservationTradeInIncomplete);
+    if (incompleteTradeIn) {
+      setStep(2);
+      toast.error(`Complete os dados da troca ${incompleteTradeIn.model} antes de finalizar a venda.`);
       return;
     }
     if (negotiatedSubtotal <= 0) {
@@ -2185,13 +2218,12 @@ const PDV: React.FC = () => {
                 <h3 className="text-ios-headline md:text-ios-title-3 font-bold app-text-primary">Troca (Trade-In)</h3>
                 <button
                   type="button"
-                  onClick={() => openTradeInModal()}
+                  onClick={() => openTradeInForm()}
                   className="-mr-2 inline-flex min-h-[44px] items-center rounded-ios px-2 text-brand-500 hover:text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/20 text-ios-subhead font-medium transition-colors"
                 >
                   + Adicionar
                 </button>
               </div>
-              <ReservationTradeInReminder cartItems={liveCartItems} hasRegisteredTradeIn={tradeInItems.length > 0} />
               {tradeInItems.length > 0 ? (
                 <div className="space-y-2">
                   {tradeInItems.map((tradeInItem, index) => (
@@ -2200,9 +2232,12 @@ const PDV: React.FC = () => {
                         <div className="min-w-0 flex-1">
                           <p className="font-bold app-text-primary text-base">{tradeInItem.model}</p>
                           <p className="text-sm app-text-muted">
-                            {tradeInItem.capacity} · {tradeInItem.color || 'N/A'} · IMEI/Serial {tradeInItem.imei || '-'}
+                            {[tradeInItem.capacity, tradeInItem.color || 'N/A'].filter(Boolean).join(' · ')} · IMEI/Serial {tradeInItem.imei || '-'}
                           </p>
                           <div className="flex items-center gap-4 mt-2">
+                            {tradeInItem.reservationTradeIn && (
+                              <span className="text-ios-caption font-semibold text-accent-700 dark:text-accent-300">Da reserva</span>
+                            )}
                             {tradeInItem.condition === Condition.USED && tradeInItem.batteryHealth && (
                               <span className="flex items-center gap-1 text-ios-caption font-semibold" style={{ color: tradeInItem.batteryHealth > 89 ? '#34C759' : tradeInItem.batteryHealth > 79 ? '#FF9500' : '#FF3B30' }}>
                                 <Battery size={14} />
@@ -2242,6 +2277,22 @@ const PDV: React.FC = () => {
                           </button>
                         </div>
                       </div>
+                      {tradeInItem.reservationTradeIn && (
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-sm app-text-secondary">
+                            {isReservationTradeInIncomplete(tradeInItem)
+                              ? 'Falta informar IMEI/Serial, condição e bateria.'
+                              : 'Dados conferidos.'}
+                          </p>
+                          <button
+                            type="button"
+                            className="ios-button-secondary inline-flex min-h-[44px] items-center px-3 text-sm"
+                            onClick={() => openTradeInForm(tradeInFormPrefill(tradeInItem))}
+                          >
+                            {tradeInItem.reservationTradeIn.pending ? 'Completar dados' : 'Editar dados'}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   ))}
                   <div className="pt-1 text-sm app-text-secondary flex justify-between">
@@ -2764,6 +2815,7 @@ const PDV: React.FC = () => {
 
       <StockFormModal
         open={isTradeInModalOpen}
+        prefill={tradeInPrefill}
         draftContext="pdv-tradein"
         onClose={() => closeTradeInModal()}
         defaultStatus={StockStatus.PREPARATION}

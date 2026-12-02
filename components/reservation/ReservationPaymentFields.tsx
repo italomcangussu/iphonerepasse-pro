@@ -3,7 +3,7 @@ import { AlertCircle, Plus, Trash2 } from 'lucide-react';
 import { formatCurrencyBRL, parseCurrencyBRL } from '../../utils/inputMasks';
 import type { ReservationDepositPart, ReservationTradeIn, ReservationTradeInAdjustment, ReservationTradeInItem, StockReservation } from '../../types';
 import { reservationRemainingAmount, sumDepositParts } from '../../lib/reservationDeposits';
-import { buildReservationTradeIn, reservationTradeInItems } from '../../lib/reservationTradeIn';
+import { buildReservationTradeIn, describeTradeInAdjustments, reservationTradeInItems } from '../../lib/reservationTradeIn';
 import { SIMULATOR_MAX_TRADE_INS } from '../../utils/simulator';
 
 /** Um sinal como o usuário digita: valor com máscara de moeda e a forma escolhida. */
@@ -241,9 +241,6 @@ const TextField: React.FC<TextFieldProps> = ({ id, label, value, placeholder, di
   </div>
 );
 
-const describeAdjustments = (adjustments: ReservationTradeInAdjustment[]) =>
-  adjustments.map(({ label, amount }) => `${label} (${amount < 0 ? '− ' : '+ '}${formatCurrencyBRL(Math.abs(amount))})`).join(' · ');
-
 interface TradeInRowProps {
   draft: TradeInDraft;
   index: number;
@@ -311,7 +308,7 @@ const TradeInRow: React.FC<TradeInRowProps> = ({ draft, index, error, disabled, 
         />
       </div>
       {draft.adjustments.length > 0 && (
-        <p className="text-xs app-text-secondary">Ajustes da simulação: {describeAdjustments(draft.adjustments)}</p>
+        <p className="text-xs app-text-secondary">Ajustes da simulação: {describeTradeInAdjustments(draft.adjustments)}</p>
       )}
     </div>
   );

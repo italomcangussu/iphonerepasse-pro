@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Condition, DeviceType, StockStatus, WarrantyType } from '../types';
-import type { PaymentMethod } from '../types';
+import type { PaymentMethod, StockItem } from '../types';
 import PDV from './PDV';
 
 const LEGACY_PDV_FLOW_TIMEOUT_MS = 60_000;
@@ -58,7 +58,7 @@ vi.mock('../components/AddSellerModal', () => ({
 }));
 
 vi.mock('../components/StockFormModal', () => ({
-  StockFormModal: ({ open, onSave }: { open: boolean; onSave?: (item: any) => void }) => (
+  StockFormModal: ({ open, onSave, prefill }: { open: boolean; onSave?: (item: any) => void; prefill?: Partial<StockItem> }) => (
     open ? (
       <button
         type="button"
@@ -78,7 +78,8 @@ vi.mock('../components/StockFormModal', () => ({
           warrantyType: WarrantyType.STORE,
           costs: [],
           photos: [],
-          entryDate: '2026-02-20'
+          entryDate: '2026-02-20',
+          ...(prefill && { id: prefill.id, model: prefill.model, purchasePrice: prefill.purchasePrice })
         })}
       >
         Salvar trade-in mock
@@ -425,27 +426,105 @@ describe('PDV page integration', () => {
     }));
   };
 
-  it('reminds the agreed reservation trade-in without discounting it from the sale', async () => {
-    const user = userEvent.setup();
-    const baseData = useDataMock();
-    const reservation = { ...stk1Reservation, tradeIn: { description: 'iPhone 11 64GB', value: 2400 } };
-    useDataMock.mockReturnValue({
-      ...baseData,
-      stock: baseData.stock.map((item: { id: string }) =>
-        item.id === 'stk-1' ? { ...item, status: StockStatus.RESERVED, reservation } : item
-      )
+  describe('pré-trade-in da reserva', () => {
+    const pendingTradeIn = (id: string, value: number) => ({
+      ...makeDraftTradeIn(id),
+      model: `Troca ${id}`,
+      imei: '',
+      purchasePrice: value,
+      reservationTradeIn: { reservationId: 'res-1', pending: true }
     });
-    writeReservationDraft(['stk-1'], []);
 
-    render(<PDV />);
-    await user.click(await screen.findByRole('button', { name: /Continuar/i }));
+    const renderReservedSale = (tradeIns: object[], reservation: object = stk1Reservation) => {
+      const baseData = useDataMock();
+      const data = {
+        ...baseData,
+        stock: baseData.stock.map((item: { id: string }) =>
+          item.id === 'stk-1' ? { ...item, status: StockStatus.RESERVED, sellPrice: 8000, reservation } : item
+        )
+      };
+      useDataMock.mockReturnValue(data);
+      window.localStorage.setItem('pdv:draft:v1', JSON.stringify({
+        version: 1,
+        draft: {
+          selectedStore: 'store-1', selectedSeller: 'sel-1', selectedClient: 'cust-1', cartItemIds: ['stk-1'],
+          productConditionFilter: Condition.USED, payments: [{ ...reservationDepositDraftPayment, amount: 150 }],
+          draftTradeIns: tradeIns, negotiatedPriceInput: '8000.00'
+        }
+      }));
+      const view = render(<PDV />);
+      return { view, data };
+    };
 
-    const reminder = screen.getByRole('note', { name: 'Troca combinada na reserva' });
-    expect(reminder).toHaveTextContent(/iPhone 11 64GB · R\$\s2\.400,00/);
-    expect(reminder).toHaveTextContent('Ainda não foi descontada');
-    expect(screen.getByText('Nenhum aparelho de troca adicionado.')).toBeInTheDocument();
-    expect(screen.queryByText(/Desconto Troca/)).not.toBeInTheDocument();
-  }, LEGACY_PDV_FLOW_TIMEOUT_MS);
+    const goToPayment = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(await screen.findByRole('button', { name: /Avançar para pagamento/i }));
+    };
+
+    const payRemaining = async (user: ReturnType<typeof userEvent.setup>, expected: string) => {
+      await user.click(screen.getByRole('button', { name: 'Pix' }));
+      const dialog = screen.getByRole('dialog');
+      expect(within(dialog).getByDisplayValue(expected)).toBeInTheDocument();
+      await user.click(within(dialog).getByRole('button', { name: /Adicionar/ }));
+    };
+
+    it('abate a troca e o sinal uma vez só e não conclui com a troca incompleta', async () => {
+      const user = userEvent.setup();
+      const { data } = renderReservedSale([pendingTradeIn('a', 2400)]);
+      await user.click(await screen.findByRole('button', { name: /Continuar/i }));
+      expect(screen.getByText('Da reserva')).toBeInTheDocument();
+      await goToPayment(user);
+      await payRemaining(user, '5450.00');
+      await user.click(screen.getByRole('button', { name: /Finalizar/i }));
+
+      expect(data.addSale).not.toHaveBeenCalled();
+      expect(toastErrorMock).toHaveBeenCalledWith(expect.stringContaining('Complete os dados da troca Troca a'));
+      await user.click(screen.getByRole('button', { name: 'Completar dados' }));
+      await user.click(screen.getByRole('button', { name: 'Salvar trade-in mock' }));
+      expect(screen.getByText('Dados conferidos.')).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: /Remover troca/ })).toHaveLength(1);
+
+      await goToPayment(user);
+      await user.click(screen.getByRole('button', { name: /Finalizar/i }));
+      await waitFor(() => expect(data.addSale).toHaveBeenCalledTimes(1));
+      const sale = data.addSale.mock.calls[0][0];
+      expect(sale.total).toBe(5600);
+      expect(sale.tradeIns).toHaveLength(1);
+      expect(sale.tradeIns[0]).toMatchObject({ stockItemId: 'a', receivedValue: 2400 });
+      expect(sale.tradeIns[0].stockSnapshot).not.toHaveProperty('reservationTradeIn');
+      expect(sale.paymentMethods.map((payment: PaymentMethod) => payment.amount)).toEqual([150, 5450]);
+    }, LEGACY_PDV_FLOW_TIMEOUT_MS);
+
+    it('abate duas trocas e a reserva sem troca não leva nada', async () => {
+      const user = userEvent.setup();
+      const { view } = renderReservedSale([pendingTradeIn('a', 1400), pendingTradeIn('b', 1000)]);
+      await user.click(await screen.findByRole('button', { name: /Continuar/i }));
+      expect(screen.getAllByRole('button', { name: 'Completar dados' })).toHaveLength(2);
+      await user.click(screen.getByRole('button', { name: 'Remover troca Troca b' }));
+      expect(screen.getAllByRole('button', { name: 'Completar dados' })).toHaveLength(1);
+      view.unmount();
+
+      renderReservedSale([]);
+      await user.click(await screen.findByRole('button', { name: /Continuar/i }));
+      expect(screen.getByText('Nenhum aparelho de troca adicionado.')).toBeInTheDocument();
+    }, LEGACY_PDV_FLOW_TIMEOUT_MS);
+
+    it('descarta a troca quando a reserva foi cancelada', async () => {
+      const user = userEvent.setup();
+      renderReservedSale([pendingTradeIn('a', 2400)], { ...stk1Reservation, status: 'released' });
+      await user.click(await screen.findByRole('button', { name: /Continuar/i }));
+      expect(screen.getByText('Nenhum aparelho de troca adicionado.')).toBeInTheDocument();
+      expect(toastErrorMock).toHaveBeenCalledWith(expect.stringContaining('A troca da reserva não é mais válida'));
+    }, LEGACY_PDV_FLOW_TIMEOUT_MS);
+
+    it('tira a troca junto com o aparelho reservado', async () => {
+      const user = userEvent.setup();
+      renderReservedSale([pendingTradeIn('a', 2400), makeDraftTradeIn('manual')]);
+      await user.click(await screen.findByRole('button', { name: /Continuar/i }));
+      await user.click(screen.getByRole('button', { name: 'Remover iPhone 14 Test do carrinho' }));
+      expect(screen.queryByText('Da reserva')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Remover troca iPhone Trade' })).toBeInTheDocument();
+    }, LEGACY_PDV_FLOW_TIMEOUT_MS);
+  });
 
   it('keeps the reservation deposit payment when another product is added to the cart', async () => {
     const user = userEvent.setup();

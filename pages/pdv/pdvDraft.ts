@@ -1,6 +1,7 @@
 import { Condition, type FinancialAccount, type PaymentMethod, type StockItem } from '../../types';
 import type { DiscountInputType } from '../../utils/pdvPricing';
 import type { StoreWarrantyDays, WarrantyDaysByItem } from './pdvCalculations';
+import { withoutReservationTradeIns, type PdvTradeInItem } from './reservationTradeIns';
 
 export const PDV_DRAFT_KEY = 'pdv:draft:v1';
 const PDV_DRAFT_VERSION = 1;
@@ -20,7 +21,7 @@ export type PdvDraft = {
   commission?: number;
   originalSaleDate?: string | null;
   originalSaleId?: string | null;
-  draftTradeIns?: StockItem[];
+  draftTradeIns?: PdvTradeInItem[];
   discountConfig?: { type: DiscountInputType; value: number };
   negotiatedPriceInput?: string;
   clientPaymentMode?: 'immediate' | 'payable_debt' | null;
@@ -155,7 +156,10 @@ export const releaseReservationFromPdvDraft = (
     ...draft,
     cartItemIds: remainingCartItemIds,
     selectedProductId: draft.selectedProductId === stockItemId ? undefined : draft.selectedProductId,
-    payments: remainingPayments
+    payments: remainingPayments,
+    ...(Array.isArray(draft.draftTradeIns) && {
+      draftTradeIns: withoutReservationTradeIns(draft.draftTradeIns, reservationId)
+    })
   });
 
   return true;

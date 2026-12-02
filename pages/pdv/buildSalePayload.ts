@@ -8,6 +8,7 @@ import {
 import { Condition } from '../../types';
 import { roundCurrency, type DiscountInputType } from '../../utils/pdvPricing';
 import { getStoreWarrantyDate, type WarrantyDaysByItem } from './pdvCalculations';
+import { toStockItem, type PdvTradeInItem } from './reservationTradeIns';
 
 export type ClientRefundMethod = 'Pix' | 'Dinheiro';
 export type ClientPaymentMode = 'immediate' | 'payable_debt';
@@ -29,7 +30,7 @@ export type BuildSalePayloadInput = {
   selectedSeller: string;
   selectedStore: string;
   cartItems: StockItem[];
-  tradeInItems: StockItem[];
+  tradeInItems: PdvTradeInItem[];
   payments: PaymentMethod[];
   itemWarrantyDays: WarrantyDaysByItem;
   totals: BuildSalePayloadTotals;
@@ -70,7 +71,7 @@ export const buildSalePayload = ({
   selectedSeller,
   selectedStore,
   cartItems,
-  tradeInItems,
+  tradeInItems: pdvTradeInItems,
   payments,
   itemWarrantyDays,
   totals,
@@ -83,6 +84,7 @@ export const buildSalePayload = ({
   clientPaymentNotes,
   clientPaymentDueDate
 }: BuildSalePayloadInput): BuildSalePayloadResult => {
+  const tradeInItems = pdvTradeInItems.map(toStockItem);
   const saleProductSnapshots: StockItem[] = cartItems.map((item) => {
     const isSingleItemPriceOverride = cartItems.length === 1;
     const itemWarrantyExpiresAt =

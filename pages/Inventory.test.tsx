@@ -859,6 +859,34 @@ describe('Inventory table columns', () => {
     });
   });
 
+  it('leva as trocas da reserva para o rascunho do PDV', async () => {
+    const baseData = useDataMock();
+    const tradeIn = {
+      description: 'resumo',
+      value: 2400,
+      items: [{ model: 'iPhone 11', capacity: '64GB', value: 1400 }, { model: 'iPhone XR', value: 1000 }]
+    };
+    useDataMock.mockReturnValue({
+      ...baseData,
+      stock: baseData.stock.map((item: any) =>
+        item.id === 'stk-reserved' ? { ...item, reservation: { ...item.reservation, tradeIn } } : item
+      )
+    });
+
+    render(<MemoryRouter><Inventory /></MemoryRouter>);
+    for (const name of ['Reservado', /Ver detalhes de iPhone 15 Reservado/i, 'Vender reservado']) {
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name }));
+      });
+    }
+
+    const { draft } = JSON.parse(localStorage.getItem('pdv:draft:v1') || '{}');
+    expect(draft.draftTradeIns).toMatchObject([
+      { model: 'iPhone 11', capacity: '64 GB', purchasePrice: 1400, reservationTradeIn: { pending: true } },
+      { model: 'iPhone XR', purchasePrice: 1000, reservationTradeIn: { pending: true } }
+    ]);
+  });
+
   it('still opens the PDV draft without a client when the reservation customer cannot be linked', async () => {
     const findOrCreateCustomer = vi.fn().mockRejectedValue(new Error('offline'));
     useDataMock.mockReturnValue({

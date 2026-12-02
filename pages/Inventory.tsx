@@ -47,6 +47,7 @@ import {
 import ShareStockSheet from './inventory/ShareStockSheet';
 import { reservationTradeInFromSimulation, type SimulatedTradeIn } from '../lib/reservationTradeIn';
 import { releaseReservationFromPdvDraft, writePdvDraft } from './pdv/pdvDraft';
+import { buildReservationTradeIns } from './pdv/reservationTradeIns';
 
 export { buildStockShareText } from './inventory/inventoryViewModel';
 
@@ -789,6 +790,7 @@ const Inventory: React.FC = () => {
       cartItemIds: [item.id],
       productConditionFilter: item.condition,
       payments: reservationDepositPayment ? [reservationDepositPayment] : [],
+      draftTradeIns: buildReservationTradeIns(reservation, item.storeId),
       negotiatedPriceInput: item.sellPrice.toFixed(2)
     });
 

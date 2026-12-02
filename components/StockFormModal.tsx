@@ -56,6 +56,8 @@ interface StockFormModalProps {
   open: boolean;
   onClose: () => void;
   initialData?: StockItem; // If provided, we are editing
+  /** Cadastro novo já com o que se sabe do aparelho (ex.: troca da reserva). */
+  prefill?: Partial<StockItem>;
   onSave?: (item: StockItem) => boolean | void;
   onDelete?: () => void | Promise<void>;
   onAddToInUse?: () => void | Promise<void>;
@@ -176,6 +178,7 @@ export const StockFormModal: React.FC<StockFormModalProps> = ({
   open,
   onClose,
   initialData,
+  prefill,
   onSave,
   onDelete,
   onAddToInUse,
@@ -210,8 +213,8 @@ export const StockFormModal: React.FC<StockFormModalProps> = ({
     () =>
       initialData
         ? createInitialStockFormState(stores, initialData)
-        : { ...defaultState, storeId: stores.length > 0 ? stores[0].id : '' },
-    [initialData, stores, defaultState]
+        : { ...defaultState, storeId: stores.length > 0 ? stores[0].id : '', ...prefill },
+    [initialData, prefill, stores, defaultState]
   );
 
   // Cost logic
@@ -318,14 +321,20 @@ export const StockFormModal: React.FC<StockFormModalProps> = ({
 
   // Derived state
   const isEditing = !!initialData;
+  // Mídia que já pertence a um aparelho (estoque ou troca da venda): descartar não apaga do storage.
+  const savedMedia = initialData ?? prefill;
   // Chave do rascunho persistido: separa cadastro novo de cada aparelho editado,
   // para que alterações sobrevivam ao fechamento do app sem misturar registros.
   const draftKey = useMemo(
     () =>
       draftContext
-        ? buildStockFormDraftKey(draftContext, isEditing ? 'edit' : 'new', initialData?.id)
+        ? buildStockFormDraftKey(
+            prefill?.id ? `${draftContext}:${prefill.id}` : draftContext,
+            isEditing ? 'edit' : 'new',
+            initialData?.id
+          )
         : null,
-    [draftContext, isEditing, initialData?.id]
+    [draftContext, isEditing, initialData?.id, prefill?.id]
   );
   const formSessionKey = draftKey ?? (isEditing ? `edit:${initialData?.id ?? ''}` : 'new');
   const isSaveBusy = isUploading || isUploadingVideos || isSaving;
@@ -401,14 +410,14 @@ export const StockFormModal: React.FC<StockFormModalProps> = ({
     // rascunho será apagado, elas deixam de ser referenciadas e viram órfãs —
     // então removemos do storage (best-effort). No Cancelar isso NÃO ocorre,
     // pois o rascunho é mantido e ainda referencia essas imagens.
-    const originalPhotos = initialData?.photos || [];
+    const originalPhotos = savedMedia?.photos || [];
     const sessionUploadedPhotos = (formData.photos || []).filter(
       (url) => !originalPhotos.includes(url)
     );
     if (sessionUploadedPhotos.length > 0) {
       void removeImages(sessionUploadedPhotos, 'device-images');
     }
-    const originalVideos = initialData?.videos || [];
+    const originalVideos = savedMedia?.videos || [];
     const sessionUploadedVideos = (formData.videos || []).filter((url) => !originalVideos.includes(url));
     if (sessionUploadedVideos.length > 0) {
       void removeImages(sessionUploadedVideos, 'device-videos');
@@ -419,7 +428,7 @@ export const StockFormModal: React.FC<StockFormModalProps> = ({
     setIsCameraCaptureMode(false);
     setActiveTab('info');
     clearDraft();
-  }, [initialData, formData.photos, formData.videos, baseFormState, clearLocalPhotoQueue, clearDraft]);
+  }, [savedMedia, formData.photos, formData.videos, baseFormState, clearLocalPhotoQueue, clearDraft]);
   
   useEffect(() => {
     if (!open) {
@@ -580,7 +589,7 @@ export const StockFormModal: React.FC<StockFormModalProps> = ({
     // (initialData) são reconciliadas em updateStockItem ao salvar, evitando
     // remover do storage uma imagem que continua referenciada caso o usuário
     // cancele a edição.
-    const wasAlreadyPersisted = (initialData?.photos || []).includes(removedUrl);
+    const wasAlreadyPersisted = (savedMedia?.photos || []).includes(removedUrl);
     if (removedUrl && !wasAlreadyPersisted) {
       void removeImage(removedUrl, 'device-images');
     }
@@ -631,7 +640,7 @@ export const StockFormModal: React.FC<StockFormModalProps> = ({
     const removedUrl = uploadedVideos[index];
     if (!removedUrl) return;
     setFormData((prev) => ({ ...prev, videos: (prev.videos || []).filter((url) => url !== removedUrl) }));
-    const wasAlreadyPersisted = (initialData?.videos || []).includes(removedUrl);
+    const wasAlreadyPersisted = (savedMedia?.videos || []).includes(removedUrl);
     if (!wasAlreadyPersisted) {
       void removeImage(removedUrl, 'device-videos');
     }
