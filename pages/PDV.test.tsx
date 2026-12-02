@@ -425,6 +425,28 @@ describe('PDV page integration', () => {
     }));
   };
 
+  it('reminds the agreed reservation trade-in without discounting it from the sale', async () => {
+    const user = userEvent.setup();
+    const baseData = useDataMock();
+    const reservation = { ...stk1Reservation, tradeIn: { description: 'iPhone 11 64GB', value: 2400 } };
+    useDataMock.mockReturnValue({
+      ...baseData,
+      stock: baseData.stock.map((item: { id: string }) =>
+        item.id === 'stk-1' ? { ...item, status: StockStatus.RESERVED, reservation } : item
+      )
+    });
+    writeReservationDraft(['stk-1'], []);
+
+    render(<PDV />);
+    await user.click(await screen.findByRole('button', { name: /Continuar/i }));
+
+    const reminder = screen.getByRole('note', { name: 'Troca combinada na reserva' });
+    expect(reminder).toHaveTextContent(/iPhone 11 64GB · R\$\s2\.400,00/);
+    expect(reminder).toHaveTextContent('Ainda não foi descontada');
+    expect(screen.getByText('Nenhum aparelho de troca adicionado.')).toBeInTheDocument();
+    expect(screen.queryByText(/Desconto Troca/)).not.toBeInTheDocument();
+  }, LEGACY_PDV_FLOW_TIMEOUT_MS);
+
   it('keeps the reservation deposit payment when another product is added to the cart', async () => {
     const user = userEvent.setup();
     const baseData = useDataMock();

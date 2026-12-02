@@ -35,6 +35,7 @@ import { formatDateTimeBRL, formatDecimalBRL, getCpfOrCnpjLabel, maskDecimalInpu
 import { buildCustomerReceiptFields, buildSaleReceiptData, toReceiptCustomer } from '../utils/receiptData';
 import { useReceiptPrint } from '../hooks/useReceiptPrint';
 import type { ReceiptPrintLayout } from '../utils/receiptPdf';
+import { ReservationTradeInReminder } from './pdv/ReservationTradeInReminder';
 import { buildSalePayload, type ClientRefundMethod } from './pdv/buildSalePayload';
 import {
   calculatePdvTotals,
@@ -434,6 +435,10 @@ const PDV: React.FC = () => {
     ));
     setFieldErrors((prev) => ({ ...prev, product: undefined, payment: undefined }));
   };
+
+  // O carrinho guarda um snapshot do item; a reserva pode ter mudado ou sido
+  // liberada depois (outra aba/dispositivo), então vale o estoque atual.
+  const liveCartItems = cartItems.map((item) => stock.find((current) => current.id === item.id) || item);
 
   const handleRemoveCartItem = (stockItemId: string) => {
     const reservationId = cartItems.find((item) => item.id === stockItemId)?.reservation?.id;
@@ -915,9 +920,6 @@ const PDV: React.FC = () => {
       toast.error('Selecione ao menos um produto.');
       return;
     }
-    // O carrinho guarda um snapshot do item; a reserva pode ter sido liberada
-    // depois (outra aba/dispositivo), então validamos contra o estoque atual.
-    const liveCartItems = cartItems.map((item) => stock.find((current) => current.id === item.id) || item);
     const missingReservationDeposit = liveCartItems.find((item) => {
       const reservation = item.reservation;
       return reservation?.status === 'active' &&
@@ -2189,6 +2191,7 @@ const PDV: React.FC = () => {
                   + Adicionar
                 </button>
               </div>
+              <ReservationTradeInReminder cartItems={liveCartItems} hasRegisteredTradeIn={tradeInItems.length > 0} />
               {tradeInItems.length > 0 ? (
                 <div className="space-y-2">
                   {tradeInItems.map((tradeInItem, index) => (
