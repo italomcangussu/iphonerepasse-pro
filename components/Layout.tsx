@@ -40,6 +40,7 @@ import { PageTransition } from './motion';
 import { iosSnappySpring } from './motion/transitions';
 import { PageHeaderProvider, usePageHeader } from '../contexts/PageHeaderContext';
 import { prefetchPrimaryRoute } from '../lib/routePrefetch';
+import { watchStaleViewportOffset } from '../lib/staleViewportOffset';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -185,6 +186,8 @@ const LayoutInner: React.FC<LayoutProps> = ({ children }) => {
     if ((event.target as Element).closest('a,button,select,[role="button"]')) return;
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  useEffect(() => watchStaleViewportOffset(), []);
 
   // No celular a página é o rolador: cada tela nova começa do topo.
   useEffect(() => {
@@ -441,7 +444,7 @@ const LayoutInner: React.FC<LayoutProps> = ({ children }) => {
 
       {/* No celular quem rola é a página (não o <main>): só assim o toque na barra de status do iOS volta ao topo. */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0 max-w-full overflow-x-clip relative md:h-full md:overflow-y-hidden">
-        <header data-testid="erp-phone-header" onClick={scrollPageToTopFromHeader} className="md:hidden sticky top-0 h-[calc(52px+env(safe-area-inset-top,0px))] liquid-glass-thin border-b border-gray-200/40 dark:border-surface-dark-200/40 flex items-center justify-between px-3 sm:px-4 z-20 safe-area-top">
+        <header data-testid="erp-phone-header" onClick={scrollPageToTopFromHeader} className="viewport-anchored md:hidden sticky top-0 h-[calc(52px+env(safe-area-inset-top,0px))] liquid-glass-thin border-b border-gray-200/40 dark:border-surface-dark-200/40 flex items-center justify-between px-3 sm:px-4 z-20 safe-area-top">
           <div className="flex items-center gap-2 min-w-0 flex-1 pr-2">
             {businessProfile.logoUrl ? (
               <img src={businessProfile.logoUrl} className="w-7 h-7 sm:w-8 sm:h-8 rounded-ios object-cover shrink-0" alt="Logo" loading="eager" decoding="async" />
@@ -514,7 +517,7 @@ const LayoutInner: React.FC<LayoutProps> = ({ children }) => {
             <>
               <m.button
                 type="button"
-                className="md:hidden fixed inset-0 z-40 liquid-glass-strong"
+                className="viewport-anchored md:hidden fixed inset-0 z-40 liquid-glass-strong"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
@@ -523,7 +526,7 @@ const LayoutInner: React.FC<LayoutProps> = ({ children }) => {
                 aria-label="Fechar menu"
               />
               <m.div
-                className="md:hidden fixed bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] left-4 right-4 z-50"
+                className="viewport-anchored md:hidden fixed bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] left-4 right-4 z-50"
                 initial={{ y: 24, opacity: 0, scale: 0.98 }}
                 animate={{ y: 0, opacity: 1, scale: 1 }}
                 exit={{ y: 24, opacity: 0, scale: 0.98, transition: { duration: 0.18, ease: [0.32, 0.72, 0, 1] } }}
@@ -602,7 +605,7 @@ const LayoutInner: React.FC<LayoutProps> = ({ children }) => {
           </PageTransition>
         </main>
 
-        <nav data-testid="erp-bottom-nav" className="md:hidden fixed bottom-0 left-0 right-0 z-30 liquid-glass border-t border-gray-200/40 dark:border-surface-dark-200/40 safe-area-bottom">
+        <nav data-testid="erp-bottom-nav" className="viewport-anchored md:hidden fixed bottom-0 left-0 right-0 z-30 liquid-glass border-t border-gray-200/40 dark:border-surface-dark-200/40 safe-area-bottom">
           <LayoutGroup id="tab-bar">
             <div className="flex items-center justify-around h-[50px] relative">
               {operationItems.map((item) => {

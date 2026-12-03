@@ -196,6 +196,12 @@
     }
   }
 
+  /* Sobra do offset do teclado no iOS 26 (lib/staleViewportOffset.ts). `translate`
+     e não `transform`, para não brigar com o framer-motion. */
+  .has-stale-viewport .viewport-anchored {
+    translate: 0 var(--viewport-stale-offset, 0px);
+  }
+
   /* iOS 26 system font stack (San Francisco) with Manrope brand fallback. */
   .font-system {
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Manrope", system-ui, sans-serif;
