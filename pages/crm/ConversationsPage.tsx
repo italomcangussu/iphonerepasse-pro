@@ -1,31 +1,25 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useParams } from "react-router-dom";
 import { useDisclosure } from '../../hooks/useDisclosure';
-import { m, AnimatePresence } from "framer-motion";
+import { m } from "framer-motion";
 import {
   AlertCircle,
   ArrowLeft,
-  Bookmark,
   Bot,
   CheckCheck,
   FileText,
   Image as ImageIcon,
-  Info,
   Mic,
-  MoreVertical,
   Paperclip,
   Plus,
   RefreshCw,
   Reply,
   Send,
-  Trash2,
   UsersRound,
   Video,
   X,
 } from "lucide-react";
-import { supabase } from "../../services/supabase";
-import { assertNoError } from "../../utils/supabase";
+import * as conversationsApi from "../../services/crm/conversationsApi";
 import { useToast } from "../../components/ui/ToastProvider";
 import CRMPageFrame from "../../components/crm/CRMPageFrame";
 import Modal from "../../components/ui/Modal";
@@ -35,7 +29,6 @@ import ConversationContextPanel from "../../components/crm/ConversationContextPa
 import CRMAvatarContent from "../../components/crm/CRMAvatarContent";
 import PermissionRequest from "../../components/pwa/PermissionRequest";
 import { usePermissionState } from "../../hooks/usePermissionState";
-import { normalizePhone } from "../../lib/phone";
 import {
   normalizeAICommerceSnapshot,
   type AICommerceSnapshot,
@@ -54,25 +47,14 @@ import {
   getAvatarTone,
   getConversationAvatarUrl,
   getLeadDisplay,
-  getPreviewText,
   getProviderDotClass,
-  getProviderLabel,
   getProviderShortLabel,
   getStatusMeta,
-  hasAIResumeWebhook,
-  isAIHandlingConversation,
   isGroupConversation,
-  isTransferPendingConversation,
-  PROVIDER_OPTIONS,
   resolveMediaKind,
-  STATUS_OPTIONS,
   type ConversationRow,
-  type ConversationStatus,
   type CRMChannelRow,
-  type FilterSnapshot,
-  type FilterView,
   type MessagePreview,
-  type ProviderFilter,
 } from "../../components/crm/conversationUi";
 import {
   MAX_MEDIA_BATCH_ITEMS,
@@ -81,17 +63,38 @@ import {
   validateAttachmentSelection,
   type AttachmentPickerMode,
 } from "./conversationMediaBatch";
-
-type ConversationRawRow = Omit<ConversationRow, "crm_leads" | "crm_channels" | "lastMessage"> & {
-  crm_leads?: ConversationRow["crm_leads"] | ConversationRow["crm_leads"][] | null;
-  crm_channels?: ConversationRow["crm_channels"] | ConversationRow["crm_channels"][] | null;
-};
+import {
+  composerPlaceholder,
+  countUnread,
+  deriveHandoffState,
+  filterAndSortConversations,
+  normalizeConversationRows,
+  pickLatestPreviews,
+  resolveSelectedConversationId,
+  sendBlockedReason,
+  type ConversationRawRow,
+} from "./conversations/conversationRules";
+import { groupMessagesByDay, mergeVisibleMessages } from "./conversations/messageRules";
+import {
+  buildMediaPath,
+  formatBytes,
+  getFileExtension,
+  isPreviewableAttachment,
+  resolveAudioFormat,
+} from "./conversations/attachmentRules";
+import MediaViewer, { type MediaViewerState } from "./conversations/MediaViewer";
+import { renderSearchSnippet } from "./conversations/searchSnippet";
+import LeadOptionsMenu from "./conversations/LeadOptionsMenu";
+import AttachSheet from "./conversations/AttachSheet";
+import ThreadEmptyState from "./conversations/ThreadEmptyState";
+import { useMessageSearch } from "./conversations/useMessageSearch";
+import { useConversationFilters } from "./conversations/useConversationFilters";
+import SaveViewModal from "./conversations/SaveViewModal";
+import { useNewConversation } from "./conversations/useNewConversation";
+import NewConversationModal from "./conversations/NewConversationModal";
+import { EditMessageModal, ForwardMessageModal } from "./conversations/MessageActionModals";
 
 type ComposerAttachment = { id: string; file: File; previewUrl: string | null };
-
-type MediaViewerState = { url: string; type: "image" | "video" | "audio" | "document"; fileName: string } | null;
-
-type NewConversationForm = { name: string; phone: string; email: string; channelId: string };
 
 type ReplyingTo = { id: string; provider_message_id?: string | null; content: string | null; direction: string; sender_type: string } | null;
 
@@ -112,147 +115,6 @@ const NEAR_BOTTOM_THRESHOLD = 140;
 // boundary (the old 1023/1024/1025 split produced a broken hybrid at 1024px).
 const MOBILE_MEDIA_QUERY = "(max-width: 767px)";
 const MESSAGE_FILE_ACCEPT_ALL = "image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv";
-const FILTERS_COLLAPSED_KEY = "crmplus.filters.collapsed";
-
-// ─── Small helpers ──────────────────────────────────────────────────────────────
-
-const normalizeConversationRelation = <T,>(rel: T | T[] | null | undefined): T | undefined => Array.isArray(rel) ? rel[0] : rel || undefined;
-
-// A message's chronological position is its real send time ("hora"), not the
-// DB insertion time — inbound webhooks can persist out of order, so sent_at is
-// the source of truth, with created_at only as a fallback.
-const messageTimeMs = (m: { sent_at?: string | null; created_at: string }): number => {
-  const t = new Date(m.sent_at || m.created_at).getTime();
-  return Number.isNaN(t) ? 0 : t;
-};
-
-// Recency of a conversation for the list ordering: the latest message's real
-// send time, falling back to the conversation's stored last_message_at.
-const conversationRecencyMs = (conv: { last_message_at: string | null; lastMessage?: MessagePreview | null }): number => {
-  const previewMs = conv.lastMessage ? messageTimeMs(conv.lastMessage) : 0;
-  const lastMs = conv.last_message_at ? new Date(conv.last_message_at).getTime() : 0;
-  return Math.max(previewMs, Number.isNaN(lastMs) ? 0 : lastMs);
-};
-
-const formatThreadDayLabel = (value: string): string => {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Sem data";
-  const today = new Date();
-  const yesterday = new Date(); yesterday.setDate(today.getDate() - 1);
-  if (date.toDateString() === today.toDateString()) return "Hoje";
-  if (date.toDateString() === yesterday.toDateString()) return "Ontem";
-  return date.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "short" });
-};
-
-const toUazTalkId = (phone: string | null, provider: string | null | undefined) => {
-  if (provider !== "uazapi" || !phone) return null;
-  const digits = phone.replace(/\D/g, "");
-  return digits ? `${digits}@s.whatsapp.net` : null;
-};
-
-const isPreviewableAttachment = (file: File) => file.type.startsWith("image/") || file.type.startsWith("video/") || file.type.startsWith("audio/");
-
-const getFileExtension = (file: File) => {
-  const fromName = file.name.split(".").pop()?.toLowerCase();
-  if (fromName && /^[a-z0-9]{1,12}$/.test(fromName)) return fromName;
-  if (file.type.includes("jpeg")) return "jpg";
-  if (file.type.includes("png")) return "png";
-  if (file.type.includes("webp")) return "webp";
-  if (file.type.includes("mp4")) return "mp4";
-  if (file.type.includes("pdf")) return "pdf";
-  return "bin";
-};
-
-const formatBytes = (bytes: number): string => bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-const isPdfDocument = (state: NonNullable<MediaViewerState>) =>
-  state.type === "document" && (
-    state.fileName.toLowerCase().endsWith(".pdf") ||
-    state.url.split("?")[0].toLowerCase().endsWith(".pdf")
-  );
-
-// ─── MediaViewer ───────────────────────────────────────────────────────────────
-
-const MediaViewer: React.FC<{ state: MediaViewerState; onClose: () => void }> = ({ state, onClose }) => {
-  useEffect(() => {
-    if (!state) return undefined;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, state]);
-
-  if (!state) return null;
-  return (
-    <div className="fixed inset-0 z-80 flex items-center justify-center bg-black/80 p-4 overflow-x-hidden" role="dialog" aria-modal="true">
-      <button type="button" className="absolute right-4 top-4 inline-flex h-11 w-11 items-center justify-center rounded-ios-lg bg-white/10 text-white hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white" onClick={onClose} aria-label="Fechar mídia" autoFocus>
-        <X size={18} />
-      </button>
-      {state.type === "image" ? (
-        <img src={state.url} alt={state.fileName} className="max-h-[86vh] max-w-[92vw] rounded-ios-lg object-contain" />
-      ) : state.type === "video" ? (
-        <video src={state.url} className="max-h-[86vh] max-w-[92vw] rounded-ios-lg" controls autoPlay />
-      ) : state.type === "audio" ? (
-        <div className="w-full max-w-xl rounded-ios-2xl bg-white p-4 text-slate-900 shadow-ios26-lg dark:bg-slate-950 dark:text-slate-100">
-          <p className="mb-3 truncate text-sm font-semibold">{state.fileName}</p>
-          <audio src={state.url} controls className="w-full" autoPlay />
-          <a className="crm-btn crm-btn-secondary mt-3 inline-flex" href={state.url} download>Baixar</a>
-        </div>
-      ) : isPdfDocument(state) ? (
-        <div className="flex h-[86vh] w-full max-w-5xl flex-col overflow-hidden rounded-ios-2xl bg-white text-slate-900 shadow-ios26-lg dark:bg-slate-950 dark:text-slate-100">
-          <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-            <div className="flex min-w-0 items-center gap-2">
-              <FileText size={18} className="shrink-0 text-brand-600" />
-              <p className="truncate text-sm font-semibold">{state.fileName}</p>
-            </div>
-            <a className="crm-btn crm-btn-secondary shrink-0 text-xs" href={state.url} download>
-              Baixar
-            </a>
-          </div>
-          <iframe src={state.url} title={state.fileName} className="min-h-0 flex-1 bg-slate-100" />
-        </div>
-      ) : (
-        <div className="w-full max-w-xl rounded-ios-2xl bg-white p-5 text-center text-slate-900 shadow-ios26-lg dark:bg-slate-950 dark:text-slate-100">
-          <FileText size={38} className="mx-auto mb-3 text-brand-600" />
-          <p className="mb-1 truncate text-sm font-semibold">{state.fileName}</p>
-          <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">Prévia indisponível para este formato.</p>
-          <div className="flex flex-wrap justify-center gap-2">
-            <a className="crm-btn crm-btn-secondary inline-flex" href={state.url} download>Baixar</a>
-            <a className="crm-btn crm-btn-primary inline-flex" href={state.url} target="_blank" rel="noreferrer">Abrir em nova aba</a>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
-
-// ─── Main page ─────────────────────────────────────────────────────────────────
-
-/**
- * Safely render a ts_headline snippet (StartSel=<mark>, StopSel=</mark>) over a
- * raw message body. Text segments are rendered as escaped JSX children — so any
- * HTML in the message body is inert — while only the known marker delimiters
- * produce real <mark> highlights. Avoids XSS from dangerouslySetInnerHTML.
- */
-const renderSearchSnippet = (snippet: string): React.ReactNode => {
-  if (!snippet) return null;
-  return snippet.split(/(<mark>|<\/mark>)/g).reduce<{ nodes: React.ReactNode[]; on: boolean }>(
-    (acc, part, i) => {
-      if (part === '<mark>') return { ...acc, on: true };
-      if (part === '</mark>') return { ...acc, on: false };
-      if (part === '') return acc;
-      acc.nodes.push(
-        acc.on ? (
-          <mark key={i} className="rounded bg-amber-200 px-0.5 text-inherit dark:bg-amber-500/40">{part}</mark>
-        ) : (
-          <span key={i}>{part}</span>
-        )
-      );
-      return acc;
-    },
-    { nodes: [], on: false }
-  ).nodes;
-};
 
 const ConversationsPage: React.FC = () => {
   const toast = useToast();
@@ -264,16 +126,10 @@ const ConversationsPage: React.FC = () => {
   const [conversationLoadError, setConversationLoadError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const { isOpen: isNewConversationOpen, open: openNewConversation, close: closeNewConversation } = useDisclosure();
-  const [isCreatingConversation, setIsCreatingConversation] = useState(false);
   const [isLeadInfoOpen, setIsLeadInfoOpen] = useState(false);
   const [isLeadOptionsOpen, setIsLeadOptionsOpen] = useState(false);
   const [isDeletingLead, setIsDeletingLead] = useState(false);
   const [isMobileViewport, setIsMobileViewport] = useState(() => typeof window !== "undefined" && window.matchMedia(MOBILE_MEDIA_QUERY).matches);
-  const [filtersCollapsed, setFiltersCollapsed] = useState(() => {
-    try { return localStorage.getItem(FILTERS_COLLAPSED_KEY) === "true"; } catch { return false; }
-  });
-  const { isOpen: isMobileFiltersOpen, open: openMobileFilters, close: closeMobileFilters } = useDisclosure();
 
   // ── data
   const [channels, setChannels] = useState<CRMChannelRow[]>([]);
@@ -308,39 +164,26 @@ const ConversationsPage: React.FC = () => {
   const pendingFilePickerModeRef = useRef<AttachmentPickerMode>("single");
   const micPermission = usePermissionState('microphone');
 
-  useEffect(() => {
-    if (!isAttachSheetOpen) return undefined;
-
-    const handleAttachSheetKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeAttachSheet();
-    };
-
-    document.addEventListener("keydown", handleAttachSheetKeyDown);
-    return () => document.removeEventListener("keydown", handleAttachSheetKeyDown);
-  }, [closeAttachSheet, isAttachSheetOpen]);
-
-  // ── filters
-  const [search, setSearch] = useState("");
-  const [showOnlyUnread, setShowOnlyUnread] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<ConversationStatus>("all");
-  const [providerFilter, setProviderFilter] = useState<ProviderFilter>("all");
-  const [channelFilter, setChannelFilter] = useState("all");
+  // ── filters & saved views (US-008)
+  const {
+    search, setSearch,
+    showOnlyUnread, setShowOnlyUnread,
+    statusFilter, setStatusFilter,
+    providerFilter, setProviderFilter,
+    channelFilter, setChannelFilter,
+    activeFiltersCount,
+    clearConversationFilters,
+    filtersCollapsed, toggleFiltersCollapsed,
+    isMobileFiltersOpen, openMobileFilters, closeMobileFilters,
+    filterViews, applyFilterView, deleteFilterView,
+    isSaveViewOpen, openSaveView, closeSaveView,
+    saveViewName, setSaveViewName,
+    saveViewShared, setSaveViewShared,
+    savingView, saveFilterView,
+  } = useConversationFilters(toast);
 
   // ── full-text search (US-010)
-  const [searchMode, setSearchMode] = useState<"leads" | "messages">("leads");
-  const [messageSearchResults, setMessageSearchResults] = useState<Array<{ conversation_id: string; message_id: string; snippet: string; rank: number }>>([]);
-  const [searchingMessages, setSearchingMessages] = useState(false);
-  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // ── saved views (US-008)
-  const [filterViews, setFilterViews] = useState<FilterView[]>([]);
-  const { isOpen: isSaveViewOpen, open: openSaveView, close: closeSaveView } = useDisclosure();
-  const [saveViewName, setSaveViewName] = useState("");
-  const [saveViewShared, setSaveViewShared] = useState(false);
-  const [savingView, setSavingView] = useState(false);
-
-  // ── new conversation form
-  const [newConversationForm, setNewConversationForm] = useState<NewConversationForm>({ name: "", phone: "", email: "", channelId: "" });
+  const { searchMode, setSearchMode, messageSearchResults, setMessageSearchResults, searchingMessages } = useMessageSearch(conversations, search);
 
   // ── refs
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -355,7 +198,6 @@ const ConversationsPage: React.FC = () => {
   // Auto-growing composer textarea (grows up to COMPOSER_MAX_TEXTAREA_PX, then
   // scrolls internally).
   const composerTextareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const leadOptionsRef = useRef<HTMLDivElement | null>(null);
   const topSentinelRef = useRef<HTMLDivElement | null>(null);
   const initialPinSettleTimeoutRef = useRef<number | null>(null);
   // Gates "load older" so it can only fire after the conversation has settled
@@ -389,7 +231,6 @@ const ConversationsPage: React.FC = () => {
   // ── derived
   const selectedConversation = useMemo(() => conversations.find((c) => c.id === selectedConversationId) || null, [conversations, selectedConversationId]);
   const activeChannels = useMemo(() => channels.filter((c) => c.is_active !== false), [channels]);
-  const normalizedNewConversationPhone = useMemo(() => normalizePhone(newConversationForm.phone), [newConversationForm.phone]);
   const forwardableConversations = useMemo(() => conversations.filter((c) => c.id !== forwardingMessage?.conversation_id), [conversations, forwardingMessage?.conversation_id]);
 
   // O(1) lookup por id — evita conversations.find() em O(n) dentro do .map() de busca.
@@ -401,62 +242,30 @@ const ConversationsPage: React.FC = () => {
   // Stable callback para seleção — permite que ConversationListItem seja memoizado.
   const handleSelectConversation = useCallback((id: string) => setSelectedConversationId(id), []);
 
-  const filteredConversations = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return conversations.filter((conv) => {
-      if (showOnlyUnread && Number(conv.unread_count || 0) <= 0) return false;
-      if (statusFilter !== "all" && conv.status !== statusFilter) return false;
-      if (providerFilter !== "all" && conv.crm_channels?.provider !== providerFilter) return false;
-      if (channelFilter !== "all" && conv.channel_id !== channelFilter) return false;
-      if (!q) return true;
-      const haystack = [conv.lead_id, conv.crm_leads?.name, conv.crm_leads?.phone, conv.crm_channels?.name, getPreviewText(conv.lastMessage)].filter(Boolean).join(" ").toLowerCase();
-      return haystack.includes(q);
-    }).sort((left, right) => {
-      const leftPending = isTransferPendingConversation(left) ? 1 : 0;
-      const rightPending = isTransferPendingConversation(right) ? 1 : 0;
-      if (leftPending !== rightPending) return rightPending - leftPending;
-      // Most recent conversation on top — by the latest message's real send time
-      // ("hora"), with the conversation's last_message_at as a fallback. This is
-      // the inverse of the message thread (newest first instead of newest last).
-      return conversationRecencyMs(right) - conversationRecencyMs(left);
-    });
-  }, [channelFilter, conversations, providerFilter, search, showOnlyUnread, statusFilter]);
+  const filteredConversations = useMemo(
+    () => filterAndSortConversations(conversations, { search, showOnlyUnread, statusFilter, providerFilter, channelFilter }),
+    [channelFilter, conversations, providerFilter, search, showOnlyUnread, statusFilter],
+  );
 
-  const unreadTotal = useMemo(() => filteredConversations.reduce((acc, c) => acc + Number(c.unread_count || 0), 0), [filteredConversations]);
+  const unreadTotal = useMemo(() => countUnread(filteredConversations), [filteredConversations]);
   const realtimeStoreFilter = useMemo(
     () => buildRealtimeStoreFilter(conversations.map((conversation) => conversation.store_id)),
     [conversations],
   );
 
-  const visibleMessages = useMemo(() => {
-    const persistedIds = new Set(messages.map((message) => message.id));
-    const pendingForConversation = selectedConversationId
-      ? pendingMessages.filter((message) => message.conversation_id === selectedConversationId && !persistedIds.has(message.id))
-      : [];
-    const merged = pendingForConversation.length > 0 ? [...messages, ...pendingForConversation] : [...messages];
-    // Always order by real send time so the genuinely latest message ("hora")
-    // ends up last/pinned to the bottom, regardless of DB insertion order.
-    return merged.sort((a, b) => messageTimeMs(a) - messageTimeMs(b));
-  }, [messages, pendingMessages, selectedConversationId]);
+  const visibleMessages = useMemo(
+    () => mergeVisibleMessages<MessageBubbleMessage>(messages, pendingMessages, selectedConversationId),
+    [messages, pendingMessages, selectedConversationId],
+  );
 
   const { reactionsMap, hiddenIds } = useMemo(() => groupReactions(visibleMessages), [visibleMessages]);
 
-  const threadGroups = useMemo(() => {
-    const groups: Array<{ label: string; messages: typeof visibleMessages }> = [];
-    for (const msg of visibleMessages) {
-      if (hiddenIds.has(msg.id)) continue;
-      const label = formatThreadDayLabel(msg.sent_at || msg.created_at);
-      const lastGroup = groups[groups.length - 1];
-      if (lastGroup?.label === label) lastGroup.messages.push(msg);
-      else groups.push({ label, messages: [msg] });
-    }
-    return groups;
-  }, [visibleMessages, hiddenIds]);
+  const threadGroups = useMemo(() => groupMessagesByDay(visibleMessages, hiddenIds), [visibleMessages, hiddenIds]);
 
   // ── data loaders
   const loadChannels = useCallback(async (silent = false) => {
     try {
-      const { data, error } = await supabase.from("crm_channels").select("id,store_id,name,provider,is_active").order("name", { ascending: true });
+      const { data, error } = await conversationsApi.listChannels();
       if (error) throw error;
       setChannels((data || []) as CRMChannelRow[]);
     } catch (error: unknown) {
@@ -475,11 +284,7 @@ const ConversationsPage: React.FC = () => {
     if (!user?.id) return undefined;
 
     void (async () => {
-      const { data } = await supabase
-        .from("user_access_roles")
-        .select("display_name,email")
-        .eq("user_id", user.id)
-        .maybeSingle();
+      const { data } = await conversationsApi.fetchUserAccessName(user.id);
       if (!mounted) return;
       const displayName = String(data?.display_name || "").trim();
       const emailName = String(data?.email || user.email || "").split("@")[0].trim();
@@ -511,45 +316,25 @@ const ConversationsPage: React.FC = () => {
     if (showLoader) setLoadingConversations(true);
     setConversationLoadError(null);
     try {
-      const { data, error } = await supabase
-        .from("crm_conversations")
-        .select("id,lead_id,channel_id,status,ai_enabled,unread_count,message_count,last_message_at,store_id,is_group,group_name,group_avatar_url,crm_leads(id,name,phone,avatar_url,conversation_status,attendance_owner,human_started_at,last_agent_type),crm_channels(id,name,provider,ai_resume_webhook_url)")
-        .order("last_message_at", { ascending: false, nullsFirst: false })
-        .limit(160);
+      const { data, error } = await conversationsApi.listConversations();
       if (error) throw error;
 
-      const rows: ConversationRow[] = ((data || []) as ConversationRawRow[]).map((row) => ({
-        ...row,
-        crm_leads: normalizeConversationRelation(row.crm_leads),
-        crm_channels: normalizeConversationRelation(row.crm_channels),
-        lastMessage: null,
-      }));
+      const rows = normalizeConversationRows((data || []) as ConversationRawRow[]);
 
       const ids = rows.map((r) => r.id);
       if (ids.length > 0) {
-        const { data: lastMessages } = await supabase
-          .from("crm_messages")
-          .select("conversation_id,content,created_at,sent_at,direction,media_url,media_type,status")
-          .in("conversation_id", ids)
-          .order("created_at", { ascending: false })
-          .limit(ids.length * 3);
-        const previewMap = new Map<string, MessagePreview>();
-        // Keep the genuinely latest message per conversation by real send time
-        // ("hora"), not DB insertion order — webhooks can persist out of order.
-        ((lastMessages || []) as MessagePreview[]).forEach((m) => {
-          const existing = previewMap.get(m.conversation_id);
-          if (!existing || messageTimeMs(m) > messageTimeMs(existing)) previewMap.set(m.conversation_id, m);
-        });
+        const { data: lastMessages } = await conversationsApi.listLastMessagePreviews(ids);
+        const previewMap = pickLatestPreviews((lastMessages || []) as MessagePreview[]);
         rows.forEach((r) => { r.lastMessage = previewMap.get(r.id) || null; });
       }
 
       setConversations(rows);
-      setSelectedConversationId((prev) => {
-        if (routeConversationId && rows.some((r) => r.id === routeConversationId)) return routeConversationId;
-        if (prev && rows.some((r) => r.id === prev)) return prev;
-        if (isMobileViewportRef.current) return null;
-        return rows[0]?.id || null;
-      });
+      setSelectedConversationId((previousId) => resolveSelectedConversationId({
+        rows,
+        routeConversationId,
+        previousId,
+        isMobile: isMobileViewportRef.current,
+      }));
     } catch (error: unknown) {
       setConversationLoadError("Verifique sua conexão e tente novamente.");
       if (!silent) toast.error((error as Error)?.message || "Falha ao carregar conversas.");
@@ -563,14 +348,7 @@ const ConversationsPage: React.FC = () => {
   }, [loadConversations]);
 
   const markSelectedAsRead = useCallback(async (conversationId: string, options: { silent?: boolean } = {}) => {
-    const unreadResult = await supabase
-      .from("crm_messages")
-      .select("id, provider_message_id, channel_id")
-      .eq("conversation_id", conversationId)
-      .eq("direction", "inbound")
-      .is("read_at", null);
-    assertNoError(unreadResult);
-    const unreadMessages = unreadResult.data;
+    const unreadMessages = await conversationsApi.listUnreadInboundMessages(conversationId);
 
     const providerIds = Array.from(new Set(
       ((unreadMessages || []) as Array<{ provider_message_id?: string | null }>)
@@ -578,26 +356,18 @@ const ConversationsPage: React.FC = () => {
         .filter(Boolean),
     ));
 
-    const readAt = new Date().toISOString();
-    const [conversationUpdate, messagesUpdate] = await Promise.all([
-      supabase.from("crm_conversations").update({ unread_count: 0, updated_at: readAt }).eq("id", conversationId).gt("unread_count", 0),
-      supabase.from("crm_messages").update({ status: "read", read_at: readAt }).eq("conversation_id", conversationId).eq("direction", "inbound").is("read_at", null),
-    ]);
-    assertNoError(conversationUpdate);
-    assertNoError(messagesUpdate);
+    await conversationsApi.markConversationMessagesRead(conversationId, new Date().toISOString());
 
     const conversation = conversations.find((c) => c.id === conversationId);
     const channelId = conversation?.channel_id || ((unreadMessages || []) as Array<{ channel_id?: string | null }>).find((message) => message.channel_id)?.channel_id;
     if (channelId && providerIds.length > 0) {
       try {
-        const { data, error } = await supabase.functions.invoke("crm-uaz-message-action", {
-          body: {
-            action: "mark_read",
-            conversationId,
-            channelId,
-            messageId: providerIds[0],
-            payload: { ids: providerIds },
-          },
+        const { data, error } = await conversationsApi.invokeUazMessageAction({
+          action: "mark_read",
+          conversationId,
+          channelId,
+          messageId: providerIds[0],
+          payload: { ids: providerIds },
         });
         if (error || data?.error) throw error || new Error(String(data.error));
       } catch (error) {
@@ -625,13 +395,11 @@ const ConversationsPage: React.FC = () => {
     if (presence !== "paused" && last?.key === key && now - last.at < 7000) return;
     presenceLastSentRef.current = { key, at: now };
 
-    void supabase.functions.invoke("crm-uaz-message-action", {
-      body: {
-        action: "presence",
-        conversationId: selectedConversation.id,
-        channelId: selectedConversation.channel_id,
-        payload: { presence },
-      },
+    void conversationsApi.invokeUazMessageAction({
+      action: "presence",
+      conversationId: selectedConversation.id,
+      channelId: selectedConversation.channel_id,
+      payload: { presence },
     }).then(({ data, error }) => {
       if (error || data?.error) console.warn("Falha ao enviar presença UAZAPI", error || data.error);
     });
@@ -640,20 +408,7 @@ const ConversationsPage: React.FC = () => {
   const loadCommerceSnapshot = useCallback(async (leadId: string, conversationId: string) => {
     setLoadingCommerceSnapshot(true);
     try {
-      const [stateResult, eventResult] = await Promise.all([
-        supabase
-          .from("lead_state")
-          .select("commerce_state,tradein_assessment,quote_versions,state_version")
-          .eq("lead_id", leadId)
-          .maybeSingle(),
-        supabase
-          .from("ai_turn_events")
-          .select("action,outcome,created_at")
-          .eq("conversation_id", conversationId)
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle(),
-      ]);
+      const [stateResult, eventResult] = await conversationsApi.fetchCommerceState(leadId, conversationId);
       if (stateResult.error) throw stateResult.error;
       if (eventResult.error) throw eventResult.error;
       setCommerceSnapshot(normalizeAICommerceSnapshot(
@@ -708,9 +463,7 @@ const ConversationsPage: React.FC = () => {
     try {
       const removedId = selectedConversation.id;
       const removedLeadId = selectedConversation.lead_id;
-      assertNoError(await supabase.functions.invoke("crm-delete-conversation", {
-        body: { conversationId: removedId },
-      }));
+      await conversationsApi.deleteConversation(removedId);
       const nextConversations = conversations.filter((conversation) => conversation.lead_id !== removedLeadId);
       setPendingMessages((prev) => prev.filter((message) => message.conversation_id !== removedId));
       setConversations(nextConversations);
@@ -731,51 +484,6 @@ const ConversationsPage: React.FC = () => {
     setSearch("");
     setMessageSearchResults([]);
   }, []);
-
-  // ── saved views CRUD
-  const loadFilterViews = useCallback(async () => {
-    try {
-      const { data } = await supabase.from("crm_filter_views").select("id,user_id,name,filters_json,is_shared,created_at").order("created_at", { ascending: false });
-      setFilterViews((data || []) as FilterView[]);
-    } catch { /* silent */ }
-  }, []);
-
-  const applyFilterView = useCallback((view: FilterView) => {
-    const f = view.filters_json as Partial<FilterSnapshot>;
-    if (f.statusFilter) setStatusFilter(f.statusFilter as ConversationStatus);
-    if (f.providerFilter) setProviderFilter(f.providerFilter as ProviderFilter);
-    if (f.channelFilter) setChannelFilter(f.channelFilter as string);
-    if (typeof f.showOnlyUnread === "boolean") setShowOnlyUnread(f.showOnlyUnread);
-  }, []);
-
-  const saveFilterView = useCallback(async () => {
-    if (!saveViewName.trim()) return;
-    setSavingView(true);
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { toast.error("Usuário não autenticado."); return; }
-      const snapshot: FilterSnapshot = { statusFilter, providerFilter, channelFilter, showOnlyUnread };
-      assertNoError(await supabase.from("crm_filter_views").insert({ user_id: user.id, name: saveViewName.trim(), filters_json: snapshot, is_shared: saveViewShared }));
-      closeSaveView();
-      setSaveViewName("");
-      setSaveViewShared(false);
-      await loadFilterViews();
-      toast.success("View salva.");
-    } catch (e: unknown) {
-      toast.error((e as Error)?.message || "Falha ao salvar view.");
-    } finally {
-      setSavingView(false);
-    }
-  }, [channelFilter, loadFilterViews, providerFilter, saveViewName, saveViewShared, showOnlyUnread, statusFilter, toast]);
-
-  const deleteFilterView = useCallback(async (viewId: string) => {
-    try {
-      assertNoError(await supabase.from("crm_filter_views").delete().eq("id", viewId));
-      setFilterViews((prev) => prev.filter((v) => v.id !== viewId));
-    } catch (e: unknown) {
-      toast.error((e as Error)?.message || "Falha ao excluir view.");
-    }
-  }, [toast]);
 
   // ── attachment helpers
   const revokeAttachmentPreview = useCallback((att: ComposerAttachment) => {
@@ -840,11 +548,10 @@ const ConversationsPage: React.FC = () => {
   }, [attachedMedia, toast]);
 
   const uploadAttachment = useCallback(async (conversationId: string, att: ComposerAttachment) => {
-    const fileExt = getFileExtension(att.file);
-    const path = `${conversationId}/${Date.now()}_${Math.random().toString(36).slice(2, 10)}.${fileExt}`;
-    const { data, error } = await supabase.storage.from("crm-media").upload(path, att.file, { cacheControl: "3600", upsert: false, contentType: att.file.type || undefined });
+    const path = buildMediaPath(conversationId, getFileExtension(att.file));
+    const { data, error } = await conversationsApi.uploadCrmMedia(path, att.file, att.file.type || undefined);
     if (error) throw new Error(error.message || "Falha ao enviar anexo.");
-    const { data: urlData } = supabase.storage.from("crm-media").getPublicUrl(data.path);
+    const { data: urlData } = conversationsApi.getCrmMediaPublicUrl(data.path);
     if (!urlData.publicUrl) throw new Error("URL pública não gerada.");
     await ensurePublicMediaUrlReady(urlData.publicUrl);
     return urlData.publicUrl;
@@ -907,14 +614,8 @@ const ConversationsPage: React.FC = () => {
     if (!selectedConversation) return;
     if (!draft.trim() && attachedMedia.length === 0) return;
     if (!selectedConversation.channel_id) { toast.error("Conversa sem canal configurado."); return; }
-    if (isTransferPendingConversation(selectedConversation)) {
-      toast.warning('Clique em "Assumir" para começar a responder este atendimento.');
-      return;
-    }
-    if (isAIHandlingConversation(selectedConversation)) {
-      toast.warning('A IA está respondendo. Clique em "Assumir" para enviar mensagens manualmente.');
-      return;
-    }
+    const blockedReason = sendBlockedReason(selectedConversation);
+    if (blockedReason) { toast.warning(blockedReason); return; }
 
     const content = draft.trim();
     const queued = [...attachedMedia];
@@ -959,7 +660,7 @@ const ConversationsPage: React.FC = () => {
           body.replyToProviderMessageId = replyTarget.provider_message_id;
           body.replyPreviewText = String(replyTarget.content || "").slice(0, 120) || "[mídia]";
         }
-        const { data, error } = await supabase.functions.invoke("crm-send-message", { body });
+        const { data, error } = await conversationsApi.invokeSendMessage(body);
         if (error) throw error;
         if (data?.error) throw new Error(String(data.error));
       } else {
@@ -970,9 +671,9 @@ const ConversationsPage: React.FC = () => {
         }
         const batchPayloads = buildBatchMessagePayloads(uploadedPayloads, content);
         for (const payload of batchPayloads) {
-          const { data, error } = await supabase.functions.invoke("crm-send-message", {
-            body: { conversationId: selectedConversation.id, leadId: selectedConversation.lead_id, channelId: selectedConversation.channel_id, content: payload.content, mediaUrl: payload.mediaUrl, mediaType: payload.mediaType, mediaFilename: payload.mediaFilename },
-          });
+          const { data, error } = await conversationsApi.invokeSendMessage(
+            { conversationId: selectedConversation.id, leadId: selectedConversation.lead_id, channelId: selectedConversation.channel_id, content: payload.content, mediaUrl: payload.mediaUrl, mediaType: payload.mediaType, mediaFilename: payload.mediaFilename },
+          );
           if (error) throw error;
           if (data?.error) throw new Error(String(data.error));
         }
@@ -1014,17 +715,15 @@ const ConversationsPage: React.FC = () => {
     setComposerError(null);
 
     try {
-      const { data, error } = await supabase.functions.invoke("crm-send-message", {
-        body: {
-          conversationId: selectedConversation.id,
-          leadId: selectedConversation.lead_id,
-          channelId: selectedConversation.channel_id,
-          content: String(message.content || ""),
-          ...(message.reply_to_provider_message_id ? {
-            replyToProviderMessageId: message.reply_to_provider_message_id,
-            replyPreviewText: message.reply_preview_text,
-          } : {}),
-        },
+      const { data, error } = await conversationsApi.invokeSendMessage({
+        conversationId: selectedConversation.id,
+        leadId: selectedConversation.lead_id,
+        channelId: selectedConversation.channel_id,
+        content: String(message.content || ""),
+        ...(message.reply_to_provider_message_id ? {
+          replyToProviderMessageId: message.reply_to_provider_message_id,
+          replyPreviewText: message.reply_preview_text,
+        } : {}),
       });
       if (error) throw error;
       if (data?.error) throw new Error(String(data.error));
@@ -1060,49 +759,32 @@ const ConversationsPage: React.FC = () => {
   const sendAudioRecording = useCallback(async (blob: Blob, mimeType: string) => {
     if (!selectedConversation) return;
     if (!selectedConversation.channel_id) { toast.error("Conversa sem canal configurado."); return; }
-    if (isTransferPendingConversation(selectedConversation)) {
-      toast.warning('Clique em "Assumir" para começar a responder este atendimento.');
-      return;
-    }
-    if (isAIHandlingConversation(selectedConversation)) {
-      toast.warning('A IA está respondendo. Clique em "Assumir" para enviar mensagens manualmente.');
-      return;
-    }
+    const blockedReason = sendBlockedReason(selectedConversation);
+    if (blockedReason) { toast.warning(blockedReason); return; }
     if (!blob || blob.size === 0) { toast.error("Gravação inválida."); return; }
 
-    const normalized = String(mimeType || blob.type || "").toLowerCase();
-    const resolved = (() => {
-      if (normalized.includes("ogg")) return { ext: "ogg", contentType: "audio/ogg;codecs=opus", mediaType: "audio/ogg" };
-      if (normalized.includes("webm")) return { ext: "webm", contentType: "audio/webm;codecs=opus", mediaType: "audio/webm" };
-      if (normalized.includes("mp4")) return { ext: "m4a", contentType: "audio/mp4", mediaType: "audio/mp4" };
-      if (normalized.includes("mpeg") || normalized.includes("mp3")) return { ext: "mp3", contentType: "audio/mpeg", mediaType: "audio/mpeg" };
-      if (normalized.includes("wav")) return { ext: "wav", contentType: "audio/wav", mediaType: "audio/wav" };
-      return { ext: "webm", contentType: "audio/webm;codecs=opus", mediaType: "audio/webm" };
-    })();
+    const resolved = resolveAudioFormat(mimeType || blob.type);
 
     setSendingAudio(true);
     try {
       const file = new File([blob], `audio-${Date.now()}.${resolved.ext}`, { type: resolved.contentType });
-      const path = `${selectedConversation.id}/${Date.now()}_${Math.random().toString(36).slice(2, 10)}.${resolved.ext}`;
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from("crm-media")
-        .upload(path, file, { cacheControl: "3600", upsert: false, contentType: resolved.contentType });
+      const path = buildMediaPath(selectedConversation.id, resolved.ext);
+      const { data: uploadData, error: uploadError } = await conversationsApi.uploadCrmMedia(path, file, resolved.contentType);
       if (uploadError) throw new Error(uploadError.message || "Falha ao enviar áudio.");
-      const { data: urlData } = supabase.storage.from("crm-media").getPublicUrl(uploadData.path);
+      const { data: urlData } = conversationsApi.getCrmMediaPublicUrl(uploadData.path);
       if (!urlData.publicUrl) throw new Error("URL pública não gerada.");
       await ensurePublicMediaUrlReady(urlData.publicUrl);
 
-      const data = assertNoError(await supabase.functions.invoke("crm-send-message", {
-        body: {
-          conversationId: selectedConversation.id,
-          leadId: selectedConversation.lead_id,
-          channelId: selectedConversation.channel_id,
-          mediaUrl: urlData.publicUrl,
-          mediaType: resolved.mediaType,
-          mediaFilename: file.name,
-          voiceNote: true,
-        },
-      }));
+      const { data, error } = await conversationsApi.invokeSendMessage({
+        conversationId: selectedConversation.id,
+        leadId: selectedConversation.lead_id,
+        channelId: selectedConversation.channel_id,
+        mediaUrl: urlData.publicUrl,
+        mediaType: resolved.mediaType,
+        mediaFilename: file.name,
+        voiceNote: true,
+      });
+      if (error) throw error;
       if (data?.error) throw new Error(String(data.error));
 
       setIsRecording(false);
@@ -1138,15 +820,14 @@ const ConversationsPage: React.FC = () => {
       return null;
     }
 
-    const data = assertNoError(await supabase.functions.invoke("crm-uaz-message-action", {
-      body: {
-        action,
-        conversationId,
-        channelId: conversation.channel_id,
-        messageId: providerMessageId,
-        payload,
-      },
-    }));
+    const { data, error } = await conversationsApi.invokeUazMessageAction({
+      action,
+      conversationId,
+      channelId: conversation.channel_id,
+      messageId: providerMessageId,
+      payload,
+    });
+    if (error) throw error;
     if (data?.error) throw new Error(String(data.error));
     return data;
   }, [conversations, selectedConversation, selectedConversationId, toast]);
@@ -1178,7 +859,7 @@ const ConversationsPage: React.FC = () => {
     setRunningMessageAction(true);
     try {
       await runUazMessageAction("edit", editingMessage, { text });
-      await supabase.from("crm_messages").update({ content: text, updated_at: new Date().toISOString() }).eq("id", editingMessage.id);
+      await conversationsApi.updateMessage(editingMessage.id, { content: text, updated_at: new Date().toISOString() });
       setEditingMessage(null);
       setEditingMessageText("");
       await Promise.all([reloadMessages(true), loadConversations({ showLoader: false, silent: true })]);
@@ -1203,10 +884,7 @@ const ConversationsPage: React.FC = () => {
     setRunningMessageAction(true);
     try {
       await runUazMessageAction("delete", message);
-      await supabase
-        .from("crm_messages")
-        .update({ content: "[Mensagem apagada para todos]", media_url: null, media_type: null, updated_at: new Date().toISOString() })
-        .eq("id", message.id);
+      await conversationsApi.updateMessage(message.id, { content: "[Mensagem apagada para todos]", media_url: null, media_type: null, updated_at: new Date().toISOString() });
       await Promise.all([reloadMessages(true), loadConversations({ showLoader: false, silent: true })]);
       toast.success("Mensagem apagada.");
     } catch (error: unknown) {
@@ -1238,16 +916,14 @@ const ConversationsPage: React.FC = () => {
 
     setRunningMessageAction(true);
     try {
-      const data = assertNoError(await supabase.functions.invoke("crm-send-message", {
-        body: {
-          conversationId: target.id,
-          leadId: target.lead_id,
-          channelId: target.channel_id,
-          content,
-          mediaUrl: mediaUrl || undefined,
-          mediaType: forwardingMessage.media_type || undefined,
-        },
-      }));
+      const data = await conversationsApi.sendMessageOrThrow({
+        conversationId: target.id,
+        leadId: target.lead_id,
+        channelId: target.channel_id,
+        content,
+        mediaUrl: mediaUrl || undefined,
+        mediaType: forwardingMessage.media_type || undefined,
+      });
       if (data?.error) throw new Error(String(data.error));
 
       setForwardingMessage(null);
@@ -1263,64 +939,16 @@ const ConversationsPage: React.FC = () => {
   }, [conversations, forwardTargetConversationId, forwardingMessage, loadConversations, reloadMessages, selectedConversationId, toast]);
 
   // ── new conversation
-  const openNewConversationModal = useCallback(() => {
-    const preferred = activeChannels.find((c) => c.provider === "uazapi") || activeChannels[0] || channels[0];
-    setNewConversationForm({ name: "", phone: "", email: "", channelId: preferred?.id || "" });
-    openNewConversation();
-  }, [activeChannels, channels]);
+  const onNewConversationReady = useCallback(async (conversationId: string) => {
+    await loadConversations({ showLoader: false, silent: true });
+    setSelectedConversationId(conversationId);
+  }, [loadConversations]);
 
-  const createNewConversation = useCallback(async () => {
-    const channel = channels.find((c) => c.id === newConversationForm.channelId);
-    const normalizedPhone = normalizePhone(newConversationForm.phone);
-    if (!channel) { toast.error("Selecione um canal."); return; }
-    if (!normalizedPhone) { toast.error("Informe um telefone válido."); return; }
-    setIsCreatingConversation(true);
-    try {
-      const leadId = assertNoError(await supabase.rpc("upsert_crm_lead", {
-        p_store_id: channel.store_id, p_phone: normalizedPhone, p_name: newConversationForm.name.trim() || normalizedPhone,
-        p_contact_id: null, p_entity_id: null, p_channel_id: channel.id, p_email: newConversationForm.email.trim() || null,
-        p_utm_source: "manual_conversation", p_utm_campaign: null, p_utm_medium: null, p_utm_content: null, p_utm_term: null, p_first_message: null, p_intent: null,
-      }));
-      const resolvedLeadId = String(leadId || "").trim();
-      if (!resolvedLeadId) throw new Error("Falha ao resolver o lead.");
-
-      const existing = assertNoError(await supabase.from("crm_conversations").select("id,store_id,lead_id,channel_id").eq("store_id", channel.store_id).eq("lead_id", resolvedLeadId).maybeSingle());
-
-      let conversationId = String(existing?.id || "");
-      if (!conversationId) {
-        const created = assertNoError(await supabase.from("crm_conversations").insert({ store_id: channel.store_id, lead_id: resolvedLeadId, channel_id: channel.id, talk_id: toUazTalkId(normalizedPhone, channel.provider), status: "open", ai_enabled: true }).select("id,store_id,lead_id,channel_id").single());
-        conversationId = String(created?.id || "");
-      }
-      if (!conversationId) throw new Error("Falha ao criar a conversa.");
-
-      await supabase.rpc("crm_apply_channel_to_conversation", { p_conversation_id: conversationId, p_channel_id: channel.id, p_changed_by: null, p_reason: "manual_conversation" });
-      closeNewConversation();
-      setNewConversationForm({ name: "", phone: "", email: "", channelId: "" });
-      await loadConversations({ showLoader: false, silent: true });
-      setSelectedConversationId(conversationId);
-      toast.success(existing ? "Conversa localizada." : "Conversa criada.");
-    } catch (error: unknown) {
-      toast.error((error as Error)?.message || "Falha ao criar conversa.");
-    } finally {
-      setIsCreatingConversation(false);
-    }
-  }, [channels, loadConversations, newConversationForm, toast]);
-
-  // ── filters collapse persist
-  const toggleFiltersCollapsed = useCallback(() => {
-    setFiltersCollapsed((prev) => {
-      const next = !prev;
-      try { localStorage.setItem(FILTERS_COLLAPSED_KEY, String(next)); } catch { /* ignore */ }
-      return next;
-    });
-  }, []);
-
-  const clearConversationFilters = useCallback(() => {
-    setStatusFilter("all");
-    setProviderFilter("all");
-    setChannelFilter("all");
-    setShowOnlyUnread(false);
-  }, []);
+  const {
+    isNewConversationOpen, closeNewConversation, openNewConversationModal,
+    isCreatingConversation, createNewConversation,
+    newConversationForm, setNewConversationForm, normalizedNewConversationPhone,
+  } = useNewConversation({ channels, activeChannels, onReady: onNewConversationReady, toast });
 
   // ── effects
   useEffect(() => { isMobileViewportRef.current = isMobileViewport; }, [isMobileViewport]);
@@ -1383,7 +1011,6 @@ const ConversationsPage: React.FC = () => {
 
   useEffect(() => { void loadChannels(true); }, [loadChannels]);
   useEffect(() => { void loadConversations(); }, [loadConversations]);
-  useEffect(() => { void loadFilterViews(); }, [loadFilterViews]);
   useEffect(() => {
     if (!selectedConversation) {
       setCommerceSnapshot(null);
@@ -1394,70 +1021,19 @@ const ConversationsPage: React.FC = () => {
 
   useEffect(() => {
     if (!realtimeStoreFilter) return undefined;
-    const channel = supabase
-      .channel('crm-conversations-list')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'crm_conversations', filter: realtimeStoreFilter }, () => {
+    return conversationsApi.subscribeConversationList(realtimeStoreFilter, {
+      onConversationChange: () => {
         void loadConversations({ showLoader: false, silent: true });
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'crm_messages', filter: realtimeStoreFilter }, () => {
+      },
+      onMessageChange: () => {
         void loadConversations({ showLoader: false, silent: true });
         void reloadMessages(true);
-      })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'crm_leads', filter: realtimeStoreFilter }, (payload) => {
-        const lead = payload.new as { id?: string; avatar_url?: string | null };
-        if (!lead.id || !Object.prototype.hasOwnProperty.call(lead, 'avatar_url')) return;
-        setConversations((current) => applyLeadAvatarUpdate(current, {
-          id: lead.id as string,
-          avatar_url: lead.avatar_url ?? null,
-        }));
-      })
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
+      },
+      onLeadAvatarChange: (lead) => {
+        setConversations((current) => applyLeadAvatarUpdate(current, lead));
+      },
+    });
   }, [loadConversations, realtimeStoreFilter, reloadMessages]);
-
-  // Debounced full-text search
-  useEffect(() => {
-    if (searchMode !== "messages") { setMessageSearchResults([]); return; }
-    if (search.trim().length < 3) { setMessageSearchResults([]); return; }
-    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
-    searchTimerRef.current = setTimeout(async () => {
-      setSearchingMessages(true);
-      try {
-        const storeIds = Array.from(new Set(conversations.map((conversation) => String(conversation.store_id || "").trim()).filter(Boolean)));
-        if (storeIds.length === 0) {
-          setMessageSearchResults([]);
-          return;
-        }
-        const results = await Promise.all(storeIds.map((storeId) =>
-          supabase.rpc("search_crm_messages", { p_store_id: storeId, p_query: search.trim(), p_limit: 20 })
-        ));
-        const rows = results.flatMap(({ data }) => (data || []) as Array<{ conversation_id: string; message_id: string; snippet: string; rank: number }>);
-        const unique = new Map<string, { conversation_id: string; message_id: string; snippet: string; rank: number }>();
-        rows.forEach((row) => {
-          const key = `${row.conversation_id}:${row.message_id}`;
-          const existing = unique.get(key);
-          if (!existing || Number(row.rank || 0) > Number(existing.rank || 0)) unique.set(key, row);
-        });
-        setMessageSearchResults(Array.from(unique.values()).sort((a, b) => Number(b.rank || 0) - Number(a.rank || 0)).slice(0, 20));
-      } catch { setMessageSearchResults([]); }
-      finally { setSearchingMessages(false); }
-    }, 300);
-    return () => { if (searchTimerRef.current) clearTimeout(searchTimerRef.current); };
-  }, [conversations, search, searchMode]);
-
-  useEffect(() => {
-    // On mobile the options render as a portaled bottom sheet (outside
-    // leadOptionsRef) that already has its own backdrop to dismiss it, so this
-    // outside-click handler must not run there — it would treat taps on the
-    // sheet as "outside" and close it before the action fires.
-    if (!isLeadOptionsOpen || isMobileViewport) return undefined;
-    const onPointerDown = (event: PointerEvent) => {
-      if (leadOptionsRef.current?.contains(event.target as Node)) return;
-      setIsLeadOptionsOpen(false);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [isLeadOptionsOpen, isMobileViewport]);
 
   useEffect(() => {
     setIsLeadOptionsOpen(false);
@@ -1579,45 +1155,30 @@ const ConversationsPage: React.FC = () => {
 
   const listVisible = !isMobileViewport || !selectedConversationId;
   const threadVisible = !isMobileViewport || Boolean(selectedConversationId);
-  const hasActiveFilters = statusFilter !== "all" || providerFilter !== "all" || channelFilter !== "all" || showOnlyUnread;
-  const activeFiltersCount = Number(statusFilter !== "all") + Number(providerFilter !== "all") + Number(channelFilter !== "all") + Number(showOnlyUnread);
+  const hasActiveFilters = activeFiltersCount > 0;
   const selectedStatusMeta = getStatusMeta(selectedConversation?.status);
   const selectedLeadName = selectedConversation ? getLeadDisplay(selectedConversation) : "";
   const selectedIsGroup = selectedConversation ? isGroupConversation(selectedConversation) : false;
   const selectedAvatarUrl = selectedConversation ? getConversationAvatarUrl(selectedConversation) : null;
-  const selectedIsAIHandling = isAIHandlingConversation(selectedConversation);
-  const selectedTransferPending = isTransferPendingConversation(selectedConversation);
   // Composer stays locked both while the AI is responding AND while a transfer is pending a human
   // assuming it — only "Assumir" frees the input (see assumeConversation).
-  const selectedComposerLocked = selectedIsAIHandling || selectedTransferPending;
-  const selectedHasAIWebhook = hasAIResumeWebhook(selectedConversation);
-  const ownershipLabel = selectedTransferPending
-    ? "IA transferiu para humano"
-    : selectedIsAIHandling
-      ? "IA ativa"
-      : selectedConversation?.status === "human_handling"
-        ? "Atendimento humano"
-        : "Aberta";
+  const selectedHandoff = deriveHandoffState(selectedConversation);
+  const {
+    isAIHandling: selectedIsAIHandling,
+    transferPending: selectedTransferPending,
+    composerLocked: selectedComposerLocked,
+    hasAIWebhook: selectedHasAIWebhook,
+    ownershipLabel,
+  } = selectedHandoff;
 
   const assumeConversation = useCallback(async () => {
     if (!selectedConversation) return;
     setHandoffLoading("assume");
     try {
-      const now = new Date().toISOString();
-      assertNoError(await supabase
-        .from("crm_conversations")
-        .update({ status: "human_handling", ai_enabled: false, updated_at: now })
-        .eq("id", selectedConversation.id));
-      assertNoError(await supabase
-        .from("crm_leads")
-        .update({
-          conversation_status: "em_atendimento_humano",
-          attendance_owner: "humano_loja",
-          human_started_at: now,
-          last_agent_type: "humano",
-          updated_at: now,
-        })
-        .eq("id", selectedConversation.lead_id));
+      await conversationsApi.assumeConversationAsHuman(
+        { conversationId: selectedConversation.id, leadId: selectedConversation.lead_id },
+        new Date().toISOString(),
+      );
       await loadConversations({ showLoader: false, silent: true });
       toast.success("Atendimento assumido.");
     } catch (error) {
@@ -1635,13 +1196,7 @@ const ConversationsPage: React.FC = () => {
     }
     setHandoffLoading("ai");
     try {
-      const { data, error } = await supabase.functions.invoke("crm-conversation-handoff", {
-        body: {
-          conversation_id: selectedConversation.id,
-          target: "ai",
-          reason: "manual_handoff_to_ai",
-        },
-      });
+      const { data, error } = await conversationsApi.invokeConversationHandoffToAI(selectedConversation.id);
       if (error) throw error;
       if (data?.error) throw new Error(String(data.error));
       await loadConversations({ showLoader: false, silent: true });
@@ -1652,35 +1207,6 @@ const ConversationsPage: React.FC = () => {
       setHandoffLoading(null);
     }
   }, [loadConversations, selectedConversation, selectedHasAIWebhook, toast]);
-
-  const newConversationFooter = (
-    <div className="flex justify-end gap-2">
-      <button type="button" className="crm-btn crm-btn-secondary" onClick={() => closeNewConversation()} disabled={isCreatingConversation}>Cancelar</button>
-      <button type="button" className="crm-btn crm-btn-primary" onClick={() => void createNewConversation()} disabled={isCreatingConversation || !newConversationForm.channelId || !normalizedNewConversationPhone}>
-        <Plus size={16} />
-        {isCreatingConversation ? "Criando" : "Criar conversa"}
-      </button>
-    </div>
-  );
-
-  const editMessageFooter = (
-    <div className="flex justify-end gap-2">
-      <button type="button" className="crm-btn crm-btn-secondary" onClick={() => { setEditingMessage(null); setEditingMessageText(""); }} disabled={runningMessageAction}>Cancelar</button>
-      <button type="button" className="crm-btn crm-btn-primary" onClick={() => void saveEditedMessage()} disabled={runningMessageAction || !editingMessageText.trim()}>
-        {runningMessageAction ? "Salvando..." : "Salvar edição"}
-      </button>
-    </div>
-  );
-
-  const forwardMessageFooter = (
-    <div className="flex justify-end gap-2">
-      <button type="button" className="crm-btn crm-btn-secondary" onClick={() => { setForwardingMessage(null); setForwardTargetConversationId(""); }} disabled={runningMessageAction}>Cancelar</button>
-      <button type="button" className="crm-btn crm-btn-primary" onClick={() => void forwardMessage()} disabled={runningMessageAction || !forwardTargetConversationId}>
-        <Send size={16} />
-        {runningMessageAction ? "Encaminhando..." : "Encaminhar"}
-      </button>
-    </div>
-  );
 
   const actions = (
     <div className="flex flex-wrap items-center gap-2">
@@ -1787,165 +1313,22 @@ const ConversationsPage: React.FC = () => {
                       <CheckCheck size={18} />
                     </button>
                   )}
-                  <div className="relative shrink-0" ref={leadOptionsRef}>
-                    <button
-                      type="button"
-                      className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200/70 bg-white/80 text-slate-700 shadow-sm transition-colors hover:bg-slate-100 dark:border-slate-700/70 dark:bg-slate-900/70 dark:text-slate-200 dark:hover:bg-slate-800"
-                      aria-label="Opções do lead"
-                      aria-haspopup="menu"
-                      aria-expanded={isLeadOptionsOpen}
-                      onClick={() => setIsLeadOptionsOpen((prev) => !prev)}
-                    >
-                      <MoreVertical size={18} />
-                    </button>
-                    {/* Mobile: portal the bottom sheet to <body>. The conversation
-                        header uses `liquid-glass-strong` (backdrop-filter), which
-                        makes it the containing block for any fixed-positioned
-                        descendant — so a sheet rendered here would anchor to the
-                        header at the top of the screen instead of the viewport,
-                        sliding up into the non-visible area above it. */}
-                    {isMobileViewport && createPortal(
-                      <AnimatePresence>
-                        {isLeadOptionsOpen && (
-                          <>
-                            <m.button
-                              type="button"
-                              className="fixed inset-0 z-40 bg-slate-950/30 backdrop-blur-[1px] lg:hidden"
-                              aria-label="Fechar opções"
-                              onClick={() => setIsLeadOptionsOpen(false)}
-                              initial={{ opacity: 0 }}
-                              animate={{ opacity: 1 }}
-                              exit={{ opacity: 0 }}
-                            />
-                            <m.div
-                              role="dialog"
-                              aria-modal="true"
-                              className="fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[82dvh] max-w-lg overflow-y-auto rounded-t-2xl border border-slate-200 bg-white px-4 pb-4 pt-3 shadow-2xl dark:border-slate-800 dark:bg-slate-950 lg:hidden"
-                              style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
-                              initial={{ y: 28, opacity: 0 }}
-                              animate={{ y: 0, opacity: 1 }}
-                              exit={{ y: 28, opacity: 0 }}
-                              transition={{ duration: 0.18 }}
-                            >
-                              <div className="mb-4 flex items-center justify-between">
-                                <h3 className="text-sm font-bold text-slate-950 dark:text-slate-50">Opções do Lead</h3>
-                                <button type="button" onClick={() => setIsLeadOptionsOpen(false)} className="crm-mobile-close-action inline-flex shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-300">
-                                  <X size={16} />
-                                </button>
-                              </div>
-                              <div className="flex flex-col gap-2">
-                                <button
-                                  type="button"
-                                  className="flex w-full items-center gap-3 rounded-xl px-4 py-3.5 text-left font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-                                  onClick={() => { setIsLeadOptionsOpen(false); setIsLeadInfoOpen(true); }}
-                                >
-                                  <Info size={18} className="text-brand-600 dark:text-brand-400" /> Informações do Lead
-                                </button>
-                                <button
-                                  type="button"
-                                  className="flex w-full items-center gap-3 rounded-xl px-4 py-3.5 text-left font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 disabled:opacity-60 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-                                  disabled={isRefreshing}
-                                  onClick={() => void refreshSelectedLead()}
-                                >
-                                  <RefreshCw size={18} className={`text-brand-600 dark:text-brand-400 ${isRefreshing ? "animate-spin" : ""}`} /> Atualizar Conversa
-                                </button>
-                                {selectedIsAIHandling || selectedTransferPending ? (
-                                  <button
-                                    type="button"
-                                    className="flex w-full items-center gap-3 rounded-xl px-4 py-3.5 text-left font-semibold text-red-700 bg-red-50 hover:bg-red-100 disabled:opacity-60 dark:bg-red-950/30 dark:text-red-300 dark:hover:bg-red-900/40"
-                                    disabled={handoffLoading === "assume"}
-                                    onClick={() => { setIsLeadOptionsOpen(false); void assumeConversation(); }}
-                                  >
-                                    <Bot size={18} /> {handoffLoading === "assume" ? "Assumindo..." : "Assumir atendimento da IA"}
-                                  </button>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    className="flex w-full items-center gap-3 rounded-xl px-4 py-3.5 text-left font-semibold text-orange-700 bg-orange-50 hover:bg-orange-100 disabled:opacity-60 dark:bg-orange-950/30 dark:text-orange-300 dark:hover:bg-orange-900/40"
-                                    disabled={handoffLoading === "ai"}
-                                    onClick={() => { setIsLeadOptionsOpen(false); void transferConversationToAI(); }}
-                                  >
-                                    <Bot size={18} /> {selectedHasAIWebhook ? (handoffLoading === "ai" ? "Transferindo..." : "Transferir para IA") : "Configurar webhook IA"}
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
-                                  className="flex w-full items-center gap-3 rounded-xl px-4 py-3.5 text-left font-semibold text-red-700 bg-red-50 hover:bg-red-100 disabled:opacity-60 dark:bg-red-950/30 dark:text-red-300 dark:hover:bg-red-900/40"
-                                  disabled={isDeletingLead}
-                                  onClick={() => void deleteSelectedLead()}
-                                >
-                                  <Trash2 size={18} /> {isDeletingLead ? "Excluindo..." : "Excluir lead"}
-                                </button>
-                              </div>
-                            </m.div>
-                          </>
-                        )}
-                      </AnimatePresence>,
-                      document.body,
-                    )}
-                    {!isMobileViewport && (
-                      <AnimatePresence>
-                        {isLeadOptionsOpen && (
-                          <m.div
-                            initial={{ opacity: 0, y: -6, scale: 0.98 }}
-                            animate={{ opacity: 1, y: 0, scale: 1 }}
-                            exit={{ opacity: 0, y: -6, scale: 0.98 }}
-                            transition={{ duration: 0.14 }}
-                            role="menu"
-                            className="absolute right-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 text-sm shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/30"
-                          >
-                            <button
-                              type="button"
-                              role="menuitem"
-                              className="flex w-full items-center gap-3 px-4 py-2.5 text-left font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
-                              onClick={() => { setIsLeadOptionsOpen(false); setIsLeadInfoOpen(true); }}
-                            >
-                              <Info size={17} /> Informações
-                            </button>
-                            <button
-                              type="button"
-                              role="menuitem"
-                              className="flex w-full items-center gap-3 px-4 py-2.5 text-left font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:text-slate-200 dark:hover:bg-slate-800"
-                              disabled={isRefreshing}
-                              onClick={() => void refreshSelectedLead()}
-                            >
-                              <RefreshCw size={17} className={isRefreshing ? "animate-spin" : ""} /> Atualizar
-                            </button>
-                            {selectedIsAIHandling || selectedTransferPending ? (
-                              <button
-                                type="button"
-                                role="menuitem"
-                                className="flex w-full items-center gap-3 px-4 py-2.5 text-left font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60 dark:text-red-300 dark:hover:bg-red-950/30"
-                                disabled={handoffLoading === "assume"}
-                                onClick={() => { setIsLeadOptionsOpen(false); void assumeConversation(); }}
-                              >
-                                <Bot size={17} /> {handoffLoading === "assume" ? "Assumindo..." : "Assumir atendimento da IA"}
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                role="menuitem"
-                                className="flex w-full items-center gap-3 px-4 py-2.5 text-left font-semibold text-orange-700 hover:bg-orange-50 disabled:opacity-60 dark:text-orange-300 dark:hover:bg-orange-950/30"
-                                disabled={handoffLoading === "ai"}
-                                onClick={() => { setIsLeadOptionsOpen(false); void transferConversationToAI(); }}
-                              >
-                                <Bot size={17} /> {selectedHasAIWebhook ? (handoffLoading === "ai" ? "Transferindo..." : "Transferir para IA") : "Configurar webhook IA"}
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              role="menuitem"
-                              className="flex w-full items-center gap-3 px-4 py-2.5 text-left font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60 dark:text-red-300 dark:hover:bg-red-950/30"
-                              disabled={isDeletingLead}
-                              onClick={() => void deleteSelectedLead()}
-                            >
-                              <Trash2 size={17} /> {isDeletingLead ? "Excluindo..." : "Excluir lead"}
-                            </button>
-                          </m.div>
-                        )}
-                      </AnimatePresence>
-                    )}
-                  </div>
+                  <LeadOptionsMenu
+                    isMobileViewport={isMobileViewport}
+                    isLeadOptionsOpen={isLeadOptionsOpen}
+                    setIsLeadOptionsOpen={setIsLeadOptionsOpen}
+                    setIsLeadInfoOpen={setIsLeadInfoOpen}
+                    isRefreshing={isRefreshing}
+                    refreshSelectedLead={refreshSelectedLead}
+                    selectedIsAIHandling={selectedIsAIHandling}
+                    selectedTransferPending={selectedTransferPending}
+                    selectedHasAIWebhook={selectedHasAIWebhook}
+                    handoffLoading={handoffLoading}
+                    assumeConversation={assumeConversation}
+                    transferConversationToAI={transferConversationToAI}
+                    isDeletingLead={isDeletingLead}
+                    deleteSelectedLead={deleteSelectedLead}
+                  />
                   <div className="hidden shrink-0 items-center gap-2 sm:flex">
                     <span className={`rounded-full px-4 py-1.5 text-xs font-black uppercase tracking-widest pl-shadow-ao ${selectedTransferPending ? "bg-red-100 text-red-700 animate-pulse dark:bg-red-950/40 dark:text-red-200" : selectedStatusMeta.className}`}>{ownershipLabel}</span>
                     {selectedIsAIHandling || selectedTransferPending ? (
@@ -2113,7 +1496,7 @@ const ConversationsPage: React.FC = () => {
                               aria-describedby={composerError ? "crm-composer-error" : "crm-composer-help"}
                               aria-invalid={Boolean(composerError)}
                               className="min-h-12 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-4 py-3.5 text-base leading-5 text-slate-950 outline-none placeholder:text-slate-400 dark:text-slate-50"
-                              placeholder={selectedTransferPending ? 'IA transferiu para humano. Clique em "Assumir" para responder.' : selectedIsAIHandling ? "A IA está respondendo. Assuma para enviar manualmente." : attachedMedia.length > 0 ? "Legenda opcional..." : "Mensagem rápida..."}
+                              placeholder={composerPlaceholder(selectedHandoff, attachedMedia.length > 0)}
                               spellCheck={true}
                               autoCorrect="on"
                               autoCapitalize="sentences"
@@ -2175,35 +1558,7 @@ const ConversationsPage: React.FC = () => {
                 </m.footer>
               </>
             ) : (
-              <div className="flex flex-1 flex-col items-center justify-center p-12 text-center">
-                <m.div
-                  initial={{ scale: 0.9, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  transition={{ duration: 0.8, ease: "circOut" }}
-                  className="relative mb-8"
-                >
-                  <div className="absolute inset-0 -m-8 scale-150 rounded-full bg-brand-500/5 blur-3xl dark:bg-brand-500/10" />
-                  <div className="relative flex h-24 w-24 items-center justify-center rounded-[32px] border border-brand-200/30 bg-white pl-shadow-float dark:border-brand-500/20 dark:bg-slate-900">
-                    <Bot size={42} className="text-brand-600 dark:text-brand-400" />
-                  </div>
-                  <m.div
-                    animate={{ y: [0, -4, 0] }}
-                    transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
-                    className="absolute -right-4 -top-4 flex h-10 w-10 items-center justify-center rounded-full border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900"
-                  >
-                    <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                  </m.div>
-                </m.div>
-                <div className="max-w-[280px] space-y-2">
-                  <h3 className="text-xl font-black tracking-tight text-slate-950 dark:text-white">Inbox CRM</h3>
-                  <p className="text-sm font-medium leading-relaxed text-slate-500 dark:text-slate-400">Selecione uma conversa à esquerda para iniciar o atendimento.</p>
-                </div>
-                <div className="mt-8 flex gap-3">
-                  <div className="h-1 w-8 rounded-full bg-brand-600" />
-                  <div className="h-1 w-2 rounded-full bg-slate-200 dark:bg-slate-800" />
-                  <div className="h-1 w-2 rounded-full bg-slate-200 dark:bg-slate-800" />
-                </div>
-              </div>
+              <ThreadEmptyState />
             )}
           </section>
           {selectedConversation && (
@@ -2222,63 +1577,12 @@ const ConversationsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Mobile attach action sheet — single entry point for the composer "+".
-          Portaled to <body> for the same reason as the lead-options sheet (the
-          backdrop-filtered composer would otherwise be the fixed containing block). */}
-      {isMobileViewport && createPortal(
-        <AnimatePresence>
-          {isAttachSheetOpen && (
-            <>
-              <m.button
-                type="button"
-                className="fixed inset-0 z-40 bg-slate-950/30 backdrop-blur-[1px] lg:hidden"
-                aria-label="Fechar"
-                onClick={closeAttachSheet}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-              />
-              <m.div
-                role="dialog"
-                aria-modal="true"
-                aria-label="Anexar"
-                className="fixed inset-x-0 bottom-0 z-50 mx-auto max-w-lg rounded-t-2xl border border-slate-200 bg-white px-4 pt-3 shadow-2xl dark:border-slate-800 dark:bg-slate-950 lg:hidden"
-                style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
-                initial={{ y: 28, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                exit={{ y: 28, opacity: 0 }}
-                transition={{ duration: 0.18 }}
-              >
-                <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-slate-300 dark:bg-slate-700" />
-                <div className="flex flex-col gap-2">
-                  <button
-                    type="button"
-                    className="flex w-full items-center gap-3 rounded-xl bg-slate-50 px-4 py-3.5 text-left font-medium text-slate-700 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-                    onClick={() => { closeAttachSheet(); requestFilePicker("media-batch"); }}
-                  >
-                    <ImageIcon size={18} className="text-brand-600 dark:text-brand-400" /> Foto / Vídeo
-                  </button>
-                  <button
-                    type="button"
-                    className="flex w-full items-center gap-3 rounded-xl bg-slate-50 px-4 py-3.5 text-left font-medium text-slate-700 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-                    onClick={() => { closeAttachSheet(); requestFilePicker("single"); }}
-                  >
-                    <Paperclip size={18} className="text-brand-600 dark:text-brand-400" /> Arquivo
-                  </button>
-                  <button
-                    type="button"
-                    className="mt-1 flex w-full items-center justify-center rounded-xl px-4 py-3.5 text-center font-semibold text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-900"
-                    onClick={closeAttachSheet}
-                  >
-                    Cancelar
-                  </button>
-                </div>
-              </m.div>
-            </>
-          )}
-        </AnimatePresence>,
-        document.body,
-      )}
+      <AttachSheet
+        isMobileViewport={isMobileViewport}
+        isOpen={isAttachSheetOpen}
+        onClose={closeAttachSheet}
+        onPick={requestFilePicker}
+      />
       <MediaViewer state={mediaViewer} onClose={() => setMediaViewer(null)} />
       <Modal open={isLeadInfoOpen && Boolean(selectedConversation)} onClose={() => setIsLeadInfoOpen(false)} title="Contexto da conversa" size="md">
         {selectedConversation && (
@@ -2296,62 +1600,35 @@ const ConversationsPage: React.FC = () => {
         )}
       </Modal>
 
-      <Modal open={isNewConversationOpen} onClose={() => closeNewConversation()} title="Nova conversa" size="md" footer={newConversationFooter} initialFocusSelector="#new-conversation-lead-name">
-        <div className="space-y-4">
-          <label className="block">
-            <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">Nome do lead</span>
-            <input id="new-conversation-lead-name" className="crm-input w-full" value={newConversationForm.name} onChange={(e) => setNewConversationForm((p) => ({ ...p, name: e.target.value }))} placeholder="Nome do contato" />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">Telefone</span>
-            <input className="crm-input w-full" value={newConversationForm.phone} onChange={(e) => setNewConversationForm((p) => ({ ...p, phone: e.target.value }))} placeholder="(85) 99999-0000" inputMode="tel" />
-            {normalizedNewConversationPhone && <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">Envio UAZAPI: {normalizedNewConversationPhone}</span>}
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">E-mail</span>
-            <input className="crm-input w-full" value={newConversationForm.email} onChange={(e) => setNewConversationForm((p) => ({ ...p, email: e.target.value }))} placeholder="email@exemplo.com" type="email" />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">Canal</span>
-            <select className="crm-input w-full" value={newConversationForm.channelId} onChange={(e) => setNewConversationForm((p) => ({ ...p, channelId: e.target.value }))}>
-              <option value="">Selecione um canal</option>
-              {activeChannels.map((c) => <option key={c.id} value={c.id}>{c.name || c.id} · {getProviderLabel(c.provider)}</option>)}
-            </select>
-          </label>
-        </div>
-      </Modal>
+      <NewConversationModal
+        open={isNewConversationOpen}
+        onClose={() => closeNewConversation()}
+        onCreate={() => void createNewConversation()}
+        creating={isCreatingConversation}
+        form={newConversationForm}
+        setForm={setNewConversationForm}
+        normalizedPhone={normalizedNewConversationPhone}
+        activeChannels={activeChannels}
+      />
 
-      <Modal open={Boolean(editingMessage)} onClose={() => { if (!runningMessageAction) { setEditingMessage(null); setEditingMessageText(""); } }} title="Editar mensagem" size="md" footer={editMessageFooter} initialFocusSelector="#crm-edit-message-text">
-        <label className="block">
-          <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">Novo texto</span>
-          <textarea
-            id="crm-edit-message-text"
-            className="crm-input min-h-32 w-full resize-y"
-            value={editingMessageText}
-            onChange={(event) => setEditingMessageText(event.target.value)}
-            disabled={runningMessageAction}
-          />
-        </label>
-      </Modal>
+      <EditMessageModal
+        message={editingMessage}
+        text={editingMessageText}
+        onTextChange={setEditingMessageText}
+        running={runningMessageAction}
+        onCancel={() => { setEditingMessage(null); setEditingMessageText(""); }}
+        onSave={() => void saveEditedMessage()}
+      />
 
-      <Modal open={Boolean(forwardingMessage)} onClose={() => { if (!runningMessageAction) { setForwardingMessage(null); setForwardTargetConversationId(""); } }} title="Encaminhar mensagem" size="md" footer={forwardMessageFooter}>
-        <div className="space-y-4">
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-200">
-            <p className="line-clamp-3 whitespace-pre-wrap">{forwardingMessage?.content || (forwardingMessage?.media_url ? "[mídia]" : "Mensagem sem conteúdo")}</p>
-          </div>
-          <label className="block">
-            <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">Conversa destino</span>
-            <select className="crm-input w-full" value={forwardTargetConversationId} onChange={(event) => setForwardTargetConversationId(event.target.value)} disabled={runningMessageAction}>
-              <option value="">Selecione uma conversa</option>
-              {forwardableConversations.map((conv) => (
-                <option key={conv.id} value={conv.id}>
-                  {getLeadDisplay(conv)} · {conv.crm_channels?.name || "Canal indefinido"}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-      </Modal>
+      <ForwardMessageModal
+        message={forwardingMessage}
+        targetConversationId={forwardTargetConversationId}
+        onTargetChange={setForwardTargetConversationId}
+        conversations={forwardableConversations}
+        running={runningMessageAction}
+        onCancel={() => { setForwardingMessage(null); setForwardTargetConversationId(""); }}
+        onForward={() => void forwardMessage()}
+      />
 
       <PermissionRequest
         permission="microphone"
@@ -2370,42 +1647,18 @@ const ConversationsPage: React.FC = () => {
         onDeny={() => closePhotosPermSheet()}
       />
 
-      {/* Save view modal */}
-      <Modal
+      <SaveViewModal
         open={isSaveViewOpen}
         onClose={() => closeSaveView()}
-        title="Salvar view de filtros"
-        size="sm"
-        footer={
-          <div className="flex justify-end gap-2">
-            <button type="button" className="crm-btn crm-btn-secondary" onClick={() => closeSaveView()} disabled={savingView}>Cancelar</button>
-            <button type="button" className="crm-btn crm-btn-primary" onClick={() => void saveFilterView()} disabled={savingView || !saveViewName.trim()}>
-              <Bookmark size={14} />
-              {savingView ? "Salvando..." : "Salvar"}
-            </button>
-          </div>
-        }
-      >
-        <div className="space-y-4">
-          <label className="block">
-            <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">Nome da view</span>
-            <input className="crm-input w-full" value={saveViewName} onChange={(e) => setSaveViewName(e.target.value)} placeholder="Ex: Meta hoje não respondidas" autoFocus />
-          </label>
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-            <input type="checkbox" checked={saveViewShared} onChange={(e) => setSaveViewShared(e.target.checked)} className="h-4 w-4 rounded border-slate-300 accent-brand-600" />
-            Compartilhar com toda a equipe
-          </label>
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-400">
-            <p className="font-semibold text-slate-700 dark:text-slate-200 mb-1">Filtros que serão salvos:</p>
-            <ul className="space-y-0.5">
-              <li>Status: {STATUS_OPTIONS.find((o) => o.value === statusFilter)?.label}</li>
-              <li>Provider: {PROVIDER_OPTIONS.find((o) => o.value === providerFilter)?.label}</li>
-              <li>Canal: {channelFilter === "all" ? "Todos" : channels.find((c) => c.id === channelFilter)?.name || channelFilter}</li>
-              <li>Somente não lidas: {showOnlyUnread ? "Sim" : "Não"}</li>
-            </ul>
-          </div>
-        </div>
-      </Modal>
+        onSave={() => void saveFilterView()}
+        saving={savingView}
+        name={saveViewName}
+        onNameChange={setSaveViewName}
+        shared={saveViewShared}
+        onSharedChange={setSaveViewShared}
+        filters={{ statusFilter, providerFilter, channelFilter, showOnlyUnread }}
+        channels={channels}
+      />
     </CRMPageFrame>
   );
 };
