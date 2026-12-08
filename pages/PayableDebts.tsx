@@ -21,6 +21,7 @@ import { trackUxEvent } from '../services/telemetry';
 import { useIsMobileViewport } from '../hooks/useIsMobileViewport';
 import { supabase } from '../services/supabase';
 import { DEBT_STATUS_BADGE } from '../utils/badgeStyles';
+import { ignoreBestEffortFailure } from '../utils/bestEffort';
 import { useFinanceDemand } from '../hooks/useDataGroupDemand';
 
 const statusBadgeClass = DEBT_STATUS_BADGE;
@@ -301,9 +302,8 @@ const PayableDebts: React.FC = () => {
       setSelectedFile(null);
     } catch (e: unknown) {
       if (attachmentPath) {
-        await supabase.storage.from('payable-debt-receipts').remove([attachmentPath]).catch(() => {
-          // Limpeza do anexo órfão é melhor-esforço: o erro que importa (o do pagamento) é o do toast abaixo.
-        });
+        // Limpeza do anexo órfão: o erro que importa (o do pagamento) é o do toast abaixo.
+        await supabase.storage.from('payable-debt-receipts').remove([attachmentPath]).catch(ignoreBestEffortFailure);
       }
       toast.error(toFriendlyErrorMessage(e, 'Não foi possível registrar o pagamento.'));
     } finally {
@@ -315,9 +315,8 @@ const PayableDebts: React.FC = () => {
     if (!paymentToRevert) return;
     await run(async () => {
       if (paymentToRevert.attachmentPath) {
-        await supabase.storage.from('payable-debt-receipts').remove([paymentToRevert.attachmentPath]).catch(() => {
-          // Remover o comprovante é melhor-esforço: falhar aqui não pode impedir o estorno.
-        });
+        // Falhar ao remover o comprovante não pode impedir o estorno.
+        await supabase.storage.from('payable-debt-receipts').remove([paymentToRevert.attachmentPath]).catch(ignoreBestEffortFailure);
       }
       await revertPayableDebtPayment(paymentToRevert.id);
       toast.success('Pagamento estornado e valor devolvido à dívida.');

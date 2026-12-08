@@ -7,6 +7,8 @@
  *   - install state     → show "Add to Home Screen" prompt
  */
 
+import { ignoreBestEffortFailure } from '../utils/bestEffort';
+
 type Listener = () => void;
 
 export interface PwaState {
@@ -218,9 +220,8 @@ export function setupPwa(): void {
         // Re-check for updates when the tab becomes visible.
         document.addEventListener('visibilitychange', () => {
           if (document.visibilityState === 'visible') {
-            registration.update().catch(() => {
-              // Checagem de versão nova é oportunista (offline, SW ocupado): tenta de novo na próxima volta à aba.
-            });
+            // Checagem oportunista (offline, SW ocupado): tenta de novo na próxima volta à aba.
+            registration.update().catch(ignoreBestEffortFailure);
           }
         });
 

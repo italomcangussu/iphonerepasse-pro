@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { Loader2, Plus, Trash2, Video } from 'lucide-react';
 import { MAX_STOCK_VIDEOS, STOCK_VIDEO_ACCEPT } from './stockVideos';
+import { ignoreBestEffortFailure } from '../../utils/bestEffort';
 
 type StockVideoSectionProps = {
   videos: string[];
@@ -13,11 +14,8 @@ type StockVideoSectionProps = {
 const TILE_CLASS = 'aspect-square relative rounded-ios-lg overflow-hidden border border-gray-200 dark:border-surface-dark-300';
 
 const togglePlayback = (video: HTMLVideoElement) => {
-  if (video.paused) {
-    void video.play().catch(() => {
-      // play() rejeita quando o navegador barra a reprodução ou o toque seguinte a interrompe: o vídeo só fica parado.
-    });
-  }
+  // play() rejeita quando o navegador barra a reprodução ou o toque seguinte a interrompe: o vídeo só fica parado.
+  if (video.paused) void video.play().catch(ignoreBestEffortFailure);
   else video.pause();
 };
 
