@@ -102,6 +102,9 @@ const PDV: React.FC = () => {
   const [originalSaleId, setOriginalSaleId] = useState<string | null>(null);
   const [originalSaleDate, setOriginalSaleDate] = useState<string | null>(null);
   const draftLoadedRef = useRef(false);
+  // O rascunho acabou de repor um carrinho: o efeito do carrinho ainda vazio
+  // (mesmo commit) não pode zerar desconto, garantia e valor negociado repostos.
+  const draftCartRestoringRef = useRef(false);
   const pendingDraftRef = useRef<PdvDraft | null>(null);
   const draftConsumedRef = useRef(false);
 
@@ -229,6 +232,7 @@ const PDV: React.FC = () => {
       // Sem valor negociado válido (ou com aparelho fora do estoque), o efeito
       // do carrinho preenche com o preço de tabela: o campo nunca abre vazio.
       if (plan.draftLoaded !== undefined) draftLoadedRef.current = plan.draftLoaded;
+      if (plan.values.cartItems?.length) draftCartRestoringRef.current = true;
       applyDraftRestoreValues(plan.values, draftRestoreSetters);
       plan.warnings.forEach((warning) => toast.error(warning));
     } catch {
@@ -273,7 +277,8 @@ const PDV: React.FC = () => {
     if (cartItems.length === 0) {
       // Rascunho restaurado neste mesmo commit (estoque já carregado ao abrir):
       // o carrinho chega no próximo commit, não zera o que o rascunho repôs.
-      if (draftLoadedRef.current) return;
+      if (draftCartRestoringRef.current) return;
+      draftLoadedRef.current = false;
       setNegotiatedPrice(0);
       setNegotiatedPriceInput('');
       setDiscountConfig({ type: 'amount', value: 0 });
@@ -283,13 +288,16 @@ const PDV: React.FC = () => {
       return;
     }
 
+    const restoringDraftCart = draftCartRestoringRef.current;
+    draftCartRestoringRef.current = false;
     if (draftLoadedRef.current) {
       draftLoadedRef.current = false;
     } else {
       const nextSubtotal = roundCurrency(cartItems.reduce((acc, item) => acc + Number(item.sellPrice || 0), 0));
       setNegotiatedPrice(nextSubtotal);
       setNegotiatedPriceInput(toCurrencyInput(nextSubtotal));
-      setDiscountConfig({ type: 'amount', value: 0 });
+      // Carrinho vindo do rascunho sem valor negociado: preço de tabela, mas o desconto salvo fica.
+      if (!restoringDraftCart) setDiscountConfig({ type: 'amount', value: 0 });
     }
     if (cartItems.some((item) => item.condition === Condition.USED)) {
       setStoreWarrantyDays(90);

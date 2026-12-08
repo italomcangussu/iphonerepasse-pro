@@ -164,6 +164,15 @@ describe('PDV screens — characterization', () => {
     expect(text('.pdv-summary-card')).toContain('Desconto (');
   });
 
+  it('restores the draft discount when the draft has no negotiated price', async () => {
+    await renderFromDraft({
+      cartItemIds: ['stk-1'],
+      discountConfig: { type: 'percent', value: 5 }
+    });
+
+    expect(text('.pdv-summary-card')).toContain('Desconto (5.00%)');
+  });
+
   it('keeps the client refund panel when the trade-in exceeds the sale', async () => {
     const user = userEvent.setup();
     await renderFromDraft({
