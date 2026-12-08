@@ -42,17 +42,100 @@ export const installAuthGate = (): void => {
 
 type Row = Record<string, unknown>;
 
-const matchesDeleteFilter = (row: Row, column: string, expression: string): boolean => {
+const compare = (value: unknown, raw: string): number => {
+  const numeric = Number(raw);
+  if (typeof value === "number" && Number.isFinite(numeric)) return value - numeric;
+  return String(value).localeCompare(raw);
+};
+
+/** PostgREST operators: eq, neq, is, in, lt, lte, gt, gte. */
+const matchesExpression = (row: Row, column: string, expression: string): boolean => {
   const dot = expression.indexOf(".");
   const op = expression.slice(0, dot);
   const raw = expression.slice(dot + 1);
   const value = row[column];
-  if (op === "eq") return value !== undefined && value !== null && String(value) === raw;
-  if (op === "in") {
-    const list = raw.replace(/^\(|\)$/g, "").split(",").map((item) => item.replace(/^"|"$/g, ""));
-    return value !== undefined && value !== null && list.includes(String(value));
+  const present = value !== undefined && value !== null;
+  switch (op) {
+    case "eq":
+      return present && String(value) === raw;
+    case "neq":
+      return String(value) !== raw;
+    case "is":
+      return raw === "null" ? !present : String(value) === raw;
+    case "in":
+      return present &&
+        raw.replace(/^\(|\)$/g, "").split(",").map((item) => item.replace(/^"|"$/g, "")).includes(String(value));
+    case "lt":
+      return present && compare(value, raw) < 0;
+    case "lte":
+      return present && compare(value, raw) <= 0;
+    case "gt":
+      return present && compare(value, raw) > 0;
+    case "gte":
+      return present && compare(value, raw) >= 0;
+    default:
+      return false;
   }
-  return false;
+};
+
+/** `or=(a.op.v,b.op.v)` — flat alternatives only. */
+const matchesOr = (row: Row, expression: string): boolean =>
+  expression.replace(/^\(|\)$/g, "").split(",").some((clause) => {
+    const dot = clause.indexOf(".");
+    return matchesExpression(row, clause.slice(0, dot), clause.slice(dot + 1));
+  });
+
+const RESERVED_PARAMS = new Set(["select", "order", "limit", "offset", "on_conflict", "columns"]);
+
+const restFilters = (url: URL): Record<string, string> => {
+  const filters: Record<string, string> = {};
+  for (const [key, value] of url.searchParams.entries()) {
+    if (!RESERVED_PARAMS.has(key)) filters[key] = value;
+  }
+  return filters;
+};
+
+const matchesFilters = (row: Row, filters: Record<string, string>): boolean =>
+  Object.entries(filters).every(([column, expression]) =>
+    column === "or" ? matchesOr(row, expression) : matchesExpression(row, column, expression)
+  );
+
+const restTable = (request: Request, url: URL, methods: string[]): string | null =>
+  methods.includes(request.method) && request.url.startsWith(FAKE_SUPABASE_URL) &&
+    url.pathname.startsWith("/rest/v1/") && !url.pathname.startsWith("/rest/v1/rpc/")
+    ? url.pathname.slice("/rest/v1/".length)
+    : null;
+
+/**
+ * Richer PostgREST reads in front of the FakeSupabase fetch: `in`, `or`,
+ * `lt/lte/gt/gte` and `count=exact` (also on HEAD), which the base fake
+ * reads as "no row". Calls are recorded in `fake.calls`. Call it inside
+ * `withFakeSupabase`.
+ */
+export const installRichSelect = (fake: FakeSupabase): void => {
+  const inner = globalThis.fetch;
+  globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    const url = new URL(request.url);
+    const table = restTable(request, url, ["GET", "HEAD"]);
+    if (!table) return inner(request);
+
+    const filters = restFilters(url);
+    fake.calls.push({ method: request.method, url: request.url, target: table, filters, body: null });
+    const matched = fake.rows(table).filter((row) => matchesFilters(row, filters));
+    const limit = Number(url.searchParams.get("limit"));
+    const rows = Number.isFinite(limit) && limit > 0 ? matched.slice(0, limit) : matched;
+    const headers = new Headers({ "Content-Type": "application/json" });
+    if ((request.headers.get("Prefer") || "").includes("count=exact")) {
+      headers.set("Content-Range", rows.length ? `0-${rows.length - 1}/${matched.length}` : `*/${matched.length}`);
+    }
+    if (request.method === "HEAD") return Promise.resolve(new Response(null, { status: 200, headers }));
+    const wantsObject = (request.headers.get("Accept") || "").includes("application/vnd.pgrst.object+json");
+    if (wantsObject && rows.length !== 1) {
+      return Promise.resolve(json(406, { code: "PGRST116", message: "JSON object requested, multiple (or no) rows returned" }));
+    }
+    return Promise.resolve(new Response(JSON.stringify(wantsObject ? rows[0] : rows), { status: 200, headers }));
+  };
 };
 
 /**
@@ -63,26 +146,19 @@ const matchesDeleteFilter = (row: Row, column: string, expression: string): bool
  */
 export const installDeleteSupport = (fake: FakeSupabase): void => {
   const inner = globalThis.fetch;
-  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+  globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
-    const isRestDelete = request.method === "DELETE" &&
-      request.url.startsWith(FAKE_SUPABASE_URL) && url.pathname.startsWith("/rest/v1/");
-    if (!isRestDelete) return inner(request);
+    const table = restTable(request, url, ["DELETE"]);
+    if (!table) return inner(request);
 
-    const table = url.pathname.slice("/rest/v1/".length);
-    const filters: Record<string, string> = {};
-    for (const [key, value] of url.searchParams.entries()) {
-      if (key !== "select") filters[key] = value;
-    }
+    const filters = restFilters(url);
     fake.calls.push({ method: "DELETE", url: request.url, target: table, filters, body: null });
-    const rows = fake.tables[table] ?? [];
-    const doomed = rows.filter((row) =>
-      Object.entries(filters).every(([column, expression]) => matchesDeleteFilter(row, column, expression))
-    );
+    const rows = fake.rows(table);
+    const doomed = rows.filter((row) => matchesFilters(row, filters));
     fake.tables[table] = rows.filter((row) => !doomed.includes(row));
     const wantsRows = (request.headers.get("Prefer") || "").includes("return=representation");
-    return wantsRows ? json(200, doomed) : new Response(null, { status: 204 });
+    return Promise.resolve(wantsRows ? json(200, doomed) : new Response(null, { status: 204 }));
   };
 };
 
