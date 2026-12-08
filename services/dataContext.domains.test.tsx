@@ -19,6 +19,7 @@ const { fake, useAuthMock, trackUxEventMock } = vi.hoisted(() => {
     rpcCalls: [] as Array<{ fn: string; args: unknown }>,
     rpcResults: {} as Record<string, { data: unknown; error: unknown }>,
     failures: {} as Record<string, { message: string }>,
+    throwingTables: new Set<string>(),
     reads: [] as Array<{ table: string; filters: Record<string, unknown> }>
   };
 
@@ -113,7 +114,10 @@ const { fake, useAuthMock, trackUxEventMock } = vi.hoisted(() => {
     fake: {
       state,
       client: {
-        from: (table: string) => createBuilder(table),
+        from: (table: string) => {
+          if (state.throwingTables.has(table)) throw new TypeError(`Failed to fetch ${table}`);
+          return createBuilder(table);
+        },
         rpc: (fn: string, args: unknown) => {
           state.rpcCalls.push({ fn, args });
           return Promise.resolve(state.rpcResults[fn] ?? { data: null, error: null });
@@ -238,6 +242,7 @@ beforeEach(() => {
   state.rpcCalls.length = 0;
   state.rpcResults = {};
   state.failures = {};
+  state.throwingTables.clear();
   latest.current = null;
   trackUxEventMock.mockClear();
   useAuthMock.mockReturnValue({ isAuthenticated: true, isLoading: false, role: 'admin', profile: { sellerId: 'sel-1' } });
@@ -625,5 +630,32 @@ describe('DataProvider financial category actions (characterization)', () => {
     const before = data().addFinancialCategory;
     await run(() => data().addPart({ name: 'Cola', quantity: 1, unitCost: 1 }));
     expect(data().addFinancialCategory).toBe(before);
+  });
+});
+
+describe('DataProvider load failures (characterization of swallowed errors)', () => {
+  it('CURRENT BEHAVIOR: a thrown bootstrap load is only logged; loading ends with empty data', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    state.throwingTables.add('stock_items');
+    render(<DataProvider><Probe /></DataProvider>);
+
+    await waitFor(() => expect(data().loading).toBe(false));
+    expect(data().stock).toEqual([]);
+    expect(data().sellers).toEqual([]);
+    expect(consoleError).toHaveBeenCalledWith('Error bootstrapping data:', expect.any(TypeError));
+    consoleError.mockRestore();
+  });
+
+  it('CURRENT BEHAVIOR: a thrown full refresh is only logged and keeps the previous data', async () => {
+    await renderLoaded();
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    state.throwingTables.add('stock_items');
+
+    await run(() => data().refreshData());
+
+    expect(data().loading).toBe(false);
+    expect(data().stock.map((item) => item.id)).toEqual(['stk-1']);
+    expect(consoleError).toHaveBeenCalledWith('Error fetching data:', expect.any(TypeError));
+    consoleError.mockRestore();
   });
 });
