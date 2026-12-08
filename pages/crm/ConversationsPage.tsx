@@ -92,6 +92,7 @@ import { useConversationFilters } from "./conversations/useConversationFilters";
 import SaveViewModal from "./conversations/SaveViewModal";
 import { useNewConversation } from "./conversations/useNewConversation";
 import NewConversationModal from "./conversations/NewConversationModal";
+import { EditMessageModal, ForwardMessageModal } from "./conversations/MessageActionModals";
 
 type ComposerAttachment = { id: string; file: File; previewUrl: string | null };
 
@@ -1208,25 +1209,6 @@ const ConversationsPage: React.FC = () => {
     }
   }, [loadConversations, selectedConversation, selectedHasAIWebhook, toast]);
 
-  const editMessageFooter = (
-    <div className="flex justify-end gap-2">
-      <button type="button" className="crm-btn crm-btn-secondary" onClick={() => { setEditingMessage(null); setEditingMessageText(""); }} disabled={runningMessageAction}>Cancelar</button>
-      <button type="button" className="crm-btn crm-btn-primary" onClick={() => void saveEditedMessage()} disabled={runningMessageAction || !editingMessageText.trim()}>
-        {runningMessageAction ? "Salvando..." : "Salvar edição"}
-      </button>
-    </div>
-  );
-
-  const forwardMessageFooter = (
-    <div className="flex justify-end gap-2">
-      <button type="button" className="crm-btn crm-btn-secondary" onClick={() => { setForwardingMessage(null); setForwardTargetConversationId(""); }} disabled={runningMessageAction}>Cancelar</button>
-      <button type="button" className="crm-btn crm-btn-primary" onClick={() => void forwardMessage()} disabled={runningMessageAction || !forwardTargetConversationId}>
-        <Send size={16} />
-        {runningMessageAction ? "Encaminhando..." : "Encaminhar"}
-      </button>
-    </div>
-  );
-
   const actions = (
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className="crm-btn crm-btn-primary" onClick={openNewConversationModal}><Plus size={16} /> Nova conversa</button>
@@ -1630,37 +1612,24 @@ const ConversationsPage: React.FC = () => {
         activeChannels={activeChannels}
       />
 
-      <Modal open={Boolean(editingMessage)} onClose={() => { if (!runningMessageAction) { setEditingMessage(null); setEditingMessageText(""); } }} title="Editar mensagem" size="md" footer={editMessageFooter} initialFocusSelector="#crm-edit-message-text">
-        <label className="block">
-          <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">Novo texto</span>
-          <textarea
-            id="crm-edit-message-text"
-            className="crm-input min-h-32 w-full resize-y"
-            value={editingMessageText}
-            onChange={(event) => setEditingMessageText(event.target.value)}
-            disabled={runningMessageAction}
-          />
-        </label>
-      </Modal>
+      <EditMessageModal
+        message={editingMessage}
+        text={editingMessageText}
+        onTextChange={setEditingMessageText}
+        running={runningMessageAction}
+        onCancel={() => { setEditingMessage(null); setEditingMessageText(""); }}
+        onSave={() => void saveEditedMessage()}
+      />
 
-      <Modal open={Boolean(forwardingMessage)} onClose={() => { if (!runningMessageAction) { setForwardingMessage(null); setForwardTargetConversationId(""); } }} title="Encaminhar mensagem" size="md" footer={forwardMessageFooter}>
-        <div className="space-y-4">
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-200">
-            <p className="line-clamp-3 whitespace-pre-wrap">{forwardingMessage?.content || (forwardingMessage?.media_url ? "[mídia]" : "Mensagem sem conteúdo")}</p>
-          </div>
-          <label className="block">
-            <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">Conversa destino</span>
-            <select className="crm-input w-full" value={forwardTargetConversationId} onChange={(event) => setForwardTargetConversationId(event.target.value)} disabled={runningMessageAction}>
-              <option value="">Selecione uma conversa</option>
-              {forwardableConversations.map((conv) => (
-                <option key={conv.id} value={conv.id}>
-                  {getLeadDisplay(conv)} · {conv.crm_channels?.name || "Canal indefinido"}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-      </Modal>
+      <ForwardMessageModal
+        message={forwardingMessage}
+        targetConversationId={forwardTargetConversationId}
+        onTargetChange={setForwardTargetConversationId}
+        conversations={forwardableConversations}
+        running={runningMessageAction}
+        onCancel={() => { setForwardingMessage(null); setForwardTargetConversationId(""); }}
+        onForward={() => void forwardMessage()}
+      />
 
       <PermissionRequest
         permission="microphone"
