@@ -4,7 +4,12 @@
 // `external` responder; these builders give that responder the shapes that
 // supabase-js expects from GoTrue, Storage and `functions/v1/*`.
 
-import type { ExternalResponder, RecordedCall } from "./fake_supabase.ts";
+import {
+  type ExternalResponder,
+  FAKE_SUPABASE_URL,
+  type FakeSupabase,
+  type RecordedCall,
+} from "./fake_supabase.ts";
 
 export const VALID_TOKEN = "valid-user-token";
 export const AUTH_USER_ID = "user-1";
@@ -32,6 +37,52 @@ export const installAuthGate = (): void => {
         ? json(200, { id: AUTH_USER_ID, aud: "authenticated", role: "authenticated" })
         : json(401, { code: 401, msg: "invalid JWT" }),
     );
+  };
+};
+
+type Row = Record<string, unknown>;
+
+const matchesDeleteFilter = (row: Row, column: string, expression: string): boolean => {
+  const dot = expression.indexOf(".");
+  const op = expression.slice(0, dot);
+  const raw = expression.slice(dot + 1);
+  const value = row[column];
+  if (op === "eq") return value !== undefined && value !== null && String(value) === raw;
+  if (op === "in") {
+    const list = raw.replace(/^\(|\)$/g, "").split(",").map((item) => item.replace(/^"|"$/g, ""));
+    return value !== undefined && value !== null && list.includes(String(value));
+  }
+  return false;
+};
+
+/**
+ * Adds PostgREST DELETE (eq/in filters, `return=representation`) in front of
+ * the FakeSupabase fetch, which answers DELETE with an empty 204 and keeps the
+ * rows. Deleted rows leave `fake.tables`; the call is recorded in
+ * `fake.calls` in order. Call it inside `withFakeSupabase`.
+ */
+export const installDeleteSupport = (fake: FakeSupabase): void => {
+  const inner = globalThis.fetch;
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    const url = new URL(request.url);
+    const isRestDelete = request.method === "DELETE" &&
+      request.url.startsWith(FAKE_SUPABASE_URL) && url.pathname.startsWith("/rest/v1/");
+    if (!isRestDelete) return inner(request);
+
+    const table = url.pathname.slice("/rest/v1/".length);
+    const filters: Record<string, string> = {};
+    for (const [key, value] of url.searchParams.entries()) {
+      if (key !== "select") filters[key] = value;
+    }
+    fake.calls.push({ method: "DELETE", url: request.url, target: table, filters, body: null });
+    const rows = fake.tables[table] ?? [];
+    const doomed = rows.filter((row) =>
+      Object.entries(filters).every(([column, expression]) => matchesDeleteFilter(row, column, expression))
+    );
+    fake.tables[table] = rows.filter((row) => !doomed.includes(row));
+    const wantsRows = (request.headers.get("Prefer") || "").includes("return=representation");
+    return wantsRows ? json(200, doomed) : new Response(null, { status: 204 });
   };
 };
 
