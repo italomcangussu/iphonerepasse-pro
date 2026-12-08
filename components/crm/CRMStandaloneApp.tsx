@@ -45,6 +45,64 @@ const CRMRoleGate: React.FC<{ adminOnly?: boolean }> = ({ adminOnly = false }) =
   return <Outlet />;
 };
 
+const CRMRoutes: React.FC = () => (
+  <Routes>
+    <Route
+      path="/login"
+      element={(
+        <PublicOnlyRoute>
+          <Login />
+        </PublicOnlyRoute>
+      )}
+    />
+
+    <Route
+      element={(
+        <ProtectedRoute>
+          <CRMStandaloneLayout />
+        </ProtectedRoute>
+      )}
+    >
+      <Route element={<CRMRoleGate />}>
+        <Route path="/" element={<ConversationsPage />} />
+        <Route path="/conversations/:conversationId" element={<ConversationsPage />} />
+        <Route path="/comments" element={<CommentsPage />} />
+        <Route path="/leads" element={<LeadsPage />} />
+        <Route path="/leads/:leadId" element={<LeadsPage />} />
+        <Route path="/funnels" element={<FunnelsPage />} />
+        <Route path="/statistics" element={<StatisticsPage />} />
+        <Route path="/simulator" element={<SimulatorPage />} />
+        <Route path="/ads" element={<AdsPage />} />
+        <Route path="/forms" element={<FormsPage />} />
+      </Route>
+
+      <Route element={<CRMRoleGate adminOnly />}>
+        <Route path="/automations" element={<AutomationsPage />} />
+        <Route path="/broadcasts" element={<BroadcastsPage />} />
+        <Route path="/templates" element={<TemplatesPage />} />
+        <Route path="/custom-fields" element={<CustomFieldsPage />} />
+        <Route path="/attendance-scripts" element={<AttendanceScriptsPage />} />
+        <Route path="/integrations" element={<IntegrationsPage />} />
+        <Route path="/cashback" element={<CashbackPage />} />
+        <Route path="/admin-agent" element={<AdminAgentPage />} />
+        <Route path="/ai-settings" element={<AISettingsPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+      </Route>
+    </Route>
+
+    <Route path="/legacy" element={<LegacyRedirectPage />} />
+    <Route path="*" element={<Navigate to="/" replace />} />
+  </Routes>
+);
+
+/** A query string sem o `handoff` (já consumido ou dispensável), com o `?` quando sobra algo. */
+function searchWithoutHandoff(search: string): string {
+  const params = new URLSearchParams(search);
+  params.delete("handoff");
+  const rest = params.toString();
+  return rest ? `?${rest}` : "";
+}
+
 const CRMHandoffBootstrap: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -61,9 +119,7 @@ const CRMHandoffBootstrap: React.FC = () => {
     if (!handoffCode) return;
     if (isLoading) return;
     if (isAuthenticated) {
-      const params = new URLSearchParams(location.search);
-      params.delete("handoff");
-      navigate({ pathname: location.pathname, search: params.toString() ? `?${params.toString()}` : "" }, { replace: true });
+      navigate({ pathname: location.pathname, search: searchWithoutHandoff(location.search) }, { replace: true });
       return;
     }
 
@@ -73,9 +129,7 @@ const CRMHandoffBootstrap: React.FC = () => {
       try {
         await consumeCrmHandoff(handoffCode);
         if (!cancelled) {
-          const params = new URLSearchParams(location.search);
-          params.delete("handoff");
-          navigate({ pathname: location.pathname, search: params.toString() ? `?${params.toString()}` : "" }, { replace: true });
+          navigate({ pathname: location.pathname, search: searchWithoutHandoff(location.search) }, { replace: true });
         }
       } catch {
         if (!cancelled) {
@@ -103,55 +157,7 @@ const CRMHandoffBootstrap: React.FC = () => {
     );
   }
 
-  return (
-    <Routes>
-      <Route
-        path="/login"
-        element={(
-          <PublicOnlyRoute>
-            <Login />
-          </PublicOnlyRoute>
-        )}
-      />
-
-      <Route
-        element={(
-          <ProtectedRoute>
-            <CRMStandaloneLayout />
-          </ProtectedRoute>
-        )}
-      >
-        <Route element={<CRMRoleGate />}>
-          <Route path="/" element={<ConversationsPage />} />
-          <Route path="/conversations/:conversationId" element={<ConversationsPage />} />
-          <Route path="/comments" element={<CommentsPage />} />
-          <Route path="/leads" element={<LeadsPage />} />
-          <Route path="/leads/:leadId" element={<LeadsPage />} />
-          <Route path="/funnels" element={<FunnelsPage />} />
-          <Route path="/statistics" element={<StatisticsPage />} />
-          <Route path="/simulator" element={<SimulatorPage />} />
-          <Route path="/ads" element={<AdsPage />} />
-          <Route path="/forms" element={<FormsPage />} />
-        </Route>
-
-        <Route element={<CRMRoleGate adminOnly />}>
-          <Route path="/automations" element={<AutomationsPage />} />
-          <Route path="/broadcasts" element={<BroadcastsPage />} />
-          <Route path="/templates" element={<TemplatesPage />} />
-          <Route path="/custom-fields" element={<CustomFieldsPage />} />
-          <Route path="/attendance-scripts" element={<AttendanceScriptsPage />} />
-          <Route path="/integrations" element={<IntegrationsPage />} />
-          <Route path="/cashback" element={<CashbackPage />} />
-          <Route path="/admin-agent" element={<AdminAgentPage />} />
-          <Route path="/ai-settings" element={<AISettingsPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-        </Route>
-      </Route>
-
-      <Route path="/legacy" element={<LegacyRedirectPage />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
-  );
+  return <CRMRoutes />;
 };
 
 const CRMStandaloneApp: React.FC = () => {
