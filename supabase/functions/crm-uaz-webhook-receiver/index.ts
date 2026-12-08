@@ -22,27 +22,22 @@ import {
   extractInboundPhone,
   extractInboundText,
   extractUazChatId,
-  extractUazEditedText,
   extractUazEvent,
   extractUazGroupInfo,
   extractUazInstanceName,
   extractUazMedia,
-  extractUazMessageStatus,
   extractUazPayloadData,
   extractUazReaction,
   extractUazReply,
   isUazApiEcho,
-  isUazDeletedMessageUpdate,
   isUazDownloadableMedia,
   isUazFromMe,
   isUazMessageUpdateEvent,
   isUazUndecryptableMessage,
   isUazWebhookAuthMatch,
-  parseUazConnectionStatus,
   parseUazDownloadedContent,
   parseUazDownloadedMedia,
   parseUazHttpError,
-  parseUazProviderMessageId,
   resolveInstanceToken,
 } from "../_shared/uazapi.ts";
 import { dispatchAiInboundIfEligible } from "../_shared/crm_ai_inbound_dispatch.ts";
@@ -57,6 +52,7 @@ import {
   sendCrmPushNotification,
 } from "../_shared/crm_push.ts";
 import { resolveChannel } from "./channel_lookup.ts";
+import { handleConnectionEvent, handleMessageUpdate } from "./status_events.ts";
 import { persistProviderMediaToCrmStorage } from "../_shared/crm_media_storage.ts";
 import { extractAdContext } from "../_shared/crm_ad_context.ts";
 import {
@@ -538,121 +534,10 @@ export const handler = async (req: Request) => {
   const data = extractUazPayloadData(body);
   const storeId = String(channel.store_id || "");
 
-  if (isConnectionEvent(event)) {
-    const connectionStatus = parseUazConnectionStatus(body);
-    await supabase
-      .from("crm_channels")
-      .update({
-        uaz_connection_status: connectionStatus,
-        uaz_last_status: body,
-        uaz_last_status_at: new Date().toISOString(),
-      })
-      .eq("id", String(channel.id));
-
-    await logCRMEvent({
-      supabase,
-      storeId,
-      eventType: "crm_uaz_connection_event",
-      payload: {
-        channel_id: channel.id,
-        event,
-        connection_status: connectionStatus,
-      },
-      channelId: String(channel.id),
-    });
-
-    return jsonResponse({
-      success: true,
-      handled: "connection",
-      status: connectionStatus,
-    });
-  }
-
+  const statusEventArgs = { supabase, body, channel, storeId, event };
+  if (isConnectionEvent(event)) return handleConnectionEvent(statusEventArgs);
   if (isUazMessageUpdateEvent(event)) {
-    const providerMessageId = extractInboundMessageId(body) ||
-      parseUazProviderMessageId(body);
-    if (!providerMessageId) {
-      return jsonResponse({
-        success: true,
-        ignored: true,
-        reason: "provider_message_id_not_found",
-      }, 202);
-    }
-
-    const { data: message, error: messageError } = await supabase
-      .from("crm_messages")
-      .select(
-        "id, store_id, conversation_id, status, delivered_at, read_at, content",
-      )
-      .eq("channel_id", String(channel.id))
-      .eq("provider_message_id", providerMessageId)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (messageError) return jsonResponse({ error: messageError.message }, 500);
-    if (!message) {
-      return jsonResponse({
-        success: true,
-        ignored: true,
-        reason: "message_not_found",
-      }, 202);
-    }
-
-    const nowIso = new Date().toISOString();
-    const patch: Record<string, unknown> = {
-      webhook_payload: body,
-    };
-    let operation = "status";
-    const nextStatus = extractUazMessageStatus(body);
-    const editedText = extractUazEditedText(body);
-
-    if (isUazDeletedMessageUpdate(body)) {
-      patch.content = "[Mensagem apagada para todos]";
-      patch.media_url = null;
-      patch.media_type = null;
-      operation = "deleted";
-    } else if (editedText) {
-      patch.content = editedText;
-      operation = "edited";
-    } else if (nextStatus) {
-      patch.status = nextStatus;
-      if (nextStatus === "delivered" && !message.delivered_at) {
-        patch.delivered_at = nowIso;
-      }
-      if (nextStatus === "read") {
-        if (!message.delivered_at) patch.delivered_at = nowIso;
-        if (!message.read_at) patch.read_at = nowIso;
-      }
-    }
-
-    const { error: updateError } = await supabase
-      .from("crm_messages")
-      .update(patch)
-      .eq("id", message.id);
-    if (updateError) return jsonResponse({ error: updateError.message }, 500);
-
-    await logCRMEvent({
-      supabase,
-      storeId: String(message.store_id || storeId),
-      eventType: "crm_uaz_message_update",
-      payload: {
-        channel_id: channel.id,
-        message_id: message.id,
-        provider_message_id: providerMessageId,
-        operation,
-        status: nextStatus,
-      },
-      channelId: String(channel.id),
-      conversationId: String(message.conversation_id || ""),
-    });
-
-    return jsonResponse({
-      success: true,
-      handled: "messages_update",
-      operation,
-      status: nextStatus,
-    });
+    return handleMessageUpdate(statusEventArgs);
   }
 
   if (isUazApiEcho(body)) {
