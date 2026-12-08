@@ -1,19 +1,10 @@
 import { plural } from '../../utils/plural';
 import React, { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { supabase } from "../../services/supabase";
+import { fetchCashbackSummary, type CashbackRow } from "../../services/crm/cashbackApi";
 import { useAsyncHandler } from "../../hooks/useAsyncHandler";
-import { assertNoError } from "../../utils/supabase";
 import CRMPageFrame from "../../components/crm/CRMPageFrame";
 import { useCRMStore } from "../../components/crm/useCRMStore";
-
-type CashbackRow = {
-  lead_id: string;
-  lead_name: string | null;
-  lifetime_value: number;
-  purchase_count: number;
-  cashback_available: number;
-};
 
 const CashbackPage: React.FC = () => {
   const run = useAsyncHandler();
@@ -24,10 +15,7 @@ const CashbackPage: React.FC = () => {
   const loadCashback = async () => {
     if (!selectedStoreId) return;
     await run(async () => {
-      const data = assertNoError(await supabase.rpc("get_cashback_summary", {
-        p_store_id: selectedStoreId,
-      }));
-      setRows(Array.isArray(data) ? (data as CashbackRow[]) : []);
+      setRows(await fetchCashbackSummary(selectedStoreId));
     }, { errorMsg: "Falha ao carregar cashback.", setLoading });
   };
 

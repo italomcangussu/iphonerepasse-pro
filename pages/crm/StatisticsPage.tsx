@@ -1,21 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { Banknote, MessageCircle, MessageSquare, RefreshCw, Send, TrendingUp, UserCheck, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { supabase } from "../../services/supabase";
+import { fetchCrmStatistics, type CrmStatistics } from "../../services/crm/statisticsApi";
 import { useAsyncHandler } from "../../hooks/useAsyncHandler";
-import { assertNoError } from "../../utils/supabase";
 import CRMPageFrame from "../../components/crm/CRMPageFrame";
 import { useCRMStore } from "../../components/crm/useCRMStore";
 
-type Stats = {
-  total_leads: number;
-  total_customers: number;
-  open_conversations: number;
-  sent_messages_24h: number;
-  inbound_messages_24h: number;
-  conversion_rate: number;
-  pipeline_value: number;
-};
+type Stats = CrmStatistics;
 
 const defaultStats: Stats = {
   total_leads: 0,
@@ -69,9 +60,7 @@ const StatisticsPage: React.FC = () => {
   const loadStats = async () => {
     if (!selectedStoreId) return;
     await run(async () => {
-      const data = assertNoError(await supabase.rpc("get_crm_statistics", {
-        p_store_id: selectedStoreId,
-      }));
+      const data = await fetchCrmStatistics(selectedStoreId);
       setStats({ ...defaultStats, ...(data || {}) });
     }, { errorMsg: "Falha ao carregar estatísticas.", setLoading });
   };

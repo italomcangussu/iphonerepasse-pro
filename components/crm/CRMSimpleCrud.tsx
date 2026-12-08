@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Pencil, Plus, RefreshCw, Save, Trash2 } from "lucide-react";
-import { supabase } from "../../services/supabase";
-import { assertNoError } from "../../utils/supabase";
+import { deleteCrudRow, fetchCrudRows, fetchLookupOptions, insertCrudRow, updateCrudRow } from "../../services/crm/crudApi";
 import DesktopContextMenuHost from "../ui/DesktopContextMenu";
 import type { ContextMenuAction } from "../ui/contextMenuCore";
 import { useToast } from "../ui/ToastProvider";
@@ -121,17 +120,7 @@ const CRMSimpleCrud: React.FC<CRMSimpleCrudProps> = ({
     let cancelled = false;
     const loadLookups = async () => {
       const entries = await Promise.all(
-        lookupFields.map(async (field) => {
-          const lookup = field.lookup!;
-          let query = supabase.from(lookup.table).select(`${lookup.valueKey}, ${lookup.labelKey}`);
-          if (lookup.storeScoped && selectedStoreId) query = query.eq("store_id", selectedStoreId);
-          const { data } = await query;
-          const options = ((data || []) as Record<string, any>[]).map((row) => ({
-            value: String(row[lookup.valueKey]),
-            label: String(row[lookup.labelKey] || row[lookup.valueKey]),
-          }));
-          return [field.key, options] as const;
-        })
+        lookupFields.map(async (field) => [field.key, await fetchLookupOptions(field.lookup!, selectedStoreId)] as const)
       );
       if (!cancelled) setLookups(Object.fromEntries(entries));
     };
@@ -145,17 +134,11 @@ const CRMSimpleCrud: React.FC<CRMSimpleCrudProps> = ({
     if (requireStore && !selectedStoreId) return;
     setLoading(true);
     try {
-      let query = supabase.from(table).select("*");
-      if (requireStore) {
-        query = query.eq(storeColumn, selectedStoreId);
-      }
-      if (orderBy) {
-        query = query.order(orderBy.column, { ascending: orderBy.ascending ?? false });
-      } else {
-        query = query.order("created_at", { ascending: false });
-      }
-      const data = assertNoError(await query);
-      setRows((data || []) as Record<string, any>[]);
+      setRows(await fetchCrudRows({
+        table,
+        store: requireStore ? { column: storeColumn, id: selectedStoreId } : undefined,
+        orderBy,
+      }));
     } catch (error: any) {
       toast.error(error?.message || `Falha ao carregar dados de ${table}.`);
     } finally {
@@ -215,10 +198,10 @@ const CRMSimpleCrud: React.FC<CRMSimpleCrudProps> = ({
       }
 
       if (editingId) {
-        assertNoError(await supabase.from(table).update(payload).eq("id", editingId));
+        await updateCrudRow(table, editingId, payload);
         toast.success("Registro atualizado.");
       } else {
-        assertNoError(await supabase.from(table).insert(payload));
+        await insertCrudRow(table, payload);
         toast.success("Registro criado.");
       }
 
@@ -245,8 +228,7 @@ const CRMSimpleCrud: React.FC<CRMSimpleCrudProps> = ({
     if (!confirmed) return;
 
     try {
-
-      assertNoError(await supabase.from(table).delete().eq("id", rowId));
+      await deleteCrudRow(table, rowId);
       toast.success("Registro removido.");
       if (editingId === rowId) {
         resetForm();

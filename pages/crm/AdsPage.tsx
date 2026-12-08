@@ -12,74 +12,10 @@ import {
   Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { supabase } from "../../services/supabase";
+import { fetchAdsDashboard, type AdsGroup, type AdsSummary } from "../../services/crm/adsApi";
 import { useAsyncHandler } from "../../hooks/useAsyncHandler";
-import { assertNoError } from "../../utils/supabase";
 import CRMPageFrame from "../../components/crm/CRMPageFrame";
 import { useCRMStore } from "../../components/crm/useCRMStore";
-
-type AdsGroup = {
-  group_key: string;
-  auto_name: string | null;
-  status: string;
-  source_app: string;
-  sample_title: string | null;
-  sample_body: string | null;
-  sample_media_url: string | null;
-  sample_thumbnail_url: string | null;
-  sample_source_url: string | null;
-  creative_image_url?: string | null;
-  creative_source_url?: string | null;
-  first_seen_at: string | null;
-  last_seen_at: string | null;
-  last_attribution_at: string | null;
-  attributions: number;
-  leads: number;
-  customers: number;
-  real_customers?: number;
-  revenue: number;
-  direct_revenue?: number;
-  fallback_revenue?: number;
-  conversion_rate: number;
-  assisted_conversion_rate?: number;
-  real_conversion_rate?: number;
-  score: number;
-  grade: string;
-  is_active: boolean;
-  conversions?: AdsConversion[];
-};
-
-type AdsConversion = {
-  lead_id: string;
-  lead_name: string | null;
-  lead_phone: string | null;
-  lead_stage: string | null;
-  customer_id: string | null;
-  customer_name: string | null;
-  customer_phone: string | null;
-  sale_id: string;
-  sale_store_id?: string | null;
-  sale_number: number | null;
-  sale_total: number;
-  sale_date: string | null;
-  items_count: number;
-  product_models: string[] | null;
-  conversion_source: string;
-};
-
-type AdsSummary = {
-  active_campaigns: number;
-  total_campaigns: number;
-  total_leads: number;
-  total_customers: number;
-  real_customers?: number;
-  total_revenue: number;
-  direct_revenue?: number;
-  fallback_revenue?: number;
-  conversion_rate: number;
-  assisted_conversion_rate?: number;
-  real_conversion_rate?: number;
-};
 
 const DEFAULT_SUMMARY: AdsSummary = {
   active_campaigns: 0,
@@ -242,12 +178,9 @@ const AdsPage: React.FC = () => {
   const loadDashboard = async () => {
     if (!selectedStoreId) return;
     await run(async () => {
-      const data = assertNoError(await supabase.rpc("get_crm_ads_dashboard", {
-        p_store_id: selectedStoreId,
-      }));
-      const nextGroups = Array.isArray(data?.groups) ? (data.groups as AdsGroup[]) : [];
+      const { groups: nextGroups, summary: nextSummary } = await fetchAdsDashboard(selectedStoreId);
       setGroups(nextGroups);
-      setSummary({ ...DEFAULT_SUMMARY, ...(data?.summary || {}) });
+      setSummary({ ...DEFAULT_SUMMARY, ...nextSummary });
       setSelectedGroupKey((current) => current && nextGroups.some((group) => group.group_key === current) ? current : nextGroups[0]?.group_key ?? null);
     }, { errorMsg: "Falha ao carregar dashboard de Ads.", setLoading });
   };

@@ -16,8 +16,7 @@ import {
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Cell } from 'recharts';
 import { useData } from '../../services/dataContext';
 import { useChartTheme } from '../../hooks/useChartTheme';
-import { supabase } from '../../services/supabase';
-import { assertNoError } from '../../utils/supabase';
+import { fetchCampaignCrmData, insertBroadcastDraft, type CampaignCrmData } from '../../services/crm/campaignsApi';
 import StableResponsiveContainer from '../charts/StableResponsiveContainer';
 import Modal from '../ui/Modal';
 import { computeCampaignPlan, type CampaignSegment, type CustomerRfm } from '../../lib/marketing/campaigns';
@@ -34,12 +33,7 @@ import {
   SEGMENT_META,
   SEGMENT_COLOR,
 } from '../../lib/marketing/campaignInsights';
-import {
-  computeBroadcastStats,
-  type BroadcastRow,
-  type RecipientRow,
-  type LeadRow,
-} from '../../lib/marketing/broadcastStats';
+import { computeBroadcastStats } from '../../lib/marketing/broadcastStats';
 
 const TONE_BADGE: Record<string, string> = {
   positive: 'bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-400',
@@ -148,19 +142,14 @@ const BroadcastModal: React.FC<{
     setSaving(true);
     setFeedback(null);
     try {
-      const { error } = await supabase
-        .from('crm_broadcasts')
-        .insert(buildBroadcastDraft({
-          storeId,
-          name: campaignName,
-          messageTemplate: messageBody,
-          audience: targetAudience,
-          rfmSegment: rfmSegment || undefined,
-          recipientLeadIds: rfmRecipients?.leadIds,
-        }));
-      if (error) {
-        throw error;
-      }
+      await insertBroadcastDraft(buildBroadcastDraft({
+        storeId,
+        name: campaignName,
+        messageTemplate: messageBody,
+        audience: targetAudience,
+        rfmSegment: rfmSegment || undefined,
+        recipientLeadIds: rfmRecipients?.leadIds,
+      }));
       setFeedback({ kind: 'success', message: 'Campanha criada como rascunho no CRM.' });
       onCreated?.();
     } catch (err) {
@@ -316,12 +305,6 @@ const BroadcastModal: React.FC<{
   );
 };
 
-interface CrmData {
-  broadcasts: BroadcastRow[];
-  recipients: RecipientRow[];
-  leads: LeadRow[];
-}
-
 const CampaignsTab: React.FC<{ periodDays: number | null }> = ({ periodDays }) => {
   const { sales, customers, stock, stores } = useData();
   const chart = useChartTheme();
@@ -350,7 +333,7 @@ const CampaignsTab: React.FC<{ periodDays: number | null }> = ({ periodDays }) =
   };
 
   // --- Dados de CRM (fetch direto; degrada graciosamente) ---
-  const [crm, setCrm] = useState<CrmData | null>(null);
+  const [crm, setCrm] = useState<CampaignCrmData | null>(null);
   const [crmLoading, setCrmLoading] = useState(true);
   const [crmError, setCrmError] = useState(false);
 
@@ -364,37 +347,9 @@ const CampaignsTab: React.FC<{ periodDays: number | null }> = ({ periodDays }) =
     setCrmError(false);
     (async () => {
       try {
-        const [broadcasts, recipients, leads] = await Promise.all([
-          assertNoError(
-            await supabase
-              .from('crm_broadcasts')
-              .select('id,name,status,scheduled_for,sent_at,created_at')
-              .eq('store_id', storeId)
-              .order('created_at', { ascending: false })
-              .limit(200)
-          ),
-          assertNoError(
-            await supabase
-              .from('crm_broadcast_recipients')
-              .select('broadcast_id,status')
-              .eq('store_id', storeId)
-              .limit(5000)
-          ),
-          assertNoError(
-            await supabase
-              .from('crm_leads')
-              .select('id,source,source_campaign_title,utm_source,utm_campaign,created_at')
-              .eq('store_id', storeId)
-              .order('created_at', { ascending: false })
-              .limit(2000)
-          ),
-        ]);
+        const data = await fetchCampaignCrmData(storeId);
         if (cancelled) return;
-        setCrm({
-          broadcasts: (broadcasts as BroadcastRow[]) ?? [],
-          recipients: (recipients as RecipientRow[]) ?? [],
-          leads: (leads as LeadRow[]) ?? [],
-        });
+        setCrm(data);
       } catch {
         if (!cancelled) setCrmError(true);
       } finally {
