@@ -149,7 +149,7 @@ const findChannelByInstagramAccount = async (supabase: ReturnType<typeof createS
   return (data as Record<string, unknown> | null) || null;
 };
 
-Deno.serve(async (req: Request) => {
+export const handler = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   let supabase;
@@ -454,4 +454,8 @@ Deno.serve(async (req: Request) => {
   }
 
   return jsonResponse({ success: true, processed });
-});
+};
+
+if (import.meta.main) {
+  Deno.serve(handler);
+}

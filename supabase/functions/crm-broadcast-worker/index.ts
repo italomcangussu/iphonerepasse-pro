@@ -18,7 +18,7 @@ const isWorkerAuthorized = (req: Request): boolean => {
   return received !== "" && received === expected;
 };
 
-Deno.serve(async (req: Request) => {
+export const handler = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (!["GET", "POST"].includes(req.method)) return jsonResponse({ error: "Method not allowed." }, 405);
 
@@ -321,4 +321,8 @@ Deno.serve(async (req: Request) => {
     recipientsSent,
     recipientsFailed,
   });
-});
+};
+
+if (import.meta.main) {
+  Deno.serve(handler);
+}

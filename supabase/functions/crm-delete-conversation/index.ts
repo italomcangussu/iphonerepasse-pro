@@ -15,7 +15,7 @@ type Body = {
   conversationId?: string;
 };
 
-Deno.serve(async (req: Request) => {
+export const handler = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return jsonResponse({ error: "Method not allowed." }, 405);
 
@@ -154,7 +154,7 @@ Deno.serve(async (req: Request) => {
     deletedLead,
     agentMemoryPurge,
   });
-});
+};
 
 const DEFAULT_MEMORY_PURGE_WEBHOOK_URL = "https://n8n.iatende.sbs/webhook/apagar";
 const MEMORY_PURGE_TIMEOUT_MS = 10_000;
@@ -191,4 +191,8 @@ async function purgeAgentChatMemory(leadId: string): Promise<AgentMemoryPurge> {
   } finally {
     clearTimeout(timer);
   }
+}
+
+if (import.meta.main) {
+  Deno.serve(handler);
 }

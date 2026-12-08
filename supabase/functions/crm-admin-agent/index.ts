@@ -151,7 +151,7 @@ async function sendDocumentMessage(args: {
   }
 }
 
-Deno.serve(async (req: Request) => {
+export const handler = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return jsonResponse({ error: "Method not allowed." }, 405);
 
@@ -257,4 +257,8 @@ Deno.serve(async (req: Request) => {
     // Always 200 so the webhook receiver does not retry-storm.
     return jsonResponse({ success: false, error: error?.message || "erro" }, 200);
   }
-});
+};
+
+if (import.meta.main) {
+  Deno.serve(handler);
+}
