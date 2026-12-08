@@ -53,15 +53,11 @@ import {
   getAvatarTone,
   getConversationAvatarUrl,
   getLeadDisplay,
-  getPreviewText,
   getProviderDotClass,
   getProviderLabel,
   getProviderShortLabel,
   getStatusMeta,
-  hasAIResumeWebhook,
-  isAIHandlingConversation,
   isGroupConversation,
-  isTransferPendingConversation,
   PROVIDER_OPTIONS,
   resolveMediaKind,
   STATUS_OPTIONS,
@@ -80,11 +76,30 @@ import {
   validateAttachmentSelection,
   type AttachmentPickerMode,
 } from "./conversationMediaBatch";
-
-type ConversationRawRow = Omit<ConversationRow, "crm_leads" | "crm_channels" | "lastMessage"> & {
-  crm_leads?: ConversationRow["crm_leads"] | ConversationRow["crm_leads"][] | null;
-  crm_channels?: ConversationRow["crm_channels"] | ConversationRow["crm_channels"][] | null;
-};
+import {
+  composerPlaceholder,
+  countActiveFilters,
+  countUnread,
+  deriveHandoffState,
+  filterAndSortConversations,
+  mergeMessageSearchResults,
+  normalizeConversationRows,
+  pickLatestPreviews,
+  resolveSelectedConversationId,
+  sendBlockedReason,
+  uniqueStoreIds,
+  type ConversationRawRow,
+  type MessageSearchResult,
+} from "./conversations/conversationRules";
+import { groupMessagesByDay, mergeVisibleMessages } from "./conversations/messageRules";
+import {
+  buildMediaPath,
+  formatBytes,
+  getFileExtension,
+  isPreviewableAttachment,
+  resolveAudioFormat,
+  toUazTalkId,
+} from "./conversations/attachmentRules";
 
 type ComposerAttachment = { id: string; file: File; previewUrl: string | null };
 
@@ -113,56 +128,6 @@ const MOBILE_MEDIA_QUERY = "(max-width: 767px)";
 const MESSAGE_FILE_ACCEPT_ALL = "image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv";
 const FILTERS_COLLAPSED_KEY = "crmplus.filters.collapsed";
 
-// ─── Small helpers ──────────────────────────────────────────────────────────────
-
-const normalizeConversationRelation = <T,>(rel: T | T[] | null | undefined): T | undefined => Array.isArray(rel) ? rel[0] : rel || undefined;
-
-// A message's chronological position is its real send time ("hora"), not the
-// DB insertion time — inbound webhooks can persist out of order, so sent_at is
-// the source of truth, with created_at only as a fallback.
-const messageTimeMs = (m: { sent_at?: string | null; created_at: string }): number => {
-  const t = new Date(m.sent_at || m.created_at).getTime();
-  return Number.isNaN(t) ? 0 : t;
-};
-
-// Recency of a conversation for the list ordering: the latest message's real
-// send time, falling back to the conversation's stored last_message_at.
-const conversationRecencyMs = (conv: { last_message_at: string | null; lastMessage?: MessagePreview | null }): number => {
-  const previewMs = conv.lastMessage ? messageTimeMs(conv.lastMessage) : 0;
-  const lastMs = conv.last_message_at ? new Date(conv.last_message_at).getTime() : 0;
-  return Math.max(previewMs, Number.isNaN(lastMs) ? 0 : lastMs);
-};
-
-const formatThreadDayLabel = (value: string): string => {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Sem data";
-  const today = new Date();
-  const yesterday = new Date(); yesterday.setDate(today.getDate() - 1);
-  if (date.toDateString() === today.toDateString()) return "Hoje";
-  if (date.toDateString() === yesterday.toDateString()) return "Ontem";
-  return date.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "short" });
-};
-
-const toUazTalkId = (phone: string | null, provider: string | null | undefined) => {
-  if (provider !== "uazapi" || !phone) return null;
-  const digits = phone.replace(/\D/g, "");
-  return digits ? `${digits}@s.whatsapp.net` : null;
-};
-
-const isPreviewableAttachment = (file: File) => file.type.startsWith("image/") || file.type.startsWith("video/") || file.type.startsWith("audio/");
-
-const getFileExtension = (file: File) => {
-  const fromName = file.name.split(".").pop()?.toLowerCase();
-  if (fromName && /^[a-z0-9]{1,12}$/.test(fromName)) return fromName;
-  if (file.type.includes("jpeg")) return "jpg";
-  if (file.type.includes("png")) return "png";
-  if (file.type.includes("webp")) return "webp";
-  if (file.type.includes("mp4")) return "mp4";
-  if (file.type.includes("pdf")) return "pdf";
-  return "bin";
-};
-
-const formatBytes = (bytes: number): string => bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 const isPdfDocument = (state: NonNullable<MediaViewerState>) =>
   state.type === "document" && (
     state.fileName.toLowerCase().endsWith(".pdf") ||
@@ -327,7 +292,7 @@ const ConversationsPage: React.FC = () => {
 
   // ── full-text search (US-010)
   const [searchMode, setSearchMode] = useState<"leads" | "messages">("leads");
-  const [messageSearchResults, setMessageSearchResults] = useState<Array<{ conversation_id: string; message_id: string; snippet: string; rank: number }>>([]);
+  const [messageSearchResults, setMessageSearchResults] = useState<MessageSearchResult[]>([]);
   const [searchingMessages, setSearchingMessages] = useState(false);
   const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -400,57 +365,25 @@ const ConversationsPage: React.FC = () => {
   // Stable callback para seleção — permite que ConversationListItem seja memoizado.
   const handleSelectConversation = useCallback((id: string) => setSelectedConversationId(id), []);
 
-  const filteredConversations = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return conversations.filter((conv) => {
-      if (showOnlyUnread && Number(conv.unread_count || 0) <= 0) return false;
-      if (statusFilter !== "all" && conv.status !== statusFilter) return false;
-      if (providerFilter !== "all" && conv.crm_channels?.provider !== providerFilter) return false;
-      if (channelFilter !== "all" && conv.channel_id !== channelFilter) return false;
-      if (!q) return true;
-      const haystack = [conv.lead_id, conv.crm_leads?.name, conv.crm_leads?.phone, conv.crm_channels?.name, getPreviewText(conv.lastMessage)].filter(Boolean).join(" ").toLowerCase();
-      return haystack.includes(q);
-    }).sort((left, right) => {
-      const leftPending = isTransferPendingConversation(left) ? 1 : 0;
-      const rightPending = isTransferPendingConversation(right) ? 1 : 0;
-      if (leftPending !== rightPending) return rightPending - leftPending;
-      // Most recent conversation on top — by the latest message's real send time
-      // ("hora"), with the conversation's last_message_at as a fallback. This is
-      // the inverse of the message thread (newest first instead of newest last).
-      return conversationRecencyMs(right) - conversationRecencyMs(left);
-    });
-  }, [channelFilter, conversations, providerFilter, search, showOnlyUnread, statusFilter]);
+  const filteredConversations = useMemo(
+    () => filterAndSortConversations(conversations, { search, showOnlyUnread, statusFilter, providerFilter, channelFilter }),
+    [channelFilter, conversations, providerFilter, search, showOnlyUnread, statusFilter],
+  );
 
-  const unreadTotal = useMemo(() => filteredConversations.reduce((acc, c) => acc + Number(c.unread_count || 0), 0), [filteredConversations]);
+  const unreadTotal = useMemo(() => countUnread(filteredConversations), [filteredConversations]);
   const realtimeStoreFilter = useMemo(
     () => buildRealtimeStoreFilter(conversations.map((conversation) => conversation.store_id)),
     [conversations],
   );
 
-  const visibleMessages = useMemo(() => {
-    const persistedIds = new Set(messages.map((message) => message.id));
-    const pendingForConversation = selectedConversationId
-      ? pendingMessages.filter((message) => message.conversation_id === selectedConversationId && !persistedIds.has(message.id))
-      : [];
-    const merged = pendingForConversation.length > 0 ? [...messages, ...pendingForConversation] : [...messages];
-    // Always order by real send time so the genuinely latest message ("hora")
-    // ends up last/pinned to the bottom, regardless of DB insertion order.
-    return merged.sort((a, b) => messageTimeMs(a) - messageTimeMs(b));
-  }, [messages, pendingMessages, selectedConversationId]);
+  const visibleMessages = useMemo(
+    () => mergeVisibleMessages<MessageBubbleMessage>(messages, pendingMessages, selectedConversationId),
+    [messages, pendingMessages, selectedConversationId],
+  );
 
   const { reactionsMap, hiddenIds } = useMemo(() => groupReactions(visibleMessages), [visibleMessages]);
 
-  const threadGroups = useMemo(() => {
-    const groups: Array<{ label: string; messages: typeof visibleMessages }> = [];
-    for (const msg of visibleMessages) {
-      if (hiddenIds.has(msg.id)) continue;
-      const label = formatThreadDayLabel(msg.sent_at || msg.created_at);
-      const lastGroup = groups[groups.length - 1];
-      if (lastGroup?.label === label) lastGroup.messages.push(msg);
-      else groups.push({ label, messages: [msg] });
-    }
-    return groups;
-  }, [visibleMessages, hiddenIds]);
+  const threadGroups = useMemo(() => groupMessagesByDay(visibleMessages, hiddenIds), [visibleMessages, hiddenIds]);
 
   // ── data loaders
   const loadChannels = useCallback(async (silent = false) => {
@@ -509,33 +442,22 @@ const ConversationsPage: React.FC = () => {
       const { data, error } = await conversationsApi.listConversations();
       if (error) throw error;
 
-      const rows: ConversationRow[] = ((data || []) as ConversationRawRow[]).map((row) => ({
-        ...row,
-        crm_leads: normalizeConversationRelation(row.crm_leads),
-        crm_channels: normalizeConversationRelation(row.crm_channels),
-        lastMessage: null,
-      }));
+      const rows = normalizeConversationRows((data || []) as ConversationRawRow[]);
 
       const ids = rows.map((r) => r.id);
       if (ids.length > 0) {
         const { data: lastMessages } = await conversationsApi.listLastMessagePreviews(ids);
-        const previewMap = new Map<string, MessagePreview>();
-        // Keep the genuinely latest message per conversation by real send time
-        // ("hora"), not DB insertion order — webhooks can persist out of order.
-        ((lastMessages || []) as MessagePreview[]).forEach((m) => {
-          const existing = previewMap.get(m.conversation_id);
-          if (!existing || messageTimeMs(m) > messageTimeMs(existing)) previewMap.set(m.conversation_id, m);
-        });
+        const previewMap = pickLatestPreviews((lastMessages || []) as MessagePreview[]);
         rows.forEach((r) => { r.lastMessage = previewMap.get(r.id) || null; });
       }
 
       setConversations(rows);
-      setSelectedConversationId((prev) => {
-        if (routeConversationId && rows.some((r) => r.id === routeConversationId)) return routeConversationId;
-        if (prev && rows.some((r) => r.id === prev)) return prev;
-        if (isMobileViewportRef.current) return null;
-        return rows[0]?.id || null;
-      });
+      setSelectedConversationId((previousId) => resolveSelectedConversationId({
+        rows,
+        routeConversationId,
+        previousId,
+        isMobile: isMobileViewportRef.current,
+      }));
     } catch (error: unknown) {
       setConversationLoadError("Verifique sua conexão e tente novamente.");
       if (!silent) toast.error((error as Error)?.message || "Falha ao carregar conversas.");
@@ -794,8 +716,7 @@ const ConversationsPage: React.FC = () => {
   }, [attachedMedia, toast]);
 
   const uploadAttachment = useCallback(async (conversationId: string, att: ComposerAttachment) => {
-    const fileExt = getFileExtension(att.file);
-    const path = `${conversationId}/${Date.now()}_${Math.random().toString(36).slice(2, 10)}.${fileExt}`;
+    const path = buildMediaPath(conversationId, getFileExtension(att.file));
     const { data, error } = await conversationsApi.uploadCrmMedia(path, att.file, att.file.type || undefined);
     if (error) throw new Error(error.message || "Falha ao enviar anexo.");
     const { data: urlData } = conversationsApi.getCrmMediaPublicUrl(data.path);
@@ -861,14 +782,8 @@ const ConversationsPage: React.FC = () => {
     if (!selectedConversation) return;
     if (!draft.trim() && attachedMedia.length === 0) return;
     if (!selectedConversation.channel_id) { toast.error("Conversa sem canal configurado."); return; }
-    if (isTransferPendingConversation(selectedConversation)) {
-      toast.warning('Clique em "Assumir" para começar a responder este atendimento.');
-      return;
-    }
-    if (isAIHandlingConversation(selectedConversation)) {
-      toast.warning('A IA está respondendo. Clique em "Assumir" para enviar mensagens manualmente.');
-      return;
-    }
+    const blockedReason = sendBlockedReason(selectedConversation);
+    if (blockedReason) { toast.warning(blockedReason); return; }
 
     const content = draft.trim();
     const queued = [...attachedMedia];
@@ -1012,30 +927,16 @@ const ConversationsPage: React.FC = () => {
   const sendAudioRecording = useCallback(async (blob: Blob, mimeType: string) => {
     if (!selectedConversation) return;
     if (!selectedConversation.channel_id) { toast.error("Conversa sem canal configurado."); return; }
-    if (isTransferPendingConversation(selectedConversation)) {
-      toast.warning('Clique em "Assumir" para começar a responder este atendimento.');
-      return;
-    }
-    if (isAIHandlingConversation(selectedConversation)) {
-      toast.warning('A IA está respondendo. Clique em "Assumir" para enviar mensagens manualmente.');
-      return;
-    }
+    const blockedReason = sendBlockedReason(selectedConversation);
+    if (blockedReason) { toast.warning(blockedReason); return; }
     if (!blob || blob.size === 0) { toast.error("Gravação inválida."); return; }
 
-    const normalized = String(mimeType || blob.type || "").toLowerCase();
-    const resolved = (() => {
-      if (normalized.includes("ogg")) return { ext: "ogg", contentType: "audio/ogg;codecs=opus", mediaType: "audio/ogg" };
-      if (normalized.includes("webm")) return { ext: "webm", contentType: "audio/webm;codecs=opus", mediaType: "audio/webm" };
-      if (normalized.includes("mp4")) return { ext: "m4a", contentType: "audio/mp4", mediaType: "audio/mp4" };
-      if (normalized.includes("mpeg") || normalized.includes("mp3")) return { ext: "mp3", contentType: "audio/mpeg", mediaType: "audio/mpeg" };
-      if (normalized.includes("wav")) return { ext: "wav", contentType: "audio/wav", mediaType: "audio/wav" };
-      return { ext: "webm", contentType: "audio/webm;codecs=opus", mediaType: "audio/webm" };
-    })();
+    const resolved = resolveAudioFormat(mimeType || blob.type);
 
     setSendingAudio(true);
     try {
       const file = new File([blob], `audio-${Date.now()}.${resolved.ext}`, { type: resolved.contentType });
-      const path = `${selectedConversation.id}/${Date.now()}_${Math.random().toString(36).slice(2, 10)}.${resolved.ext}`;
+      const path = buildMediaPath(selectedConversation.id, resolved.ext);
       const { data: uploadData, error: uploadError } = await conversationsApi.uploadCrmMedia(path, file, resolved.contentType);
       if (uploadError) throw new Error(uploadError.message || "Falha ao enviar áudio.");
       const { data: urlData } = conversationsApi.getCrmMediaPublicUrl(uploadData.path);
@@ -1362,7 +1263,7 @@ const ConversationsPage: React.FC = () => {
     searchTimerRef.current = setTimeout(async () => {
       setSearchingMessages(true);
       try {
-        const storeIds = Array.from(new Set<string>(conversations.map((conversation) => String(conversation.store_id || "").trim()).filter(Boolean)));
+        const storeIds = uniqueStoreIds(conversations);
         if (storeIds.length === 0) {
           setMessageSearchResults([]);
           return;
@@ -1370,14 +1271,8 @@ const ConversationsPage: React.FC = () => {
         const results = await Promise.all(storeIds.map((storeId) =>
           conversationsApi.searchStoreMessages(storeId, search.trim())
         ));
-        const rows = results.flatMap(({ data }) => (data || []) as Array<{ conversation_id: string; message_id: string; snippet: string; rank: number }>);
-        const unique = new Map<string, { conversation_id: string; message_id: string; snippet: string; rank: number }>();
-        rows.forEach((row) => {
-          const key = `${row.conversation_id}:${row.message_id}`;
-          const existing = unique.get(key);
-          if (!existing || Number(row.rank || 0) > Number(existing.rank || 0)) unique.set(key, row);
-        });
-        setMessageSearchResults(Array.from(unique.values()).sort((a, b) => Number(b.rank || 0) - Number(a.rank || 0)).slice(0, 20));
+        const rows = results.flatMap(({ data }) => (data || []) as MessageSearchResult[]);
+        setMessageSearchResults(mergeMessageSearchResults(rows));
       } catch { setMessageSearchResults([]); }
       finally { setSearchingMessages(false); }
     }, 300);
@@ -1518,25 +1413,22 @@ const ConversationsPage: React.FC = () => {
 
   const listVisible = !isMobileViewport || !selectedConversationId;
   const threadVisible = !isMobileViewport || Boolean(selectedConversationId);
-  const hasActiveFilters = statusFilter !== "all" || providerFilter !== "all" || channelFilter !== "all" || showOnlyUnread;
-  const activeFiltersCount = Number(statusFilter !== "all") + Number(providerFilter !== "all") + Number(channelFilter !== "all") + Number(showOnlyUnread);
+  const activeFiltersCount = countActiveFilters({ statusFilter, providerFilter, channelFilter, showOnlyUnread });
+  const hasActiveFilters = activeFiltersCount > 0;
   const selectedStatusMeta = getStatusMeta(selectedConversation?.status);
   const selectedLeadName = selectedConversation ? getLeadDisplay(selectedConversation) : "";
   const selectedIsGroup = selectedConversation ? isGroupConversation(selectedConversation) : false;
   const selectedAvatarUrl = selectedConversation ? getConversationAvatarUrl(selectedConversation) : null;
-  const selectedIsAIHandling = isAIHandlingConversation(selectedConversation);
-  const selectedTransferPending = isTransferPendingConversation(selectedConversation);
   // Composer stays locked both while the AI is responding AND while a transfer is pending a human
   // assuming it — only "Assumir" frees the input (see assumeConversation).
-  const selectedComposerLocked = selectedIsAIHandling || selectedTransferPending;
-  const selectedHasAIWebhook = hasAIResumeWebhook(selectedConversation);
-  const ownershipLabel = selectedTransferPending
-    ? "IA transferiu para humano"
-    : selectedIsAIHandling
-      ? "IA ativa"
-      : selectedConversation?.status === "human_handling"
-        ? "Atendimento humano"
-        : "Aberta";
+  const selectedHandoff = deriveHandoffState(selectedConversation);
+  const {
+    isAIHandling: selectedIsAIHandling,
+    transferPending: selectedTransferPending,
+    composerLocked: selectedComposerLocked,
+    hasAIWebhook: selectedHasAIWebhook,
+    ownershipLabel,
+  } = selectedHandoff;
 
   const assumeConversation = useCallback(async () => {
     if (!selectedConversation) return;
@@ -2035,7 +1927,7 @@ const ConversationsPage: React.FC = () => {
                               aria-describedby={composerError ? "crm-composer-error" : "crm-composer-help"}
                               aria-invalid={Boolean(composerError)}
                               className="min-h-12 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-4 py-3.5 text-base leading-5 text-slate-950 outline-none placeholder:text-slate-400 dark:text-slate-50"
-                              placeholder={selectedTransferPending ? 'IA transferiu para humano. Clique em "Assumir" para responder.' : selectedIsAIHandling ? "A IA está respondendo. Assuma para enviar manualmente." : attachedMedia.length > 0 ? "Legenda opcional..." : "Mensagem rápida..."}
+                              placeholder={composerPlaceholder(selectedHandoff, attachedMedia.length > 0)}
                               spellCheck={true}
                               autoCorrect="on"
                               autoCapitalize="sentences"
