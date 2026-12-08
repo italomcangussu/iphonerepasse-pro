@@ -33,7 +33,6 @@ import PushOptIn from '../components/pwa/PushOptIn';
 import { useConsents } from '../hooks/useConsents';
 import { DPO_CONTACT_EMAIL, PRIVACY_POLICY_VERSION } from '../constants';
 import { iosSpring } from '../components/motion/transitions';
-import { supabase } from '../services/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import { usePermissions } from '../contexts/PermissionsContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -47,7 +46,19 @@ import { adminDeleteUser, adminUpdateUser } from '../services/adminManageUser';
 import { PERMISSION_DEFINITIONS, ROLE_LABELS, type PermissionAction, type PermissionKey } from '../lib/permissions';
 import type { AppRole, FinancialCategory } from '../types';
 import { formatDateTimeBRL, formatPhone } from '../utils/inputMasks';
-import { assertNoError } from '../utils/supabase';
+import {
+  cancelAccountDeletion,
+  fetchAccessUsers,
+  fetchUserActivityLogs,
+  getAccessToken,
+  requestAccountDeletion,
+  requestUserDataExport,
+  updateOwnAccount,
+  updateOwnPassword,
+  type AccountUpdatePayload,
+  type ActivityLogRow,
+  type UserAccessRoleRow,
+} from '../services/settingsApi';
 
 type SettingsTab = 'menu' | 'accounts' | 'logs' | 'permissions' | 'finance' | 'privacy' | 'notifications' | 'about';
 type SettingsGroup = 'Geral' | 'Administração' | 'Sistema';
@@ -62,26 +73,6 @@ type SettingsSectionMeta = {
   icon: React.ComponentType<{ size?: number; className?: string }>;
   /** Aba só aparece para quem tem esta permissão visível. */
   permissionKey?: PermissionKey;
-};
-
-type UserAccessRoleRow = {
-  user_id: string;
-  app_role: AppRole;
-  display_name: string;
-  email: string;
-  created_at: string;
-};
-
-type ActivityLogRow = {
-  id: number;
-  user_id: string;
-  user_email: string | null;
-  app_role: AppRole;
-  category: string;
-  action: string;
-  screen: string | null;
-  metadata: Record<string, string | number | boolean> | null;
-  occurred_at: string;
 };
 
 type CreateUserForm = {
@@ -369,11 +360,7 @@ const Settings: React.FC = () => {
     if (!canSeeUserList) return;
 
     await run(async () => {
-      const data = assertNoError(await supabase
-        .from('user_access_roles')
-        .select('user_id, app_role, display_name, email, created_at')
-        .order('created_at', { ascending: false }));
-      setAccessUsers((data || []) as UserAccessRoleRow[]);
+      setAccessUsers(await fetchAccessUsers());
     }, { errorMsg: 'Nao foi possivel carregar usuarios.', setLoading: setIsLoadingUsers });
   };
 
@@ -395,7 +382,7 @@ const Settings: React.FC = () => {
       const nextEmail = email.trim();
       const emailChanged = nextEmail !== (user.email || '');
 
-      const payload: { email?: string; data: Record<string, any> } = {
+      const payload: AccountUpdatePayload = {
         data: {
           ...(user.user_metadata || {}),
           full_name: nextName,
@@ -408,7 +395,7 @@ const Settings: React.FC = () => {
         payload.email = nextEmail;
       }
 
-      assertNoError(await supabase.auth.updateUser(payload));
+      await updateOwnAccount(payload);
 
       toast.success(emailChanged ? 'Dados salvos. Confirme o novo email na sua caixa de entrada.' : 'Dados pessoais atualizados.');
     }, { errorMsg: 'Nao foi possivel salvar os dados da conta.', setLoading: setIsSavingAccount });
@@ -429,7 +416,7 @@ const Settings: React.FC = () => {
     }
 
     await run(async () => {
-      assertNoError(await supabase.auth.updateUser({ password: newPassword }));
+      await updateOwnPassword(newPassword);
 
       setNewPassword('');
       setConfirmPassword('');
@@ -574,15 +561,7 @@ const Settings: React.FC = () => {
     setIsLoadingLogs(true);
 
     try {
-      const { data, error } = await supabase
-        .from('app_user_activity_logs')
-        .select('id, user_id, user_email, app_role, category, action, screen, metadata, occurred_at')
-        .eq('user_id', targetUser.user_id)
-        .order('occurred_at', { ascending: false })
-        .limit(300);
-
-      if (error) throw error;
-      setActivityLogs((data || []) as ActivityLogRow[]);
+      setActivityLogs(await fetchUserActivityLogs(targetUser.user_id));
     } catch (error: any) {
       toast.error(error?.message || 'Nao foi possivel carregar o log do usuario.');
       setActivityLogs([]);
@@ -677,14 +656,10 @@ const Settings: React.FC = () => {
     if (!user) return;
     setIsExportingData(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token;
+      const token = await getAccessToken();
       if (!token) { toast.error('Sessão expirada. Faça login novamente.'); return; }
 
-      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
-      const res = await fetch(`${supabaseUrl}/functions/v1/user-data-export`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await requestUserDataExport(token);
       if (!res.ok) { toast.error('Não foi possível exportar os dados. Tente novamente.'); return; }
 
       const blob = await res.blob();
@@ -714,17 +689,10 @@ const Settings: React.FC = () => {
 
     setDeletionStatus('requesting');
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token;
+      const token = await getAccessToken();
       if (!token) { toast.error('Sessão expirada.'); setDeletionStatus('idle'); return; }
 
-      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
-      const res = await fetch(`${supabaseUrl}/functions/v1/user-account-delete`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reason: 'Solicitado pelo usuário via Configurações' }),
-      });
-      const json = await res.json() as { ok: boolean; scheduled_delete_at?: string; message?: string };
+      const json = await requestAccountDeletion(token);
       if (json.ok) {
         setDeletionStatus('pending');
         setDeletionScheduledAt(json.scheduled_delete_at ?? null);
@@ -743,16 +711,10 @@ const Settings: React.FC = () => {
   const handleCancelAccountDeletion = async () => {
     if (!user) return;
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token;
+      const token = await getAccessToken();
       if (!token) return;
 
-      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
-      const res = await fetch(`${supabaseUrl}/functions/v1/user-account-delete`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const json = await res.json() as { ok: boolean };
+      const json = await cancelAccountDeletion(token);
       if (json.ok) {
         setDeletionStatus('idle');
         setDeletionScheduledAt(null);
