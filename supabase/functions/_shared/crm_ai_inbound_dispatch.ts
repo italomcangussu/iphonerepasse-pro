@@ -209,6 +209,86 @@ export async function resolveReplyContextForAi(args: ReplyLookupArgs): Promise<C
   };
 }
 
+type DispatchGate =
+  | { proceed: true; webhookUrl: string }
+  | { proceed: false; skipReason?: string; error?: string };
+
+async function logDispatchSkipped(args: AiInboundDispatchArgs, reason: string, error?: string) {
+  await safeLog({
+    supabase: args.supabase,
+    storeId: args.storeId,
+    eventType: "crm_ai_inbound_dispatch_skipped",
+    payload: {
+      conversation_id: args.conversationId,
+      lead_id: args.leadId,
+      channel_id: args.channelId,
+      message_id: args.messageId,
+      reason,
+      ...(error === undefined ? {} : { error }),
+    },
+  });
+}
+
+const aiOwnsConversation = (conversation: unknown): boolean => {
+  const row = asRecord(conversation);
+  return row.status === "ai_handling" && row.ai_enabled === true;
+};
+
+/** The AI still owns the conversation and the channel has an HTTPS n8n webhook. */
+async function checkDispatchEligibility(args: AiInboundDispatchArgs): Promise<DispatchGate> {
+  try {
+    const [convResult, channelResult] = await Promise.all([
+      args.supabase
+        .from("crm_conversations")
+        .select("status, ai_enabled")
+        .eq("id", args.conversationId)
+        .maybeSingle(),
+      args.supabase
+        .from("crm_channels")
+        .select("ai_resume_webhook_url")
+        .eq("id", args.channelId)
+        .maybeSingle(),
+    ]);
+
+    const lookupError = convResult.error || channelResult.error;
+    if (lookupError) throw new Error(lookupError.message || "eligibility_lookup_failed");
+
+    if (!aiOwnsConversation(convResult.data)) return { proceed: false };
+
+    const rawUrl = String(asRecord(channelResult.data).ai_resume_webhook_url || "").trim();
+    if (!rawUrl.startsWith("https://")) return { proceed: false, skipReason: "invalid_webhook_url" };
+    return { proceed: true, webhookUrl: rawUrl };
+  } catch (err) {
+    // Fail-soft by design (the webhook must not fail because of the AI), but
+    // logged: without this row "the AI did not answer" has no explanation.
+    return { proceed: false, skipReason: "eligibility_check_failed", error: errorMessage(err) };
+  }
+}
+
+/** A manual handoff to the AI in the last 30s already dispatched this turn. */
+async function checkRecentManualHandoff(
+  args: AiInboundDispatchArgs,
+): Promise<{ recent: boolean; error: string | null }> {
+  try {
+    const windowStart = new Date(Date.now() - MANUAL_HANDOFF_DEDUP_WINDOW_MS).toISOString();
+    const { data: recentHandoff, error: dedupLookupError } = await args.supabase
+      .from("crm_event_log")
+      .select("id")
+      .eq("event_type", "crm_manual_handoff_to_ai")
+      .eq("store_id", args.storeId)
+      .filter("payload->>conversation_id", "eq", args.conversationId)
+      .gte("created_at", windowStart)
+      .limit(1)
+      .maybeSingle();
+    if (dedupLookupError) throw new Error(dedupLookupError.message || "dedup_lookup_failed");
+    return { recent: Boolean((recentHandoff as Record<string, unknown> | null)?.id), error: null };
+  } catch (err) {
+    // Fail-open on purpose: a possible duplicate AI turn is cheaper than a
+    // customer left unanswered. The error rides on the dispatch event.
+    return { recent: false, error: errorMessage(err) };
+  }
+}
+
 export async function dispatchAiInboundIfEligible(
   args: AiInboundDispatchArgs,
 ): Promise<void> {
@@ -225,99 +305,19 @@ export async function dispatchAiInboundIfEligible(
   if (args.senderType !== "customer") return;
   if (args.eventOrigin === "reaction") return;
 
-  let webhookUrl = "";
-  try {
-    const [convResult, channelResult] = await Promise.all([
-      supabase
-        .from("crm_conversations")
-        .select("status, ai_enabled")
-        .eq("id", conversationId)
-        .maybeSingle(),
-      supabase
-        .from("crm_channels")
-        .select("ai_resume_webhook_url")
-        .eq("id", channelId)
-        .maybeSingle(),
-    ]);
-
-    const lookupError = convResult.error || channelResult.error;
-    if (lookupError) throw new Error(lookupError.message || "eligibility_lookup_failed");
-
-    const conv = convResult.data as Record<string, unknown> | null;
-    const channel = channelResult.data as Record<string, unknown> | null;
-
-    if (!conv || conv.status !== "ai_handling" || conv.ai_enabled !== true) return;
-
-    const rawUrl = String(channel?.ai_resume_webhook_url || "").trim();
-    if (!rawUrl || !rawUrl.startsWith("https://")) {
-      await safeLog({
-        supabase,
-        storeId,
-        eventType: "crm_ai_inbound_dispatch_skipped",
-        payload: {
-          conversation_id: conversationId,
-          lead_id: leadId,
-          channel_id: channelId,
-          message_id: messageId,
-          reason: "invalid_webhook_url",
-        },
-      });
-      return;
-    }
-    webhookUrl = rawUrl;
-  } catch (err) {
-    // Fail-soft by design (the webhook must not fail because of the AI), but
-    // logged: without this row "the AI did not answer" has no explanation.
-    await safeLog({
-      supabase,
-      storeId,
-      eventType: "crm_ai_inbound_dispatch_skipped",
-      payload: {
-        conversation_id: conversationId,
-        lead_id: leadId,
-        channel_id: channelId,
-        message_id: messageId,
-        reason: "eligibility_check_failed",
-        error: errorMessage(err),
-      },
-    });
+  const gate = await checkDispatchEligibility(args);
+  if (!gate.proceed) {
+    if (gate.skipReason) await logDispatchSkipped(args, gate.skipReason, gate.error);
     return;
   }
+  const webhookUrl = gate.webhookUrl;
 
-  let dedupCheckError: string | null = null;
-  try {
-    const windowStart = new Date(Date.now() - MANUAL_HANDOFF_DEDUP_WINDOW_MS).toISOString();
-    const { data: recentHandoff, error: dedupLookupError } = await supabase
-      .from("crm_event_log")
-      .select("id")
-      .eq("event_type", "crm_manual_handoff_to_ai")
-      .eq("store_id", storeId)
-      .filter("payload->>conversation_id", "eq", conversationId)
-      .gte("created_at", windowStart)
-      .limit(1)
-      .maybeSingle();
-    if (dedupLookupError) throw new Error(dedupLookupError.message || "dedup_lookup_failed");
-
-    if ((recentHandoff as Record<string, unknown> | null)?.id) {
-      await safeLog({
-        supabase,
-        storeId,
-        eventType: "crm_ai_inbound_dispatch_skipped",
-        payload: {
-          conversation_id: conversationId,
-          lead_id: leadId,
-          channel_id: channelId,
-          message_id: messageId,
-          reason: "recent_manual_handoff",
-        },
-      });
-      return;
-    }
-  } catch (err) {
-    // Fail-open on purpose: a possible duplicate AI turn is cheaper than a
-    // customer left unanswered. The error rides on the dispatch event below.
-    dedupCheckError = errorMessage(err);
+  const dedup = await checkRecentManualHandoff(args);
+  if (dedup.recent) {
+    await logDispatchSkipped(args, "recent_manual_handoff");
+    return;
   }
+  const dedupCheckError = dedup.error;
 
   let leadDetail: Record<string, unknown> | null = null;
   let leadDetailError: string | null = null;
