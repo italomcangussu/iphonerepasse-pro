@@ -150,20 +150,18 @@ describe('PDV screens — characterization', () => {
     expect(text('.pdv-summary-card')).toMatchSnapshot('step-3-summary');
   });
 
-  // CURRENT BEHAVIOR (provável bug, relatado e não corrigido aqui): quando o
-  // estoque já está carregado ao abrir o PDV, o rascunho é restaurado no
-  // primeiro commit e o efeito do carrinho vazio do mesmo commit zera
-  // `draftLoadedRef`; no commit seguinte o carrinho recalcula pela tabela e o
-  // valor negociado e o desconto salvos no rascunho se perdem.
-  it('CURRENT BEHAVIOR: drops the draft negotiated price and discount when stock is loaded at mount', async () => {
+  // Com o estoque já carregado ao abrir o PDV, o rascunho é restaurado no
+  // primeiro commit, junto com o efeito do carrinho ainda vazio: o valor
+  // negociado e o desconto salvos precisam sobreviver a esse efeito.
+  it('restores the draft negotiated price and discount when stock is loaded at mount', async () => {
     await renderFromDraft({
       cartItemIds: ['stk-1'],
       negotiatedPriceInput: '3200,00',
       discountConfig: { type: 'percent', value: 5 }
     });
 
-    expect(text('.pdv-summary-card')).toContain('Subtotal negociadoR$ 3.000,00');
-    expect(text('.pdv-summary-card')).not.toContain('Desconto (');
+    expect(text('.pdv-summary-card')).toContain('Subtotal negociadoR$ 3.200,00');
+    expect(text('.pdv-summary-card')).toContain('Desconto (');
   });
 
   it('keeps the client refund panel when the trade-in exceeds the sale', async () => {
