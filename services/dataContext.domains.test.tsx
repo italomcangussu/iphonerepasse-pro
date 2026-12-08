@@ -20,6 +20,7 @@ const { fake, useAuthMock, trackUxEventMock } = vi.hoisted(() => {
     rpcResults: {} as Record<string, { data: unknown; error: unknown }>,
     failures: {} as Record<string, { message: string }>,
     throwingTables: new Set<string>(),
+    failOnce: {} as Record<string, { message: string }>,
     reads: [] as Array<{ table: string; filters: Record<string, unknown> }>
   };
 
@@ -30,7 +31,9 @@ const { fake, useAuthMock, trackUxEventMock } = vi.hoisted(() => {
     let mode: 'list' | 'single' | 'maybeSingle' = 'list';
 
     const resolve = () => {
-      const failure = state.failures[`${table}:${op}`];
+      const key = `${table}:${op}`;
+      const failure = state.failures[key] ?? state.failOnce[key];
+      delete state.failOnce[key];
       if (op !== 'select') {
         state.writes.push({ table, op, payload, filters: { ...filters } });
       } else {
@@ -243,6 +246,7 @@ beforeEach(() => {
   state.rpcResults = {};
   state.failures = {};
   state.throwingTables.clear();
+  state.failOnce = {};
   latest.current = null;
   trackUxEventMock.mockClear();
   useAuthMock.mockReturnValue({ isAuthenticated: true, isLoading: false, role: 'admin', profile: { sellerId: 'sel-1' } });
@@ -630,6 +634,81 @@ describe('DataProvider financial category actions (characterization)', () => {
     const before = data().addFinancialCategory;
     await run(() => data().addPart({ name: 'Cola', quantity: 1, unitCost: 1 }));
     expect(data().addFinancialCategory).toBe(before);
+  });
+});
+
+describe('DataProvider customer actions (characterization)', () => {
+  const seedCustomers = () => {
+    state.rows.customers = [
+      { id: 'cust-1', name: 'MARIA', cpf: '123.456.789-00', phone: '(85) 99999-0000', alternative_phone: null, email: '', birth_date: null, purchases: 1, total_spent: 100 }
+    ];
+  };
+
+  it('adds a customer with the name upper-cased and nullable fields nulled', async () => {
+    await renderLoaded();
+    await run(() => data().addCustomer({ id: '', name: ' joão ', cpf: '', phone: '85', alternativePhone: '', email: 'j@x', birthDate: '', purchases: 0, totalSpent: 0 }));
+
+    expect(writesTo('customers')[0].payload).toEqual({
+      id: 'cust-new', name: 'JOÃO', cpf: null, phone: '85', alternative_phone: null, email: 'j@x', birth_date: null, purchases: 0, total_spent: 0
+    });
+    expect(data().customers.map((customer) => customer.name)).toEqual(['JOÃO']);
+  });
+
+  it('retries the insert with the legacy birth date column format', async () => {
+    await renderLoaded();
+    state.failOnce['customers:insert'] = { message: 'invalid input syntax for type date: "03-15"' };
+    await run(() => data().addCustomer({ id: 'c9', name: 'Ana', cpf: '', phone: '1', email: '', birthDate: '03-15', purchases: 0, totalSpent: 0 }));
+
+    expect(writesTo('customers').map((write) => (write.payload as Row).birth_date)).toEqual(['03-15', '2000-03-15']);
+    expect(data().customers).toHaveLength(1);
+  });
+
+  it('updates only provided fields, upper-casing the name locally and in the database', async () => {
+    seedCustomers();
+    await renderLoaded();
+    await run(() => data().updateCustomer('cust-1', { name: ' maria silva ', cpf: '', totalSpent: 300 }));
+
+    expect(writesTo('customers')[0]).toMatchObject({ op: 'update', payload: { name: 'MARIA SILVA', cpf: null, total_spent: 300 }, filters: { id: 'cust-1' } });
+    expect(data().customers[0]).toMatchObject({ name: 'MARIA SILVA', cpf: '', totalSpent: 300 });
+  });
+
+  it('CURRENT BEHAVIOR: removeCustomer swallows the delete error and keeps the customer', async () => {
+    seedCustomers();
+    await renderLoaded();
+    state.failures['customers:delete'] = { message: 'fk' };
+    await run(() => data().removeCustomer('cust-1'));
+    expect(data().customers).toHaveLength(1);
+
+    delete state.failures['customers:delete'];
+    await run(() => data().removeCustomer('cust-1'));
+    expect(data().customers).toEqual([]);
+  });
+
+  it('findOrCreateCustomer returns a local match without querying', async () => {
+    seedCustomers();
+    await renderLoaded();
+    const found = await run(() => data().findOrCreateCustomer({ name: 'Outro nome', cpf: '12345678900' }));
+    expect(found.id).toBe('cust-1');
+    expect(state.reads).toHaveLength(0);
+  });
+
+  it('findOrCreateCustomer adopts the remote list when the match only exists remotely', async () => {
+    await renderLoaded();
+    seedCustomers();
+    const found = await run(() => data().findOrCreateCustomer({ name: 'x', phone: '85999990000' }));
+    expect(found.id).toBe('cust-1');
+    expect(data().customers.map((customer) => customer.id)).toEqual(['cust-1']);
+    expect(writesTo('customers')).toHaveLength(0);
+  });
+
+  it('findOrCreateCustomer creates a new customer when nothing matches', async () => {
+    await renderLoaded();
+    const created = await run(() => data().findOrCreateCustomer({ name: ' novo cliente ' }));
+    expect(writesTo('customers')[0].payload).toEqual({
+      id: 'cust-new', name: 'NOVO CLIENTE', cpf: null, phone: '', alternative_phone: null, email: '', birth_date: null, purchases: 0, total_spent: 0
+    });
+    expect(created.name).toBe('NOVO CLIENTE');
+    expect(data().customers.map((customer) => customer.id)).toEqual(['cust-new']);
   });
 });
 
