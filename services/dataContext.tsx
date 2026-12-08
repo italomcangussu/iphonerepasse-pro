@@ -7,22 +7,17 @@ import {
   Transaction,
   Sale,
   StockStatus,
-  DeviceType,
   StoreLocation,
   BusinessProfile,
-  CostItem,
-  PaymentMethod,
   DeviceCatalogItem,
   Debt,
   DebtPayment,
   PartStockItem,
   CardFeeSettings,
-  SaleTradeInItem,
   FinancialCategory,
   Creditor,
   PayableDebt,
   PayableDebtPayment,
-  PayableDebtStatus,
   SimulatorTradeInAdjustment,
   SimulatorTradeInValue,
   ReservationMessageSettings,
@@ -32,15 +27,10 @@ import {
 } from '../types';
 import type {
   AddDebtInput,
-  AddPartInput,
-  AddPayableDebtInput,
-  AddPayableDebtPaymentInput,
   CostHistoryItem,
   DataContextType,
   PayDebtInput,
-  UpdateDebtInput,
-  UpdatePartInput,
-  UpdatePayableDebtInput
+  UpdateDebtInput
 } from './data/dataContextTypes';
 import {
   fetchAllTransactions,
@@ -58,24 +48,50 @@ import {
   upsertManyById
 } from './data/realtime/realtimeState';
 import { useDataRealtime } from './data/useDataRealtime';
+import { createSettingsActions } from './data/actions/settingsActions';
+import { createSimulatorActions } from './data/actions/simulatorActions';
+import { createRegistryActions } from './data/actions/registryActions';
+import { createPartsActions } from './data/actions/partsActions';
+import { createPayablesActions } from './data/actions/payablesActions';
+import { createFinancialCategoryActions } from './data/actions/financialCategoryActions';
+import { buildSaleFullPayload } from './data/salePayload';
+import { createCustomerActions } from './data/actions/customerActions';
+import {
+  mapCostHistory,
+  mapCreditor,
+  mapCustomer,
+  mapDebt,
+  mapDebtPayment,
+  mapDeviceCatalogItem,
+  mapFinancialCategory,
+  mapPartStockItem,
+  mapPayableDebt,
+  mapPayableDebtPayment,
+  mapProfile,
+  mapReservationMessageSettings,
+  mapSellers,
+  mapSimulatorTradeInAdjustment,
+  mapSimulatorTradeInValue,
+  mapTransaction,
+  mergeSaleLinkedRows,
+  toNumber
+} from './data/mappers';
+import {
+  mapReservationToDbPayload,
+  mapSale as mapSaleWithStock,
+  mapStockItem,
+  mapStockReservation,
+  normalizeReservationInput as normalizeReservationInputFor
+} from './data/stockMappers';
 import { supabase } from './supabase';
 import { removeImages, type StorageBucket } from './storage';
 import { newId } from '../utils/id';
 import { useAuth } from '../contexts/AuthContext';
 import { useOptionalPermissions } from '../contexts/PermissionsContext';
 import { resolveFinanceAccess } from '../lib/permissions';
-import { matchCustomerByPriority } from '../utils/debts';
 import { DEFAULT_CARD_FEE_SETTINGS, normalizeCardFeeSettings } from '../utils/cardFees';
 import { DEFAULT_RESERVATION_MESSAGE_TEMPLATE } from '../lib/reservationMessage';
-import {
-  assertValidDepositParts,
-  mapDepositPartsFromDb,
-  mapTradeInFromDb,
-  normalizeTradeIn,
-  reservationDepositTransactionIds,
-  resolveInputDepositParts,
-  sumDepositParts,
-} from '../lib/reservationDeposits';
+import { reservationDepositTransactionIds } from '../lib/reservationDeposits';
 import { trackUxEvent } from './telemetry';
 import { normalizeFinancialAccount } from '../utils/financialAccounts';
 import {
@@ -84,20 +100,6 @@ import {
   normalizeBusinessHours,
   normalizeSpecialBusinessHours
 } from '../utils/businessHours';
-import { isLegacyBirthDateColumnError, toLegacyBirthDateColumn } from '../utils/birthday';
-
-/**
- * Grava um registro de cliente; se o banco ainda tiver `birth_date` como `date`
- * (migration day/month não aplicada), repete com o ano neutro em vez de falhar.
- */
-async function withLegacyBirthDateRetry<R extends { error: unknown }>(
-  row: Record<string, any>,
-  run: (row: Record<string, any>) => PromiseLike<R>
-): Promise<R> {
-  const result = await run(row);
-  if (!row.birth_date || !isLegacyBirthDateColumnError(result.error)) return result;
-  return run({ ...row, birth_date: toLegacyBirthDateColumn(row.birth_date) });
-}
 
 export type {
   AddDebtInput,
@@ -136,29 +138,10 @@ const FOCUS_RESYNC_STALE_MS = 60_000;
 // permitido — o que define o vínculo é a reserva apontar para o lançamento.
 const RESERVATION_DEPOSIT_CATEGORIES = new Set(['Adiantamento de reserva', 'Estorno de reserva']);
 
-const mergeSaleLinkedRows = <T extends { id: string; saleId?: string | null }>(
-  currentRows: T[],
-  saleId: string,
-  incomingRows: T[]
-) => {
-  const incomingIds = new Set(incomingRows.map((row) => row.id));
-  return [
-    ...incomingRows,
-    ...currentRows.filter((row) => row.saleId !== saleId && !incomingIds.has(row.id))
-  ];
-};
-
 const DEFAULT_RESERVATION_MESSAGE_SETTINGS: ReservationMessageSettings = {
   template: DEFAULT_RESERVATION_MESSAGE_TEMPLATE,
   sendByDefault: true
 };
-
-const mapReservationMessageSettings = (row: any): ReservationMessageSettings => ({
-  template: typeof row?.template === 'string' && row.template.trim()
-    ? row.template
-    : DEFAULT_RESERVATION_MESSAGE_TEMPLATE,
-  sendByDefault: row?.send_by_default !== false
-});
 
 // Apaga do storage (best-effort) os arquivos que o aparelho deixou de referenciar.
 const removeDroppedFiles = (previous: string[], next: string[], bucket: StorageBucket) => {
@@ -1173,397 +1156,12 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useDataRealtime(isAuthenticated, registerDataRealtime, scheduleResync);
 
-  // --- Mappers ---
-  const toNumber = (value: unknown, fallback = 0): number => {
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : fallback;
-  };
-
-  const toOptionalNumber = (value: unknown): number | undefined => {
-    if (value === null || value === undefined || value === '') return undefined;
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : undefined;
-  };
-
-  const mapProfile = (p: any, aiSettings?: any): BusinessProfile => ({
-    storeId: aiSettings?.store_id,
-    name: p.name,
-    cnpj: p.cnpj,
-    phone: p.phone,
-    email: p.email,
-    address: p.address,
-    instagram: p.instagram,
-    logoUrl: p.logo_url,
-    primaryColor: p.primary_color,
-    businessHours: normalizeBusinessHours(aiSettings?.business_hours),
-    specialBusinessHours: normalizeSpecialBusinessHours(aiSettings?.special_business_hours),
-  });
-
-  const mapSimulatorTradeInValue = (value: any): SimulatorTradeInValue => ({
-    id: value.id,
-    model: value.model || '',
-    capacity: value.capacity || '',
-    baseValue: toNumber(value.base_value),
-    isActive: value.is_active !== false,
-    createdAt: value.created_at,
-    updatedAt: value.updated_at
-  });
-
-  const mapSimulatorTradeInAdjustment = (adjustment: any): SimulatorTradeInAdjustment => ({
-    id: adjustment.id,
-    label: adjustment.label || '',
-    model: adjustment.model || null,
-    capacity: adjustment.capacity || null,
-    amountDelta: toNumber(adjustment.amount_delta),
-    isActive: adjustment.is_active !== false,
-    createdAt: adjustment.created_at,
-    updatedAt: adjustment.updated_at
-  });
-
-  const mapCustomer = (c: any): Customer => ({
-    id: c.id,
-    name: c.name || '',
-    cpf: c.cpf || '',
-    phone: c.phone || '',
-    alternativePhone: c.alternative_phone || '',
-    email: c.email || '',
-    birthDate: c.birth_date || '',
-    purchases: Number(c.purchases || 0),
-    totalSpent: Number(c.total_spent || 0)
-  });
-
-  const mapSellers = (s: any[]): Seller[] => s.map(seller => ({
-    id: seller.id,
-    name: seller.name,
-    email: seller.email || '',
-    authUserId: seller.auth_user_id || '',
-    storeId: seller.store_id || '',
-    totalSales: Number(seller.total_sales || 0)
-  }));
-
-  const mapStockReservation = (reservation: any): StockReservation => ({
-    id: reservation.id,
-    stockItemId: reservation.stock_item_id,
-    customerName: reservation.customer_name,
-    customerPhone: reservation.customer_phone,
-    reservedAt: reservation.reserved_at,
-    expiresAt: reservation.expires_at || null,
-    depositAmount: reservation.deposit_amount === null || reservation.deposit_amount === undefined ? null : toNumber(reservation.deposit_amount),
-    depositPaymentMethod: reservation.deposit_payment_method || null,
-    depositParts: mapDepositPartsFromDb(reservation),
-    tradeIn: mapTradeInFromDb(reservation.trade_in),
-    depositTransactionId: reservation.deposit_transaction_id || null,
-    depositRefundTransactionId: reservation.deposit_refund_transaction_id || null,
-    depositRefundedAt: reservation.deposit_refunded_at || null,
-    depositRetainedAt: reservation.deposit_retained_at || null,
-    soldSaleId: reservation.sold_sale_id || null,
-    notes: reservation.notes || null,
-    sellerId: reservation.seller_id || null,
-    sellerName: reservation.seller_name || null,
-    createdBy: reservation.created_by || null,
-    status: reservation.status,
-    releasedAt: reservation.released_at || null,
-    soldAt: reservation.sold_at || null,
-    createdAt: reservation.created_at,
-    updatedAt: reservation.updated_at
-  });
-
-  const normalizeReservationInput = (input: StockReservationInput) => {
-    const customerName = input.customerName.trim();
-    const customerPhone = input.customerPhone.trim();
-    if (!customerName) throw new Error('Informe o cliente da reserva.');
-    if (!customerPhone) throw new Error('Informe o telefone da reserva.');
-
-    const depositParts = resolveInputDepositParts(input);
-    assertValidDepositParts(depositParts);
-    const depositAmount = depositParts.length > 0 ? sumDepositParts(depositParts) : null;
-    const depositPaymentMethod = depositParts[0]?.method || null;
-    const tradeIn = normalizeTradeIn(input.tradeIn);
-
-    const sellerId = input.sellerId?.trim() || profile?.sellerId || null;
-    const sellerName = input.sellerName?.trim() || (sellerId ? sellers.find(s => s.id === sellerId)?.name : null) || null;
-
-    return {
-      customerName,
-      customerPhone,
-      expiresAt: input.expiresAt || null,
-      depositAmount,
-      depositPaymentMethod,
-      depositParts,
-      tradeIn,
-      notes: input.notes?.trim() || null,
-      sellerId,
-      sellerName,
-    };
-  };
-
-  const mapReservationToDbPayload = (input: ReturnType<typeof normalizeReservationInput>) => ({
-    customer_name: input.customerName,
-    customer_phone: input.customerPhone,
-    expires_at: input.expiresAt,
-    deposit_amount: input.depositAmount,
-    deposit_payment_method: input.depositPaymentMethod,
-    trade_in: input.tradeIn,
-    notes: input.notes,
-    seller_id: input.sellerId,
-    seller_name: input.sellerName
-  });
-
-  const mapStockItem = (i: any, reservation?: StockReservation | null): StockItem => {
-    const observations = i.observations ?? i.notes ?? '';
-    const simType =
-      i.sim_type === 'Physical' || i.sim_type === 'Virtual' || i.sim_type === 'Both' || i.sim_type === 'None'
-        ? i.sim_type
-        : undefined;
-    return {
-      id: i.id,
-      type: i.type,
-      model: i.model,
-      color: i.color,
-      hasBox: i.has_box ?? false,
-      capacity: i.capacity,
-      ram: i.ram ?? undefined,
-      imei: i.imei,
-      condition: i.condition,
-      status: i.status,
-      simType,
-      batteryHealth: toOptionalNumber(i.battery_health),
-      storeId: i.store_id,
-      purchasePrice: toNumber(i.purchase_price),
-      sellPrice: toNumber(i.sell_price),
-      maxDiscount: toNumber(i.max_discount),
-      warrantyType: i.warranty_type,
-      warrantyEnd: i.warranty_end,
-      warrantyExpiresAt: i.warranty_expires_at || i.warranty_end || null,
-      origin: i.origin,
-      notes: i.notes ?? observations,
-      observations,
-      entryDate: i.entry_date,
-      photos: i.photos || [],
-      videos: i.videos || [],
-      costs: i.costs?.map((c: any) => ({ id: c.id, description: c.description, amount: toNumber(c.amount), date: c.date })) || [],
-      reservation: reservation || null
-    };
-  };
-
-  const mapSale = (s: any): Sale => {
-    const items: StockItem[] = (s.sale_items || [])
-      .map((si: any) => {
-        const mappedStockItem = si?.stock_item
-          ? mapStockItem(si.stock_item)
-          : stock.find((stockItem) => stockItem.id === si?.stock_item_id) || null;
-
-        if (!mappedStockItem) return null;
-
-        const saleItemPrice = toOptionalNumber(si?.price);
-        const originalSaleItemPrice = toOptionalNumber(si?.original_price);
-
-        return {
-          ...mappedStockItem,
-          sellPrice: saleItemPrice ?? mappedStockItem.sellPrice,
-          originalSellPrice: originalSaleItemPrice ?? mappedStockItem.sellPrice
-        };
-      })
-      .filter((item: StockItem | null): item is StockItem => item !== null);
-
-    const paymentMethods: PaymentMethod[] = (s.payment_methods || []).map((pm: any) => ({
-      type: pm.type as PaymentMethod['type'],
-      amount: toNumber(pm.amount),
-      account: pm.account ? normalizeFinancialAccount(pm.account) : undefined,
-      source: pm.source || undefined,
-      reservationId: pm.reservation_id || undefined,
-      reservationDepositTransactionId: pm.reservation_deposit_transaction_id || undefined,
-      installments: toOptionalNumber(pm.installments),
-      cardBrand: pm.card_brand || undefined,
-      customerAmount: toOptionalNumber(pm.customer_amount),
-      feeRate: toOptionalNumber(pm.fee_rate),
-      feeAmount: toOptionalNumber(pm.fee_amount),
-      debtDueDate: pm.debt_due_date || undefined,
-      debtInstallments: toOptionalNumber(pm.debt_installments),
-      debtNotes: pm.debt_notes || undefined
-    }));
-
-    const tradeIns: SaleTradeInItem[] = (s.sale_trade_in_items || []).map((tradeIn: any) => ({
-      id: tradeIn.id,
-      saleId: tradeIn.sale_id || s.id,
-      stockItemId: tradeIn.stock_item_id || undefined,
-      model: tradeIn.model || 'Trade-in',
-      capacity: tradeIn.capacity || undefined,
-      color: tradeIn.color || undefined,
-      imei: tradeIn.imei || undefined,
-      condition: tradeIn.condition || undefined,
-      receivedValue: toNumber(tradeIn.received_value)
-    }));
-
-    const tradeInValue =
-      tradeIns.length > 0
-        ? tradeIns.reduce((acc, tradeIn) => acc + toNumber(tradeIn.receivedValue), 0)
-        : toNumber(s.trade_in_value);
-
-    const legacyTradeIn = s.trade_in_id
-      ? stock.find((stockItem) => stockItem.id === s.trade_in_id)
-      : undefined;
-
-    const fallbackNegotiatedSubtotal = items.reduce((acc, item) => acc + toNumber(item.sellPrice), 0);
-    const fallbackOriginalSubtotal = items.reduce(
-      (acc, item) => acc + toNumber(item.originalSellPrice ?? item.sellPrice),
-      0
-    );
-
-    return {
-      id: s.id,
-      saleNumber: toOptionalNumber(s.sale_number) ?? undefined,
-      customerId: s.customer_id,
-      crmLeadId: s.crm_lead_id || null,
-      sellerId: s.seller_id,
-      items,
-      tradeIn: legacyTradeIn,
-      tradeIns,
-      tradeInValue,
-      discount: toNumber(s.discount),
-      discountType: s.discount_type || null,
-      discountPercent: toOptionalNumber(s.discount_percent) ?? null,
-      originalSubtotal: toNumber(s.original_subtotal, fallbackOriginalSubtotal),
-      negotiatedSubtotal: toNumber(s.negotiated_subtotal, fallbackNegotiatedSubtotal),
-      commission: toOptionalNumber(s.commission) ?? undefined,
-      total: toNumber(s.total),
-      paymentMethods,
-      date: s.date,
-      warrantyExpiresAt: s.warranty_expires_at || null,
-      storeId: s.store_id || undefined,
-      notes: s.notes || undefined,
-      clientPaymentAmount: toOptionalNumber(s.client_payment_amount) ?? null,
-      clientPaymentMode: (s.client_payment_mode as 'immediate' | 'payable_debt' | null) ?? null,
-      clientPaymentAccount: s.client_payment_account || null,
-      clientPaymentMethod: s.client_payment_method || null,
-      clientPaymentNotes: s.client_payment_notes || null,
-      clientPaymentDueDate: s.client_payment_due_date || null,
-      observations: s.observations || undefined
-    };
-  };
-
+  // --- Mappers (puros em ./data/mappers; aqui só o que depende do estado) ---
+  const mapSale = (s: any): Sale => mapSaleWithStock(s, stock);
   mapSaleRef.current = mapSale;
 
-  const mapCostHistory = (h: any): CostHistoryItem => ({
-     id: h.id, model: h.model, description: h.description, amount: toNumber(h.amount), count: toNumber(h.count), lastUsed: h.last_used
-  });
-
-  const mapDebt = (d: any): Debt => ({
-    id: d.id,
-    customerId: d.customer_id,
-    saleId: d.sale_id || undefined,
-    originalAmount: Number(d.original_amount || 0),
-    remainingAmount: Number(d.remaining_amount || 0),
-    status: d.status,
-    dueDate: d.due_date || undefined,
-    firstDueDate: d.first_due_date || d.due_date || undefined,
-    installmentsTotal: Number(d.installments_total || 1),
-    notes: d.notes || undefined,
-    source: d.source,
-    createdAt: d.created_at,
-    updatedAt: d.updated_at,
-    customBadge: d.custom_badge || undefined
-  });
-
-  const mapDebtPayment = (p: any): DebtPayment => ({
-    id: p.id,
-    debtId: p.debt_id,
-    amount: Number(p.amount || 0),
-    paymentMethod: p.payment_method,
-    account: normalizeFinancialAccount(p.account),
-    paidAt: p.paid_at,
-    notes: p.notes || undefined,
-    createdAt: p.created_at
-  });
-
-  const mapDeviceCatalogItem = (d: any): DeviceCatalogItem => ({
-    id: d.id,
-    type: d.type as DeviceType,
-    model: d.model,
-    color: d.color || ''
-  });
-
-  const mapPartStockItem = (p: any): PartStockItem => ({
-    id: p.id,
-    name: p.name || '',
-    quantity: Number(p.quantity || 0),
-    unitCost: Number(p.unit_cost || 0),
-    createdAt: p.created_at,
-    updatedAt: p.updated_at
-  });
-
-  const mapTransaction = (t: any): Transaction => ({
-    id: t.id,
-    type: t.type,
-    category: t.category,
-    amount: toNumber(t.amount),
-    date: t.date,
-    createdAt: t.created_at ?? t.date,
-    description: t.description || '',
-    account: normalizeFinancialAccount(t.account),
-    saleId: t.sale_id ?? null,
-    debtPaymentId: t.debt_payment_id ?? null,
-    payableDebtPaymentId: t.payable_debt_payment_id ?? null,
-    payableDebtId: t.payable_debt_id ?? null,
-    debtId: t.debt_id ?? null,
-    transferGroupId: t.transfer_group_id ?? null,
-    payeeSellerId: t.payee_seller_id ?? null
-  });
-
-  const mapFinancialCategory = (c: any): FinancialCategory => ({
-    id: c.id,
-    name: c.name,
-    type: c.type as 'IN' | 'OUT',
-    isDefault: c.is_default,
-    createdAt: c.created_at
-  });
-
-  const mapCreditor = (c: any): Creditor => ({
-    id: c.id,
-    name: c.name,
-    document: c.document || undefined,
-    documentType: c.document_type || undefined,
-    phone: c.phone || undefined,
-    email: c.email || undefined,
-    notes: c.notes || undefined,
-    createdAt: c.created_at,
-    updatedAt: c.updated_at
-  });
-
-  const mapPayableDebt = (d: any): PayableDebt => ({
-    id: d.id,
-    creditorId: d.creditor_id,
-    creditorName: d.creditor_name || '',
-    creditorDocument: d.creditor_document || undefined,
-    creditorPhone: d.creditor_phone || undefined,
-    originalAmount: Number(d.original_amount || 0),
-    remainingAmount: Number(d.remaining_amount || 0),
-    status: d.status as PayableDebtStatus,
-    dueDate: d.due_date || undefined,
-    firstDueDate: d.first_due_date || d.due_date || undefined,
-    installmentsTotal: d.installments_total ? Number(d.installments_total) : undefined,
-    notes: d.notes || undefined,
-    source: d.source || 'manual',
-    saleId: d.sale_id || null,
-    entryAccount: d.entry_account || undefined,
-    createdAt: d.created_at,
-    updatedAt: d.updated_at
-  });
-
-  const mapPayableDebtPayment = (p: any): PayableDebtPayment => ({
-    id: p.id,
-    payableDebtId: p.payable_debt_id,
-    amount: Number(p.amount || 0),
-    paymentMethod: p.payment_method,
-    account: p.account,
-    paidAt: p.paid_at,
-    notes: p.notes || undefined,
-    attachmentPath: p.attachment_path || undefined,
-    attachmentMime: p.attachment_mime || undefined,
-    attachmentName: p.attachment_name || undefined,
-    attachmentSize: p.attachment_size ? Number(p.attachment_size) : undefined,
-    createdAt: p.created_at
-  });
+  const normalizeReservationInput = (input: StockReservationInput) =>
+    normalizeReservationInputFor(input, { profileSellerId: profile?.sellerId, sellers });
 
   const refreshDebtById = async (debtId: string) => {
     const { data } = await supabase
@@ -1689,169 +1287,22 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // --- Actions ---
 
-  const updateBusinessProfile = async (profile: BusinessProfile) => {
-    // Upsert
-    const { error } = await supabase.from('business_profile').upsert({
-        id: '1', // singleton
-        name: profile.name, cnpj: profile.cnpj, phone: profile.phone, email: profile.email, address: profile.address, instagram: profile.instagram, logo_url: profile.logoUrl, primary_color: profile.primaryColor
-    });
-    if (error) {
-        console.error('Error updating business profile:', error);
-        throw error;
-    }
+  const { updateBusinessProfile, updateCardFeeSettings, updateReservationMessageSettings } = createSettingsActions({
+    client: supabase,
+    stores,
+    setBusinessProfile,
+    setCardFeeSettings,
+    setReservationMessageSettings
+  });
 
-    const storeId = profile.storeId
-      || stores[0]?.id
-      || String((await supabase.rpc('resolve_crm_default_store_id')).data || '').trim();
-
-    if (storeId) {
-      const { error: aiSettingsError } = await supabase
-        .from('crm_ai_entry_settings')
-        .upsert({
-          store_id: storeId,
-          business_hours: normalizeBusinessHours(profile.businessHours),
-          special_business_hours: normalizeSpecialBusinessHours(profile.specialBusinessHours),
-          updated_at: new Date().toISOString(),
-        });
-
-      if (aiSettingsError) {
-        console.error('Error updating business hours:', aiSettingsError);
-        throw aiSettingsError;
-      }
-    }
-
-    setBusinessProfile({
-      ...profile,
-      storeId,
-      businessHours: normalizeBusinessHours(profile.businessHours),
-      specialBusinessHours: normalizeSpecialBusinessHours(profile.specialBusinessHours),
-    });
-  };
-
-  const updateCardFeeSettings = async (settings: CardFeeSettings): Promise<void> => {
-    const normalized = normalizeCardFeeSettings(settings);
-    const { error } = await supabase
-      .from('card_fee_settings')
-      .upsert({
-        id: 'default',
-        visa_master_rates: normalized.visaMasterRates,
-        other_rates: normalized.otherRates,
-        debit_rate: normalized.debitRate
-      });
-
-    if (error) throw error;
-    setCardFeeSettings(normalized);
-  };
-
-  const updateReservationMessageSettings = async (
-    settings: ReservationMessageSettings
-  ): Promise<void> => {
-    const template = String(settings.template ?? '').trim();
-    if (!template) throw new Error('Informe o texto da mensagem automática da reserva.');
-
-    const { data, error } = await supabase
-      .from('reservation_message_settings')
-      .upsert({
-        id: 'default',
-        template,
-        send_by_default: settings.sendByDefault !== false
-      })
-      .select('*')
-      .single();
-
-    if (error) throw error;
-    setReservationMessageSettings(mapReservationMessageSettings(data));
-  };
-
-  const upsertSimulatorTradeInValue = async (
-    value: Partial<SimulatorTradeInValue> & Pick<SimulatorTradeInValue, 'model' | 'capacity' | 'baseValue'>
-  ): Promise<void> => {
-    const payload = {
-      ...(value.id ? { id: value.id } : {}),
-      model: value.model,
-      capacity: value.capacity,
-      base_value: value.baseValue,
-      is_active: value.isActive ?? true
-    };
-    const { data, error } = await supabase
-      .from('simulator_trade_in_values')
-      .upsert(payload)
-      .select('*')
-      .single();
-    if (error) throw error;
-    const mapped = mapSimulatorTradeInValue(data || payload);
-    setSimulatorTradeInValues((prev) => (
-      prev.some((item) => item.id === mapped.id)
-        ? prev.map((item) => (item.id === mapped.id ? mapped : item))
-        : [...prev, mapped]
-    ));
-  };
-
-  const updateSimulatorTradeInValue = async (
-    id: string,
-    updates: Partial<Omit<SimulatorTradeInValue, 'id' | 'createdAt' | 'updatedAt'>>
-  ): Promise<void> => {
-    const payload: Record<string, unknown> = {};
-    if (updates.model !== undefined) payload.model = updates.model;
-    if (updates.capacity !== undefined) payload.capacity = updates.capacity;
-    if (updates.baseValue !== undefined) payload.base_value = updates.baseValue;
-    if (updates.isActive !== undefined) payload.is_active = updates.isActive;
-    const { error } = await supabase.from('simulator_trade_in_values').update(payload).eq('id', id);
-    if (error) throw error;
-    setSimulatorTradeInValues((prev) => prev.map((item) => (item.id === id ? { ...item, ...updates } : item)));
-  };
-
-  const removeSimulatorTradeInValue = async (id: string): Promise<void> => {
-    const { error } = await supabase.from('simulator_trade_in_values').delete().eq('id', id);
-    if (error) throw error;
-    setSimulatorTradeInValues((prev) => prev.filter((item) => item.id !== id));
-  };
-
-  const upsertSimulatorTradeInAdjustment = async (
-    adjustment: Partial<SimulatorTradeInAdjustment> & Pick<SimulatorTradeInAdjustment, 'label' | 'amountDelta'>
-  ): Promise<void> => {
-    const payload = {
-      ...(adjustment.id ? { id: adjustment.id } : {}),
-      label: adjustment.label,
-      model: adjustment.model || null,
-      capacity: adjustment.capacity || null,
-      amount_delta: adjustment.amountDelta,
-      is_active: adjustment.isActive ?? true
-    };
-    const { data, error } = await supabase
-      .from('simulator_trade_in_adjustments')
-      .upsert(payload)
-      .select('*')
-      .single();
-    if (error) throw error;
-    const mapped = mapSimulatorTradeInAdjustment(data || payload);
-    setSimulatorTradeInAdjustments((prev) => (
-      prev.some((item) => item.id === mapped.id)
-        ? prev.map((item) => (item.id === mapped.id ? mapped : item))
-        : [...prev, mapped]
-    ));
-  };
-
-  const updateSimulatorTradeInAdjustment = async (
-    id: string,
-    updates: Partial<Omit<SimulatorTradeInAdjustment, 'id' | 'createdAt' | 'updatedAt'>>
-  ): Promise<void> => {
-    const payload: Record<string, unknown> = {};
-    if (updates.label !== undefined) payload.label = updates.label;
-    if (updates.model !== undefined) payload.model = updates.model || null;
-    if (updates.capacity !== undefined) payload.capacity = updates.capacity || null;
-    if (updates.amountDelta !== undefined) payload.amount_delta = updates.amountDelta;
-    if (updates.isActive !== undefined) payload.is_active = updates.isActive;
-    const { error } = await supabase.from('simulator_trade_in_adjustments').update(payload).eq('id', id);
-    if (error) throw error;
-    setSimulatorTradeInAdjustments((prev) => prev.map((item) => (item.id === id ? { ...item, ...updates } : item)));
-  };
-
-  const removeSimulatorTradeInAdjustment = async (id: string): Promise<void> => {
-    const { error } = await supabase.from('simulator_trade_in_adjustments').delete().eq('id', id);
-    if (error) throw error;
-    setSimulatorTradeInAdjustments((prev) => prev.filter((item) => item.id !== id));
-  };
+  const {
+    upsertSimulatorTradeInValue,
+    updateSimulatorTradeInValue,
+    removeSimulatorTradeInValue,
+    upsertSimulatorTradeInAdjustment,
+    updateSimulatorTradeInAdjustment,
+    removeSimulatorTradeInAdjustment
+  } = createSimulatorActions({ client: supabase, setSimulatorTradeInValues, setSimulatorTradeInAdjustments });
 
   const addStockItem = async (item: StockItem) => {
      const observations = item.observations ?? item.notes ?? '';
@@ -2089,92 +1540,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     logDataEvent('inventory_item_removed', 'Inventory', { itemId: id });
   };
 
-  const addCustomer = async (customer: Customer) => {
-    const normalizedName = customer.name.trim().toUpperCase();
-    const payload = {
-        id: customer.id || newId('cust'),
-        name: normalizedName,
-        cpf: customer.cpf || null,
-        phone: customer.phone,
-        alternative_phone: customer.alternativePhone || null,
-        email: customer.email,
-        birth_date: customer.birthDate || null,
-        purchases: customer.purchases,
-        total_spent: customer.totalSpent
-    };
-    const { data, error } = await withLegacyBirthDateRetry(payload, (row) =>
-      supabase.from('customers').insert(row).select().single()
-    );
-    if (error) throw error;
-    if (data) setCustomers(prev => [...prev, mapCustomer(data)]);
-  };
-
-  const updateCustomer = async (id: string, updates: Partial<Customer>) => {
-    const dbUpdates: any = {};
-    if (updates.name) dbUpdates.name = updates.name.trim().toUpperCase();
-    if (updates.cpf !== undefined) dbUpdates.cpf = updates.cpf || null;
-    if (updates.phone !== undefined) dbUpdates.phone = updates.phone;
-    if (updates.alternativePhone !== undefined) dbUpdates.alternative_phone = updates.alternativePhone || null;
-    if (updates.email !== undefined) dbUpdates.email = updates.email;
-    if (updates.birthDate !== undefined) dbUpdates.birth_date = updates.birthDate || null;
-    if (updates.purchases !== undefined) dbUpdates.purchases = updates.purchases;
-    if (updates.totalSpent !== undefined) dbUpdates.total_spent = updates.totalSpent;
-    
-    const { error } = await withLegacyBirthDateRetry(dbUpdates, (row) =>
-      supabase.from('customers').update(row).eq('id', id)
-    );
-    if (error) throw error;
-    const normalizedUpdates = {
-      ...updates,
-      name: updates.name ? updates.name.trim().toUpperCase() : updates.name
-    };
-    setCustomers(prev => prev.map(c => c.id === id ? { ...c, ...normalizedUpdates } : c));
-  };
-
-  const removeCustomer = async (id: string) => {
-      const { error } = await supabase.from('customers').delete().eq('id', id);
-      if(!error) setCustomers(prev => prev.filter(c => c.id !== id));
-  };
-
-  const findOrCreateCustomer = async (input: Partial<Customer> & { name: string }): Promise<Customer> => {
-    const matchedLocal = matchCustomerByPriority(customers, input);
-    if (matchedLocal) return matchedLocal;
-
-    const { data: allCustomers, error: allCustomersError } = await supabase.from('customers').select('*');
-    if (allCustomersError) throw allCustomersError;
-
-    const mappedAllCustomers = (allCustomers || []).map(mapCustomer);
-    const matchedRemote = matchCustomerByPriority(mappedAllCustomers, input);
-    if (matchedRemote) {
-      setCustomers(mappedAllCustomers);
-      return matchedRemote;
-    }
-
-    const payload = {
-      id: newId('cust'),
-      name: input.name.trim().toUpperCase(),
-      cpf: input.cpf || null,
-      phone: input.phone || '',
-      alternative_phone: input.alternativePhone || null,
-      email: input.email || '',
-      birth_date: input.birthDate || null,
-      purchases: 0,
-      total_spent: 0
-    };
-
-    const { data: createdCustomer, error: createCustomerError } = await withLegacyBirthDateRetry(payload, (row) =>
-      supabase.from('customers').insert(row).select('*').single()
-    );
-
-    if (createCustomerError) throw createCustomerError;
-
-    const mappedCustomer = mapCustomer(createdCustomer);
-    setCustomers((prev) => {
-      if (prev.some((c) => c.id === mappedCustomer.id)) return prev;
-      return [...prev, mappedCustomer];
-    });
-    return mappedCustomer;
-  };
+  const { addCustomer, updateCustomer, removeCustomer, findOrCreateCustomer } =
+    createCustomerActions({ client: supabase, customers, setCustomers });
 
   const addDebt = async (debt: AddDebtInput): Promise<Debt> => {
     if (!debt.amount || debt.amount <= 0) {
@@ -2415,108 +1782,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     logDataEvent('debt_removed', 'Debtors', { debtId });
   };
 
-  const addSeller = async (seller: Seller) => {
-      const { data, error } = await supabase.from('sellers').insert({
-          id: seller.id || newId('sel'),
-          name: seller.name,
-          email: seller.email || null,
-          auth_user_id: seller.authUserId || null,
-          store_id: seller.storeId || null,
-          total_sales: seller.totalSales
-      }).select().single();
-      if(!error && data) setSellers(prev => [...prev, mapSellers([data])[0]]);
-  };
-
-  const updateSeller = async (id: string, updates: Partial<Seller>) => {
-      const dbUpdates: any = {};
-      if(updates.name !== undefined) dbUpdates.name = updates.name;
-      if(updates.email !== undefined) dbUpdates.email = updates.email || null;
-      if(updates.authUserId !== undefined) dbUpdates.auth_user_id = updates.authUserId || null;
-      if(updates.storeId !== undefined) dbUpdates.store_id = updates.storeId || null;
-      if(updates.totalSales !== undefined) dbUpdates.total_sales = updates.totalSales;
-      const { error } = await supabase.from('sellers').update(dbUpdates).eq('id', id);
-      if(!error) setSellers(prev => prev.map(s => s.id === id ? { ...s, ...updates } : s));
-  };
-
-  const removeSeller = async (id: string) => {
-      const { error } = await supabase.from('sellers').delete().eq('id', id);
-      if (error) {
-        console.error('Error removing seller:', error);
-        throw error;
-      }
-      setSellers(prev => prev.filter(s => s.id !== id));
-  };
-
-  const addStore = async (store: StoreLocation) => {
-      const { data, error } = await supabase.from('stores').insert({
-          id: store.id || newId('st'),
-          name: store.name, city: store.city
-      }).select().single();
-      
-      if (error) {
-          console.error('Error adding store:', error);
-          throw error;
-      }
-      
-      if(data) setStores(prev => [...prev, data]);
-  };
-
-   const updateStore = async (id: string, updates: Partial<StoreLocation>) => {
-       const { error } = await supabase.from('stores').update(updates).eq('id', id);
-       if (error) {
-           console.error('Error updating store:', error);
-           throw error;
-       }
-       setStores(prev => prev.map(s => s.id === id ? { ...s, ...updates } : s));
-   };
-
-   const removeStore = async (id: string) => {
-       const { error } = await supabase.from('stores').delete().eq('id', id);
-       if (error) {
-           console.error('Error removing store:', error);
-           throw error;
-       }
-       setStores(prev => prev.filter(s => s.id !== id));
-   };
-
-  const addDeviceCatalogItem = async (item: Omit<DeviceCatalogItem, 'id'> & { id?: string }): Promise<DeviceCatalogItem> => {
-      const normalizedModel = item.model.trim();
-      const normalizedColor = (item.color || '').trim();
-      if (!normalizedModel) {
-        throw new Error('Modelo é obrigatório.');
-      }
-
-      const existing = deviceCatalog.find(
-        (entry) =>
-          entry.type === item.type &&
-          entry.model.toLowerCase() === normalizedModel.toLowerCase() &&
-          (entry.color || '').toLowerCase() === normalizedColor.toLowerCase()
-      );
-
-      if (existing) {
-        return existing;
-      }
-
-      const { data, error } = await supabase
-        .from('device_catalog')
-        .insert({
-          id: item.id || newId('dev'),
-          type: item.type,
-          model: normalizedModel,
-          color: normalizedColor
-        })
-        .select('*')
-        .single();
-
-      if (error) {
-        console.error('Error adding device catalog item:', error);
-        throw error;
-      }
-
-      const mapped = mapDeviceCatalogItem(data);
-      setDeviceCatalog(prev => [mapped, ...prev]);
-      return mapped;
-  };
+  const { addSeller, updateSeller, removeSeller, addStore, updateStore, removeStore, addDeviceCatalogItem } =
+    createRegistryActions({ client: supabase, deviceCatalog, setSellers, setStores, setDeviceCatalog });
 
   const addTransaction = async (transaction: Transaction) => {
       const { data, error } = await supabase.from('transactions').insert({
@@ -2784,329 +2051,25 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       logDataEvent('finance_transaction_removed', 'Finance', { transactionId: id });
   };
 
-  // Cost Management
-  const addCostHistory = async (model: string, description: string, amount: number) => {
-      // Check existing
-      const existing = costHistory.find(c => c.model === model && c.description === description);
-      
-      let error;
-      if (existing) {
-          const { error: err } = await supabase.from('cost_history').update({
-              amount, count: existing.count + 1, last_used: new Date().toISOString()
-          }).eq('id', existing.id);
-          error = err;
-      } else {
-          const { error: err } = await supabase.from('cost_history').insert({
-              id: newId('costh'),
-              model, description, amount, count: 1, last_used: new Date().toISOString()
-          });
-          error = err;
-      }
-      
-      if(!error) {
-          // Re-fetch cost history
-           const { data } = await supabase.from('cost_history').select('*');
-           if(data) setCostHistory(data.map(mapCostHistory));
-      }
-  };
-
-  const getCostHistoryByModel = (model: string) => {
-      return costHistory.filter(item => item.model === model).sort((a, b) => b.count - a.count);
-  };
-
-  const addCostToItem = async (itemId: string, cost: CostItem) => {
-      const { error } = await supabase.from('costs').insert({
-          id: cost.id || newId('cost'),
-          stock_item_id: itemId, description: cost.description, amount: cost.amount, date: cost.date
-      });
-      if (error) {
-          throw error;
-      }
-
-      // Fetch updated stock item
-      const { data: newItem, error: stockError } = await supabase.from('stock_items').select('*, costs(*)').eq('id', itemId).single();
-      if (stockError) {
-          throw stockError;
-      }
-      if (newItem) {
-          setStock(prev => prev.map(item => item.id === itemId ? mapStockItem(newItem) : item));
-          const item = stock.find(i => i.id === itemId);
-          if (item) {
-              await addCostHistory(item.model, cost.description, cost.amount);
-          }
-      }
-  };
-
-  // Excluir custo precisa chegar ao banco: `updateStockItem` mapeia campo a
-  // campo e nunca persistiu `costs`, então remover só do formulário fazia o
-  // custo reaparecer no próximo carregamento — e o operador relançava, gerando
-  // as duplicatas. A RPC apaga a linha e devolve a peça (quando o custo veio do
-  // estoque de peças) na mesma transação.
-  const removeCostFromItem = async (itemId: string, costId: string): Promise<void> => {
-      const { error } = await supabase.rpc('remove_stock_item_cost', { p_cost_id: costId });
-      if (error) throw error;
-
-      setStock((prev) => prev.map((item) => (
-        item.id === itemId
-          ? { ...item, costs: (item.costs || []).filter((cost) => cost.id !== costId) }
-          : item
-      )));
-
-      // A devolução ao estoque de peças acontece no servidor; recarregamos a
-      // lista para o saldo da peça refletir na hora (o realtime cobre o caso
-      // comum, mas pode estar dormindo no PWA em segundo plano).
-      const { data: refreshedParts } = await supabase
-        .from('parts_inventory')
-        .select('*')
-        .order('name', { ascending: true });
-      if (refreshedParts) {
-        setPartsInventory(refreshedParts.map(mapPartStockItem));
-      }
-
-      logDataEvent('inventory_item_cost_removed', 'Inventory', { itemId, costId });
-  };
-
-  const addPart = async (part: AddPartInput): Promise<PartStockItem> => {
-      const name = part.name.trim().toUpperCase();
-      const quantity = Number(part.quantity);
-      const unitCost = Number(part.unitCost);
-
-      if (!name) throw new Error('Informe o nome da peça.');
-      if (!Number.isFinite(quantity) || quantity < 0) throw new Error('Quantidade inválida.');
-      if (!Number.isFinite(unitCost) || unitCost < 0) throw new Error('Custo unitário inválido.');
-
-      const { data, error } = await supabase
-        .from('parts_inventory')
-        .insert({
-          id: newId('part'),
-          name,
-          quantity,
-          unit_cost: unitCost
-        })
-        .select('*')
-        .single();
-
-      if (error) throw error;
-
-      const mapped = mapPartStockItem(data);
-      setPartsInventory((prev) => [...prev, mapped].sort((a, b) => a.name.localeCompare(b.name)));
-      logDataEvent('part_created', 'PartsStock', { partId: mapped.id, quantity: mapped.quantity });
-      return mapped;
-  };
-
-  const updatePart = async (id: string, updates: UpdatePartInput): Promise<void> => {
-      const payload: Record<string, any> = {};
-      if (updates.name !== undefined) payload.name = updates.name.trim().toUpperCase();
-      if (updates.quantity !== undefined) payload.quantity = Number(updates.quantity);
-      if (updates.unitCost !== undefined) payload.unit_cost = Number(updates.unitCost);
-
-      if (payload.quantity !== undefined && (!Number.isFinite(payload.quantity) || payload.quantity < 0)) {
-        throw new Error('Quantidade inválida.');
-      }
-      if (payload.unit_cost !== undefined && (!Number.isFinite(payload.unit_cost) || payload.unit_cost < 0)) {
-        throw new Error('Custo unitário inválido.');
-      }
-      if (payload.name !== undefined && !payload.name) {
-        throw new Error('Informe o nome da peça.');
-      }
-
-      const { data, error } = await supabase
-        .from('parts_inventory')
-        .update(payload)
-        .eq('id', id)
-        .select('*')
-        .single();
-
-      if (error) throw error;
-
-      const mapped = mapPartStockItem(data);
-      setPartsInventory((prev) => prev.map((item) => (item.id === id ? mapped : item)).sort((a, b) => a.name.localeCompare(b.name)));
-      logDataEvent('part_updated', 'PartsStock', { partId: id });
-  };
-
-  const removePart = async (id: string): Promise<void> => {
-      const { error } = await supabase.from('parts_inventory').delete().eq('id', id);
-      if (error) throw error;
-      setPartsInventory((prev) => prev.filter((item) => item.id !== id));
-      logDataEvent('part_removed', 'PartsStock', { partId: id });
-  };
-
-  const addPartCostToItem = async (itemId: string, partId: string, quantity: number): Promise<CostItem> => {
-      const safeQuantity = Number(quantity);
-      if (!Number.isFinite(safeQuantity) || safeQuantity <= 0) {
-        throw new Error('Quantidade de peça inválida.');
-      }
-
-      const part = partsInventory.find((entry) => entry.id === partId);
-      if (!part) throw new Error('Peça não encontrada.');
-      if (safeQuantity > part.quantity) throw new Error('Quantidade solicitada maior que o estoque da peça.');
-
-      const amount = Number((part.unitCost * safeQuantity).toFixed(2));
-      const costItem: CostItem = {
-        id: newId('cost'),
-        description: `Peça: ${part.name} x${safeQuantity}`,
-        amount,
-        date: new Date().toISOString()
-      };
-
-      // part_id/part_quantity guardam o vínculo com a peça consumida: sem eles,
-      // excluir o custo deixaria a baixa do estoque de peças órfã (adivinhar
-      // pela descrição quebra assim que a peça é renomeada).
-      const { error: costError } = await supabase.from('costs').insert({
-        id: costItem.id,
-        stock_item_id: itemId,
-        description: costItem.description,
-        amount: costItem.amount,
-        date: costItem.date,
-        part_id: partId,
-        part_quantity: safeQuantity
-      });
-      if (costError) throw costError;
-
-      const nextQuantity = part.quantity - safeQuantity;
-      const { data: updatedPartData, error: partError } = await supabase
-        .from('parts_inventory')
-        .update({ quantity: nextQuantity })
-        .eq('id', partId)
-        .select('*')
-        .single();
-
-      if (partError) {
-        await supabase.from('costs').delete().eq('id', costItem.id);
-        throw partError;
-      }
-
-      const updatedPart = mapPartStockItem(updatedPartData);
-      setPartsInventory((prev) => prev.map((item) => (item.id === partId ? updatedPart : item)).sort((a, b) => a.name.localeCompare(b.name)));
-
-      const { data: refreshedItem, error: refreshedItemError } = await supabase
-        .from('stock_items')
-        .select('*, costs(*)')
-        .eq('id', itemId)
-        .single();
-
-      if (refreshedItemError) throw refreshedItemError;
-      if (refreshedItem) {
-        setStock((prev) => prev.map((item) => (item.id === itemId ? mapStockItem(refreshedItem) : item)));
-      }
-
-      const stockItem = stock.find((item) => item.id === itemId);
-      if (stockItem) {
-        await addCostHistory(stockItem.model, costItem.description, costItem.amount);
-      }
-
-      return costItem;
-  };
-  
-  const buildSaleFullPayload = (sale: Sale) => {
-    const normalizedTradeInsFromSale = (sale.tradeIns || [])
-      .map((tradeIn) => ({
-        id: tradeIn.id || newId('sti'),
-        stockItemId: tradeIn.stockItemId || null,
-        model: tradeIn.model || 'Trade-in',
-        capacity: tradeIn.capacity || null,
-        color: tradeIn.color || null,
-        imei: tradeIn.imei || null,
-        condition: tradeIn.condition || null,
-        receivedValue: toNumber(tradeIn.receivedValue),
-        stockSnapshot: tradeIn.stockSnapshot ? {
-          id: tradeIn.stockSnapshot.id,
-          type: tradeIn.stockSnapshot.type,
-          model: tradeIn.stockSnapshot.model,
-          color: tradeIn.stockSnapshot.color,
-          hasBox: tradeIn.stockSnapshot.hasBox,
-          capacity: tradeIn.stockSnapshot.capacity,
-          imei: tradeIn.stockSnapshot.imei,
-          condition: tradeIn.stockSnapshot.condition,
-          status: tradeIn.stockSnapshot.status,
-          simType: tradeIn.stockSnapshot.simType,
-          batteryHealth: tradeIn.stockSnapshot.batteryHealth,
-          storeId: tradeIn.stockSnapshot.storeId,
-          purchasePrice: tradeIn.stockSnapshot.purchasePrice,
-          sellPrice: tradeIn.stockSnapshot.sellPrice,
-          maxDiscount: tradeIn.stockSnapshot.maxDiscount,
-          warrantyType: tradeIn.stockSnapshot.warrantyType,
-          warrantyEnd: tradeIn.stockSnapshot.warrantyEnd,
-          origin: tradeIn.stockSnapshot.origin,
-          notes: tradeIn.stockSnapshot.notes,
-          observations: tradeIn.stockSnapshot.observations,
-          entryDate: tradeIn.stockSnapshot.entryDate,
-          photos: tradeIn.stockSnapshot.photos || []
-        } : null
-      }))
-      .filter((tradeIn) => tradeIn.receivedValue > 0);
-
-    const normalizedTradeIns =
-      normalizedTradeInsFromSale.length > 0
-        ? normalizedTradeInsFromSale
-        : sale.tradeIn
-          ? [{
-              id: newId('sti'),
-              stockItemId: sale.tradeIn.id,
-              model: sale.tradeIn.model || 'Trade-in',
-              capacity: sale.tradeIn.capacity || null,
-              color: sale.tradeIn.color || null,
-              imei: sale.tradeIn.imei || null,
-              condition: sale.tradeIn.condition || null,
-              receivedValue: toNumber(sale.tradeInValue || sale.tradeIn.purchasePrice),
-              stockSnapshot: null
-            }]
-          : [];
-
-    return {
-      id: sale.id || newId('sale'),
-      customerId: sale.customerId,
-      crmLeadId: sale.crmLeadId || null,
-      sellerId: sale.sellerId,
-      storeId: sale.storeId || sale.items[0]?.storeId || null,
-      date: sale.date,
-      total: toNumber(sale.total),
-      discount: toNumber(sale.discount),
-      discountType: sale.discountType || null,
-      discountPercent: sale.discountPercent ?? null,
-      originalSubtotal: toNumber(
-        sale.originalSubtotal,
-        sale.items.reduce((acc, item) => acc + toNumber(item.originalSellPrice ?? item.sellPrice), 0)
-      ),
-      negotiatedSubtotal: toNumber(
-        sale.negotiatedSubtotal,
-        sale.items.reduce((acc, item) => acc + toNumber(item.sellPrice), 0)
-      ),
-      commission: toNumber(sale.commission),
-      warrantyExpiresAt: sale.warrantyExpiresAt,
-      items: sale.items.map((item) => ({
-        stockItemId: item.id,
-        price: toNumber(item.sellPrice),
-        originalPrice: toNumber(item.originalSellPrice ?? item.sellPrice),
-        warrantyExpiresAt: item.warrantyExpiresAt || item.warrantyEnd || null
-      })),
-      paymentMethods: sale.paymentMethods.map((payment) => ({
-        type: payment.type,
-        amount: toNumber(payment.amount),
-        account: payment.account ? normalizeFinancialAccount(payment.account) : null,
-        source: payment.source || null,
-        reservationId: payment.reservationId || null,
-        reservationDepositTransactionId: payment.reservationDepositTransactionId || null,
-        installments: payment.installments ?? null,
-        cardBrand: payment.cardBrand || null,
-        customerAmount: payment.customerAmount ?? null,
-        feeRate: payment.feeRate ?? null,
-        feeAmount: payment.feeAmount ?? null,
-        debtDueDate: payment.debtDueDate || null,
-        debtInstallments: payment.debtInstallments ?? null,
-        debtNotes: payment.debtNotes || null
-      })),
-      tradeIns: normalizedTradeIns,
-      clientPayment: {
-        amount: sale.clientPaymentAmount ?? 0,
-        mode: sale.clientPaymentMode ?? null,
-        account: sale.clientPaymentAccount ?? null,
-        method: sale.clientPaymentMethod ?? null,
-        notes: sale.clientPaymentNotes ?? null,
-        dueDate: sale.clientPaymentDueDate ?? null
-      }
-    };
-  };
+  const {
+    addCostHistory,
+    getCostHistoryByModel,
+    addCostToItem,
+    removeCostFromItem,
+    addPart,
+    updatePart,
+    removePart,
+    addPartCostToItem
+  } = createPartsActions({
+    client: supabase,
+    stock,
+    costHistory,
+    partsInventory,
+    setStock,
+    setCostHistory,
+    setPartsInventory,
+    logDataEvent
+  });
 
   const addSale = async (sale: Sale) => {
     const payload = buildSaleFullPayload(sale);
@@ -3389,193 +2352,28 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     logDataEvent('sale_removed', 'PDVHistory', { saleId, total: saleBefore?.total ?? 0 });
   };
-
-
-  const addCreditor = async (input: Omit<Creditor, 'id' | 'createdAt' | 'updatedAt'>): Promise<Creditor> => {
-    const { data, error } = await supabase
-      .from('creditors')
-      .insert({
-        id: newId('cred'),
-        name: input.name.trim(),
-        document: input.document || null,
-        document_type: input.documentType || null,
-        phone: input.phone || null,
-        email: input.email || null,
-        notes: input.notes || null
-      })
-      .select('*')
-      .single();
-    if (error) throw error;
-    const mapped = mapCreditor(data);
-    setCreditors((prev) => [...prev, mapped].sort((a, b) => a.name.localeCompare(b.name)));
-    return mapped;
-  };
-
-  const updateCreditor = async (id: string, updates: Partial<Omit<Creditor, 'id' | 'createdAt' | 'updatedAt'>>): Promise<void> => {
-    const payload: any = {};
-    if (updates.name !== undefined) payload.name = updates.name.trim();
-    if (updates.document !== undefined) payload.document = updates.document || null;
-    if (updates.documentType !== undefined) payload.document_type = updates.documentType || null;
-    if (updates.phone !== undefined) payload.phone = updates.phone || null;
-    if (updates.email !== undefined) payload.email = updates.email || null;
-    if (updates.notes !== undefined) payload.notes = updates.notes || null;
-    const { error } = await supabase.from('creditors').update(payload).eq('id', id);
-    if (error) throw error;
-    setCreditors((prev) => prev.map((c) => (c.id === id ? { ...c, ...updates } : c)));
-  };
-
-  const removeCreditor = async (id: string): Promise<void> => {
-    const linked = payableDebts.some((d) => d.creditorId === id && d.status !== 'Quitada');
-    if (linked) throw new Error('Credor possui dívidas em aberto. Quite as dívidas antes de excluir.');
-    const { error } = await supabase.from('creditors').delete().eq('id', id);
-    if (error) throw error;
-    setCreditors((prev) => prev.filter((c) => c.id !== id));
-  };
-
-  const addPayableDebt = async (input: AddPayableDebtInput): Promise<PayableDebt> => {
-    if (!input.amount || input.amount <= 0) throw new Error('Informe um valor de dívida maior que zero.');
-    if (!input.account) throw new Error('Selecione a conta que receberá o valor da dívida.');
-    const creditor = creditors.find((c) => c.id === input.creditorId);
-    if (!creditor) throw new Error('Credor não encontrado.');
-    const installmentsTotal = input.installmentsTotal ? Math.max(1, Math.floor(input.installmentsTotal)) : null;
-    const firstDueDate = input.firstDueDate || input.dueDate || null;
-    const { data, error } = await supabase
-      .from('payable_debts')
-      .insert({
-        id: newId('pdbt'),
-        creditor_id: creditor.id,
-        creditor_name: creditor.name,
-        creditor_document: creditor.document || null,
-        creditor_phone: creditor.phone || null,
-        original_amount: input.amount,
-        remaining_amount: input.amount,
-        status: 'Aberta',
-        due_date: firstDueDate,
-        first_due_date: firstDueDate,
-        installments_total: installmentsTotal,
-        notes: input.notes || null,
-        source: 'manual',
-        entry_account: input.account
-      })
-      .select('*')
-      .single();
-    if (error) throw error;
-    const mapped = mapPayableDebt(data);
-    setPayableDebts((prev) => [mapped, ...prev]);
-    if (financeAccess.transactions) {
-      const { data: refreshedTransactions } = await fetchAllTransactions(supabase);
-      if (refreshedTransactions) setTransactions(refreshedTransactions.map(mapTransaction));
-    }
-    logDataEvent('payable_debt_created', 'PayableDebts', { amount: input.amount, account: input.account });
-    return mapped;
-  };
-
-  const updatePayableDebt = async (id: string, updates: UpdatePayableDebtInput): Promise<void> => {
-    const current = payableDebts.find((d) => d.id === id);
-    if (!current) throw new Error('Dívida não encontrada.');
-    const payload: any = {};
-    if (updates.amount !== undefined) {
-      const numAmount = Number(updates.amount);
-      if (!Number.isFinite(numAmount) || numAmount <= 0) throw new Error('Informe um valor válido.');
-      const paidSoFar = current.originalAmount - current.remainingAmount;
-      if (numAmount < paidSoFar) throw new Error('O valor não pode ser menor que o total já pago.');
-      payload.original_amount = numAmount;
-      if (Math.abs(current.originalAmount - current.remainingAmount) < 0.00001) {
-        payload.remaining_amount = numAmount;
-      }
-    }
-    const firstDueDate = updates.firstDueDate ?? updates.dueDate;
-    if (firstDueDate !== undefined) {
-      payload.first_due_date = firstDueDate || null;
-      payload.due_date = firstDueDate || null;
-    }
-    if (updates.installmentsTotal !== undefined) {
-      payload.installments_total = updates.installmentsTotal ? Math.max(1, Math.floor(updates.installmentsTotal)) : null;
-    }
-    if (updates.notes !== undefined) payload.notes = updates.notes || null;
-    if (Object.keys(payload).length === 0) return;
-    const { data, error } = await supabase.from('payable_debts').update(payload).eq('id', id).select('*').single();
-    if (error) throw error;
-    setPayableDebts((prev) => prev.map((d) => (d.id === id ? mapPayableDebt(data) : d)));
-    // O trigger trg_payable_debts_after_update sincroniza o lançamento de
-    // entrada quando o valor muda; recarrega as transações para refletir na UI.
-    if (financeAccess.transactions && payload.original_amount !== undefined) {
-      const { data: refreshedTransactions } = await fetchAllTransactions(supabase);
-      if (refreshedTransactions) setTransactions(refreshedTransactions.map(mapTransaction));
-    }
-    logDataEvent('payable_debt_updated', 'PayableDebts', { debtId: id });
-  };
-
-  const removePayableDebt = async (id: string): Promise<void> => {
-    const payments = payableDebtPayments.filter((p) => p.payableDebtId === id);
-    if (payments.length > 0) throw new Error('Estorne todos os pagamentos antes de excluir a dívida.');
-    const { error } = await supabase.from('payable_debts').delete().eq('id', id);
-    if (error) throw error;
-    setPayableDebts((prev) => prev.filter((d) => d.id !== id));
-    // Remove a transação de entrada vinculada (deletada no DB pelo trigger)
-    setTransactions((prev) => prev.filter((t) => t.payableDebtId !== id));
-    logDataEvent('payable_debt_deleted', 'PayableDebts', { debtId: id });
-  };
-
-  const addPayableDebtPayment = async (input: AddPayableDebtPaymentInput): Promise<void> => {
-    if (!input.amount || input.amount <= 0) throw new Error('Informe um valor maior que zero.');
-    const { data: paymentData, error: paymentError } = await supabase
-      .from('payable_debt_payments')
-      .insert({
-        id: newId('pdpm'),
-        payable_debt_id: input.payableDebtId,
-        amount: input.amount,
-        payment_method: input.paymentMethod,
-        account: input.account,
-        paid_at: input.paidAt || new Date().toISOString(),
-        notes: input.notes || null,
-        attachment_path: input.attachmentPath || null,
-        attachment_mime: input.attachmentMime || null,
-        attachment_name: input.attachmentName || null,
-        attachment_size: input.attachmentSize || null
-      })
-      .select('*')
-      .single();
-    if (paymentError) throw paymentError;
-    invalidatePendingFetches();
-    const mappedPayment = mapPayableDebtPayment(paymentData);
-    setPayableDebtPayments((prev) => [mappedPayment, ...prev]);
-
-    const { data: updatedDebt, error: debtError } = await supabase
-      .from('payable_debts')
-      .select('*')
-      .eq('id', input.payableDebtId)
-      .single();
-    if (debtError) throw debtError;
-    setPayableDebts((prev) => prev.map((d) => (d.id === input.payableDebtId ? mapPayableDebt(updatedDebt) : d)));
-
-    if (financeAccess.transactions) {
-      const { data: refreshedTransactions } = await fetchAllTransactions(supabase);
-      if (refreshedTransactions) setTransactions(refreshedTransactions.map(mapTransaction));
-    }
-    logDataEvent('payable_debt_payment_registered', 'PayableDebts', {
-      amount: input.amount,
-      account: input.account,
-      isFullSettlement: updatedDebt?.remaining_amount <= 0 ? true : false
-    });
-  };
-
-  const revertPayableDebtPayment = async (paymentId: string): Promise<void> => {
-    const existing = payableDebtPayments.find((p) => p.id === paymentId);
-    const { error } = await supabase.from('payable_debt_payments').delete().eq('id', paymentId);
-    if (error) throw error;
-    setPayableDebtPayments((prev) => prev.filter((p) => p.id !== paymentId));
-    setTransactions((prev) => prev.filter((t) => t.payableDebtPaymentId !== paymentId));
-    if (existing?.payableDebtId) {
-      const { data: refreshedDebt } = await supabase
-        .from('payable_debts')
-        .select('*')
-        .eq('id', existing.payableDebtId)
-        .maybeSingle();
-      if (refreshedDebt) setPayableDebts((prev) => prev.map((d) => (d.id === existing.payableDebtId ? mapPayableDebt(refreshedDebt) : d)));
-      logDataEvent('payable_debt_payment_reverted', 'PayableDebts', { debtId: existing.payableDebtId, amount: existing.amount });
-    }
-  };
+  const {
+    addCreditor,
+    updateCreditor,
+    removeCreditor,
+    addPayableDebt,
+    updatePayableDebt,
+    removePayableDebt,
+    addPayableDebtPayment,
+    revertPayableDebtPayment
+  } = createPayablesActions({
+    client: supabase,
+    financeAccess,
+    creditors,
+    payableDebts,
+    payableDebtPayments,
+    setCreditors,
+    setPayableDebts,
+    setPayableDebtPayments,
+    setTransactions,
+    invalidatePendingFetches,
+    logDataEvent
+  });
 
   const getPayableDebtPayments = useCallback((payableDebtId: string) =>
     payableDebtPayments
@@ -3583,33 +2381,10 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .sort((a, b) => new Date(b.paidAt).getTime() - new Date(a.paidAt).getTime()),
   [payableDebtPayments]);
 
-  const addFinancialCategory = useCallback(async (category: Omit<FinancialCategory, 'id' | 'createdAt'>) => {
-    const id = newId('fcat');
-    const { data, error } = await supabase.from('finance_categories').insert({
-      id,
-      name: category.name,
-      type: category.type,
-      is_default: category.isDefault
-    }).select().single();
-    if (error) throw error;
-    if (data) setFinancialCategories(prev => [...prev, mapFinancialCategory(data)]);
-  }, []);
-
-  const updateFinancialCategory = useCallback(async (id: string, updates: Partial<FinancialCategory>) => {
-    const dbUpdates: Record<string, unknown> = {};
-    if (updates.name !== undefined) dbUpdates.name = updates.name;
-    if (updates.type !== undefined) dbUpdates.type = updates.type;
-    if (updates.isDefault !== undefined) dbUpdates.is_default = updates.isDefault;
-    const { error } = await supabase.from('finance_categories').update(dbUpdates).eq('id', id);
-    if (error) throw error;
-    setFinancialCategories(prev => prev.map(c => c.id === id ? { ...c, ...updates } : c));
-  }, []);
-
-  const removeFinancialCategory = useCallback(async (id: string) => {
-    const { error } = await supabase.from('finance_categories').delete().eq('id', id);
-    if (error) throw error;
-    setFinancialCategories(prev => prev.filter(c => c.id !== id));
-  }, []);
+  const { addFinancialCategory, updateFinancialCategory, removeFinancialCategory } = useMemo(
+    () => createFinancialCategoryActions({ client: supabase, setFinancialCategories }),
+    []
+  );
 
   // Memoize the context value so consumers only re-render when the relevant
   // slice of state they depend on actually changed — not on every provider render.
