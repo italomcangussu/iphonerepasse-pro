@@ -271,7 +271,9 @@ const PDV: React.FC = () => {
 
   useEffect(() => {
     if (cartItems.length === 0) {
-      draftLoadedRef.current = false;
+      // Rascunho restaurado neste mesmo commit (estoque já carregado ao abrir):
+      // o carrinho chega no próximo commit, não zera o que o rascunho repôs.
+      if (draftLoadedRef.current) return;
       setNegotiatedPrice(0);
       setNegotiatedPriceInput('');
       setDiscountConfig({ type: 'amount', value: 0 });
