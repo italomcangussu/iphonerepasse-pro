@@ -27,7 +27,7 @@ import { PermissionsProvider } from './contexts/PermissionsContext';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import PublicOnlyRoute from './components/auth/PublicOnlyRoute';
 import PasswordRecoveryGate from './components/auth/PasswordRecoveryGate';
-const CRMStandaloneApp = lazy(() => import('./components/crm/CRMStandaloneApp'));
+const CRMStandaloneApp = lazy(() => import('./pages/crm/CRMStandaloneApp'));
 import { CRMStoreProvider } from './components/crm/useCRMStore';
 import { isCRMStandaloneHost } from './lib/crmRouting';
 import PrivacyConsentBanner from './components/privacy/PrivacyConsentBanner';

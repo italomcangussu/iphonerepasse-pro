@@ -301,7 +301,9 @@ const PayableDebts: React.FC = () => {
       setSelectedFile(null);
     } catch (e: unknown) {
       if (attachmentPath) {
-        await supabase.storage.from('payable-debt-receipts').remove([attachmentPath]).catch(() => {});
+        await supabase.storage.from('payable-debt-receipts').remove([attachmentPath]).catch(() => {
+          // Limpeza do anexo órfão é melhor-esforço: o erro que importa (o do pagamento) é o do toast abaixo.
+        });
       }
       toast.error(toFriendlyErrorMessage(e, 'Não foi possível registrar o pagamento.'));
     } finally {
@@ -313,7 +315,9 @@ const PayableDebts: React.FC = () => {
     if (!paymentToRevert) return;
     await run(async () => {
       if (paymentToRevert.attachmentPath) {
-        await supabase.storage.from('payable-debt-receipts').remove([paymentToRevert.attachmentPath]).catch(() => {});
+        await supabase.storage.from('payable-debt-receipts').remove([paymentToRevert.attachmentPath]).catch(() => {
+          // Remover o comprovante é melhor-esforço: falhar aqui não pode impedir o estorno.
+        });
       }
       await revertPayableDebtPayment(paymentToRevert.id);
       toast.success('Pagamento estornado e valor devolvido à dívida.');

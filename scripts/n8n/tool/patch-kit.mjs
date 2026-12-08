@@ -59,7 +59,7 @@ export function replaceOnce(haystack, needle, replacement, label = "replace", ex
 /** Syntax-assert de um Code node SEM executar (mesmo truque dos patches). */
 export function assertSyntax(code, label = "jsCode") {
   try {
-    // eslint-disable-next-line no-new-func
+    // eslint-disable-next-line no-new-func -- syntax-assert do código do nó n8n: compila sem executar antes do PUT
     new Function(code);
   } catch (e) {
     throw new Error(`[${label}] sintaxe inválida: ${e.message}`);

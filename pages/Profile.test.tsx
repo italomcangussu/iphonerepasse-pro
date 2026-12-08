@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Profile from './Profile';
 import type { BusinessProfile } from '../types';
+import { uploadImage } from '../services/storage';
 
 const useDataMock = vi.fn();
 const toastMock = {
@@ -117,5 +118,16 @@ describe('Profile save button', () => {
         },
       },
     })));
+  });
+
+  it('avisa a pessoa quando o envio da logo falha (não falha em silêncio)', async () => {
+    vi.mocked(uploadImage).mockRejectedValue(new Error('upload falhou'));
+    const { container } = render(<Profile />);
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+
+    fireEvent.change(input, { target: { files: [new File(['x'], 'logo.png', { type: 'image/png' })] } });
+
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith('upload falhou'));
+    expect(input).not.toBeDisabled();
   });
 });

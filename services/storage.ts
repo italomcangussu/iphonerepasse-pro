@@ -171,8 +171,9 @@ export const removeImages = async (
     if (error) {
       console.error('Falha ao remover imagem(ns) do storage:', error.message);
     }
-  } catch (error: any) {
-    console.error('Falha ao remover imagem(ns) do storage:', error?.message || error);
+  } catch (error: unknown) {
+    // Melhor-esforço (ver o comentário da função): registra e deixa o chamador seguir.
+    console.error('Falha ao remover imagem(ns) do storage:', (error as { message?: string } | null)?.message || error);
   }
 };
 

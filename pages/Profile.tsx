@@ -112,19 +112,13 @@ const Profile: React.FC = () => {
 
   const handleLogoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      try {
-        setIsUploading(true);
-        const publicUrl = await uploadImage(file, 'logos');
-        if (publicUrl) {
-          setFormData(prev => ({ ...prev, logoUrl: publicUrl }));
-        }
-      } catch (error) {
-        console.error('Erro ao enviar logo:', error);
-      } finally {
-        setIsUploading(false);
+    if (!file) return;
+    await run(async () => {
+      const publicUrl = await uploadImage(file, 'logos');
+      if (publicUrl) {
+        setFormData(prev => ({ ...prev, logoUrl: publicUrl }));
       }
-    }
+    }, { errorMsg: 'Não foi possível enviar a logo.', setLoading: setIsUploading });
   };
 
   return (

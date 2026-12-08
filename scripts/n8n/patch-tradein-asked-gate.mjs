@@ -48,7 +48,7 @@ function patchCodeNode(workflow, name, edits, idempotencyMarker) {
   for (const [oldStr, newStr, label] of edits) {
     code = replaceOnce(code, oldStr, newStr, `${name}:${label}`);
   }
-  // eslint-disable-next-line no-new-func
+  // eslint-disable-next-line no-new-func -- syntax-assert do código do nó n8n: compila sem executar antes do PUT
   new Function(code); // syntax-assert
   node.parameters.jsCode = code;
   return { node: name, applied: true };

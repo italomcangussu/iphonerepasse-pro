@@ -10,7 +10,56 @@
 import { BusinessProfile, Condition, Customer, PaymentMethod, Sale, SaleTradeInItem, StockItem } from '../types';
 import { formatCpfOrCnpj, formatPhone, getCpfOrCnpjLabel } from './inputMasks';
 import { roundCurrency } from './pdvPricing';
-import type { ThermalReceiptData } from './thermalPrinter';
+
+/** Os dados de um comprovante de venda: a mesma fonte para a impressora térmica e o PDF. */
+export interface ThermalReceiptData {
+  saleId: string;
+  saleNumber?: number;
+  saleDate: string;
+  businessName: string;
+  businessAddress?: string;
+  businessCnpj?: string;
+  businessPhone?: string;
+  customerName: string;
+  customerCpf?: string;
+  customerPhone?: string;
+  customerAlternativePhone?: string;
+  customerEmail?: string;
+  sellerName: string;
+  items: Array<{
+    model: string;
+    capacity?: string | null;
+    color?: string | null;
+    imei?: string | null;
+    sellPrice: number;
+    condition?: string | null;
+    batteryHealth?: number | null;
+    warrantyExpiresAt?: string | null;
+  }>;
+  tradeIns: Array<{
+    model: string;
+    capacity?: string | null;
+    color?: string | null;
+    imei?: string | null;
+    receivedValue: number;
+  }>;
+  tradeInSubtotal: number;
+  payments: Array<{
+    label: string;
+    customerAmount: number;
+    storeAmount: number;
+    /** Pagamento do tipo "Devedor": vira saldo em aberto no comprovante. */
+    isPending?: boolean;
+  }>;
+  negotiatedSubtotal: number;
+  discountAmount: number;
+  discountLabel: string;
+  saleGrossTotal: number;
+  cardFeeTotal: number;
+  totalCustomerWithTradeIn: number;
+  saleNetTotal: number;
+  warrantyLine: string | null;
+}
 
 export const getNegotiatedSubtotal = (sale: Sale): number =>
   sale.negotiatedSubtotal ?? sale.items.reduce((acc, item) => acc + Number(item.sellPrice || 0), 0);
