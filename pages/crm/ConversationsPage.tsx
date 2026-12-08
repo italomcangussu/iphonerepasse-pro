@@ -916,7 +916,7 @@ const ConversationsPage: React.FC = () => {
 
     setRunningMessageAction(true);
     try {
-      const { data, error } = await conversationsApi.invokeSendMessage({
+      const data = await conversationsApi.sendMessageOrThrow({
         conversationId: target.id,
         leadId: target.lead_id,
         channelId: target.channel_id,
@@ -924,7 +924,6 @@ const ConversationsPage: React.FC = () => {
         mediaUrl: mediaUrl || undefined,
         mediaType: forwardingMessage.media_type || undefined,
       });
-      if (error) throw error;
       if (data?.error) throw new Error(String(data.error));
 
       setForwardingMessage(null);

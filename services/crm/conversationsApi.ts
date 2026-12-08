@@ -88,6 +88,10 @@ export const invokeUazMessageAction = (body: UazMessageActionBody) =>
 export const invokeSendMessage = (body: SendMessageBody) =>
   supabase.functions.invoke("crm-send-message", { body });
 
+/** Como invokeSendMessage, mas lança o erro da chamada (o encaminhamento usa assim). */
+export const sendMessageOrThrow = async (body: SendMessageBody) =>
+  assertNoError(await supabase.functions.invoke("crm-send-message", { body }));
+
 export const deleteConversation = async (conversationId: string) =>
   assertNoError(await supabase.functions.invoke("crm-delete-conversation", { body: { conversationId } }));
 
