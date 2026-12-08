@@ -22,8 +22,7 @@ import Modal from '../components/ui/Modal';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAsyncHandler } from '../hooks/useAsyncHandler';
-import { assertNoError } from '../utils/supabase';
-import { supabase, supabaseAnonKey, supabaseUrl } from '../services/supabase';
+import { clearSaleWarranty, requestWarrantyPublicLink, updateSaleWarrantyDates } from '../services/warrantiesApi';
 import QRCode from 'qrcode';
 import { formatWarrantyDevice } from '../utils/warrantyDevice';
 import { trackUxEvent } from '../services/telemetry';
@@ -198,50 +197,7 @@ const Warranties: React.FC = () => {
   const fetchWarrantyLink = async (saleId: string) => {
     if (publicLinkBySale[saleId]) return publicLinkBySale[saleId];
 
-    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-    if (sessionError) {
-      throw new Error(sessionError.message || 'Nao foi possivel validar sua sessao.');
-    }
-
-    let accessToken = sessionData.session?.access_token;
-    const nowInSeconds = Math.floor(Date.now() / 1000);
-    const expiresAt = sessionData.session?.expires_at ?? 0;
-
-    if (!accessToken || expiresAt <= nowInSeconds + 30) {
-      const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession();
-      if (refreshError) {
-        throw new Error('Sessao expirada. Faca login novamente.');
-      }
-      accessToken = refreshed.session?.access_token;
-    }
-
-    if (!accessToken) {
-      throw new Error('Sessao expirada. Faca login novamente.');
-    }
-
-    if (!supabaseUrl || !supabaseAnonKey) {
-      throw new Error('Configuracao do Supabase ausente no frontend.');
-    }
-
-    const response = await fetch(`${supabaseUrl}/functions/v1/warranty-link-create`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: supabaseAnonKey,
-        Authorization: `Bearer ${accessToken}`
-      },
-      body: JSON.stringify({ saleId })
-    });
-
-    const payload = (await response.json().catch(() => null)) as { publicUrl?: string; error?: string; message?: string } | null;
-    if (!response.ok) {
-      throw new Error(payload?.error || payload?.message || `Falha ao gerar link (${response.status}).`);
-    }
-
-    const link = payload?.publicUrl;
-    if (!link) {
-      throw new Error('Resposta invalida ao gerar link da garantia.');
-    }
+    const link = await requestWarrantyPublicLink(saleId);
 
     setPublicLinkBySale((prev) => ({ ...prev, [saleId]: link }));
     trackUxEvent({
@@ -533,17 +489,10 @@ const Warranties: React.FC = () => {
         warrantyEnd: parsed.warrantyExpiresAt
       });
 
-      const { error: saleUpdateError } = await supabase
-        .from('sales')
-        .update({
-          date: parsed.saleDate.toISOString(),
-          warranty_expires_at: parsed.warrantyExpiresAt
-        })
-        .eq('id', editingWarranty.id);
-
-      if (saleUpdateError) {
-        throw saleUpdateError;
-      }
+      await updateSaleWarrantyDates(editingWarranty.id, {
+        saleDate: parsed.saleDate,
+        warrantyExpiresAt: parsed.warrantyExpiresAt
+      });
 
       await refreshData();
       closeEditModal();
@@ -563,10 +512,7 @@ const Warranties: React.FC = () => {
     if (!warrantyToDelete) return;
 
     await run(async () => {
-      assertNoError(await supabase
-        .from('sales')
-        .update({ warranty_expires_at: null })
-        .eq('id', warrantyToDelete.id));
+      await clearSaleWarranty(warrantyToDelete.id);
 
       await refreshData();
       if (selectedWarranty?.id === warrantyToDelete.id) {
