@@ -1170,6 +1170,20 @@ export const extractInboundMessageId = (payload: AnyRecord): string | null => {
   );
 };
 
+// Provider message types that mean plain text, not media. Text is stored with
+// media_type null, like the rest of the CRM (crm-send-message, MessageBubble).
+const UAZ_TEXT_MESSAGE_TYPES = new Set([
+  "conversation",
+  "extendedtextmessage",
+  "extended_text_message",
+  "textmessage",
+  "text",
+]);
+
+const isUazTextMessageType = (value: string | null): boolean =>
+  Boolean(value) &&
+  UAZ_TEXT_MESSAGE_TYPES.has(String(value).trim().toLowerCase());
+
 export const extractUazMedia = (
   payload: AnyRecord,
 ): {
@@ -1261,7 +1275,8 @@ export const extractUazMedia = (
     documentMessage.fileName,
   );
 
-  let mediaType = normalizeComparableText(explicitType) === "error"
+  let mediaType = normalizeComparableText(explicitType) === "error" ||
+      isUazTextMessageType(explicitType)
     ? null
     : explicitType;
   if (

@@ -326,8 +326,8 @@ Deno.test("a first customer message creates lead, conversation and message, then
       sent_at: new Date(1765200000000).toISOString(),
       event_origin: "direct",
     });
-    // CURRENT BEHAVIOR: plain text keeps the provider messageType as media_type.
-    assertEquals(message.media_type, "Conversation");
+    // Plain text has no media: media_type stays null, like crm-send-message.
+    assertEquals(message.media_type, null);
 
     assertEquals(fake.callsTo("rpc:crm_apply_channel_to_conversation").length, 1);
     assertEquals(fake.callsTo("rpc:enqueue_crm_uaz_avatar_job").length, 1);
