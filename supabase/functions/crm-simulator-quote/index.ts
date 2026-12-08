@@ -394,7 +394,7 @@ const processQuote = async ({
   return { slot, success: true, summary, installments, messageText };
 };
 
-Deno.serve(async (req: Request) => {
+export const handler = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return jsonResponse({ success: false, code: "method_not_allowed", error: "Method not allowed." }, 405);
 
@@ -551,4 +551,8 @@ Deno.serve(async (req: Request) => {
     messageText,
     paymentRevision: paymentRevisionResult,
   });
-});
+};
+
+if (import.meta.main) {
+  Deno.serve(handler);
+}

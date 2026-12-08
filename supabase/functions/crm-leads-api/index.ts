@@ -101,7 +101,7 @@ const keepOnlyLatestSearchLeadItem = (data: unknown): unknown => {
   };
 };
 
-Deno.serve(async (req: Request) => {
+export const handler = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   let supabase;
@@ -451,4 +451,8 @@ Deno.serve(async (req: Request) => {
   }
 
   return jsonResponse({ error: `Ação não suportada: ${action}` }, 400);
-});
+};
+
+if (import.meta.main) {
+  Deno.serve(handler);
+}
