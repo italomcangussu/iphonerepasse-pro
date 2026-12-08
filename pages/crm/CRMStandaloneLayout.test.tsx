@@ -12,11 +12,11 @@ vi.mock("../../contexts/AuthContext", () => ({
   useAuth: () => useAuthMock(),
 }));
 
-vi.mock("./useCRMStore", () => ({
+vi.mock("../../components/crm/useCRMStore", () => ({
   useCRMStore: () => useCRMStoreMock(),
 }));
 
-vi.mock("../BrandLogo", () => ({
+vi.mock("../../components/BrandLogo", () => ({
   default: () => <div>Logo</div>,
 }));
 

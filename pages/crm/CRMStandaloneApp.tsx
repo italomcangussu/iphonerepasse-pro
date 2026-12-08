@@ -15,7 +15,7 @@ import Login from "../Login";
 import ProtectedRoute from "../../components/auth/ProtectedRoute";
 import PublicOnlyRoute from "../../components/auth/PublicOnlyRoute";
 import { useAuth } from "../../contexts/AuthContext";
-import CRMStandaloneLayout from "../../components/crm/CRMStandaloneLayout";
+import CRMStandaloneLayout from "./CRMStandaloneLayout";
 const ConversationsPage = lazy(() => import("./ConversationsPage"));
 const CommentsPage = lazy(() => import("./CommentsPage"));
 const LeadsPage = lazy(() => import("./LeadsPage"));

@@ -40,7 +40,7 @@ vi.mock("../Login", () => ({
   default: () => <div>tela de login</div>,
 }));
 
-vi.mock("../../components/crm/CRMStandaloneLayout", async () => {
+vi.mock("./CRMStandaloneLayout", async () => {
   const { Outlet } = await import("react-router-dom");
   return { default: () => <Outlet /> };
 });

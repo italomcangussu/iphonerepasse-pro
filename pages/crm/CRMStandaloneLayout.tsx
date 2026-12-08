@@ -3,10 +3,10 @@ import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { ArrowUpRight, LogOut, Menu, MoreHorizontal, X } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { ROLE_LABELS } from "../../lib/permissions";
-import BrandLogo from "../BrandLogo";
-import CRMPwaControls from "../pwa/CRMPwaControls";
-import { CRM_PAGE_ACCESS, type CRMPageSection, getCRMAvailablePagesByRole } from "./pageAccess";
-import { CRM_PAGE_ICONS, CRM_PAGE_TITLES } from "./crmPageMeta";
+import BrandLogo from "../../components/BrandLogo";
+import CRMPwaControls from "../../components/pwa/CRMPwaControls";
+import { CRM_PAGE_ACCESS, type CRMPageSection, getCRMAvailablePagesByRole } from "../../components/crm/pageAccess";
+import { CRM_PAGE_ICONS, CRM_PAGE_TITLES } from "../../components/crm/crmPageMeta";
 import { resolveCRMViewportMetrics } from "../../lib/crm/viewportMetrics";
 
 const SECTION_LABELS: Record<CRMPageSection, string> = {

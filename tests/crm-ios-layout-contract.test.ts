@@ -7,7 +7,7 @@ const read = (path: string) => readFileSync(resolve(root, path), "utf8");
 
 describe("CRM iOS layout contract", () => {
   it("uses visualViewport-driven sizing for the CRM shell", () => {
-    const layout = read("components/crm/CRMStandaloneLayout.tsx");
+    const layout = read("pages/crm/CRMStandaloneLayout.tsx");
     const css = read("index.css");
     const html = read("index.html");
 
@@ -24,7 +24,7 @@ describe("CRM iOS layout contract", () => {
   it("keeps the conversation surface inside the mobile viewport without sticky composer gaps", () => {
     const source = read("pages/crm/ConversationsPage.tsx");
     const messagesPanel = read("components/crm/ConversationMessagesPanel.tsx");
-    const layout = read("components/crm/CRMStandaloneLayout.tsx");
+    const layout = read("pages/crm/CRMStandaloneLayout.tsx");
     const css = read("index.css");
 
     expect(source).not.toContain("calc(100dvh - 88px)");
@@ -62,7 +62,7 @@ describe("CRM iOS layout contract", () => {
     // <body> is pinned while the CRM shell is mounted so iOS cannot scroll/pan
     // the document under the keyboard.
     expect(css).toContain("body.crm-standalone-locked");
-    const layoutSrc = read("components/crm/CRMStandaloneLayout.tsx");
+    const layoutSrc = read("pages/crm/CRMStandaloneLayout.tsx");
     expect(layoutSrc).toContain("crm-standalone-locked");
     expect(css).toContain("--crm-mobile-composer-gap");
     expect(css).toContain("body.crm-standalone-locked");
