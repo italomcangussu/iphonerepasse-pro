@@ -78,7 +78,11 @@ const plainObject = (value: unknown): Payload =>
 const optionalNumber = (value: unknown): number | null =>
   value === null || value === undefined ? null : Number(value);
 
-const leadIdOf = (payload: Payload) => sanitizeText(payload.lead_id || payload.leadId);
+/** First truthy value among the aliases (n8n sends snake_case, older callers camelCase). */
+const field = (payload: Payload, ...aliases: string[]): unknown =>
+  aliases.reduce<unknown>((found, alias) => found || payload[alias], undefined);
+
+const leadIdOf = (payload: Payload) => sanitizeText(field(payload, "lead_id", "leadId"));
 
 const missing = (message: string) => jsonResponse({ error: message }, 400);
 const LEAD_ID_REQUIRED = "lead_id é obrigatório.";
@@ -112,52 +116,57 @@ const upsertLeadState: ActionHandler = async (supabase, payload) => {
   return jsonResponse({ success: true, lead_state: data });
 };
 
+/** null when absent; otherwise valid only as a safe integer at or above `min`. */
+const isValidOptionalInteger = (value: number | null, min = Number.MIN_SAFE_INTEGER) =>
+  value === null || (Number.isSafeInteger(value) && value >= min);
+
+const commerceStateError = (message: string): Response =>
+  /stale commerce state version/i.test(message)
+    ? jsonResponse({ error: message, code: "state_version_conflict" }, 409)
+    : jsonResponse({ error: message, code: "commerce_state_update_failed" }, 500);
+
 const upsertCommerceState: ActionHandler = async (supabase, payload) => {
   const leadId = leadIdOf(payload);
   const expectedVersion = optionalNumber(payload.expected_version ?? payload.expectedVersion);
   if (!leadId) return missing(LEAD_ID_REQUIRED);
-  if (expectedVersion !== null && !Number.isSafeInteger(expectedVersion)) {
-    return missing("expected_version inválido.");
-  }
+  if (!isValidOptionalInteger(expectedVersion)) return missing("expected_version inválido.");
 
   const { data, error } = await supabase.rpc("upsert_repasse_commerce_state", {
     p_lead_id: leadId,
     p_expected_version: expectedVersion,
-    p_state: payload.commerce_state || payload.commerceState || {},
-    p_tradein: payload.tradein_assessment || payload.tradeinAssessment || {},
-    p_quotes: payload.quote_versions || payload.quoteVersions || [],
+    p_state: field(payload, "commerce_state", "commerceState") || {},
+    p_tradein: field(payload, "tradein_assessment", "tradeinAssessment") || {},
+    p_quotes: field(payload, "quote_versions", "quoteVersions") || [],
   });
-
-  if (error) {
-    const status = /stale commerce state version/i.test(error.message) ? 409 : 500;
-    return jsonResponse({ error: error.message, code: status === 409 ? "state_version_conflict" : "commerce_state_update_failed" }, status);
-  }
+  if (error) return commerceStateError(error.message);
   return jsonResponse({ success: true, lead_state: data });
 };
 
+/** The optional telemetry of an AI turn, with null and empty defaults. */
+const turnEventDetails = (payload: Payload) => ({
+  p_conversation_id: sanitizeText(field(payload, "conversation_id", "conversationId")) || null,
+  p_outcome: sanitizeText(payload.outcome) || null,
+  p_stage_timings: field(payload, "stage_timings", "stageTimings") || {},
+  p_metadata: payload.metadata || {},
+});
+
 const recordAiTurnEvent: ActionHandler = async (supabase, payload) => {
   const leadId = leadIdOf(payload);
-  const turnId = sanitizeText(payload.turn_id || payload.turnId);
-  const eventAction = sanitizeText(payload.event_action || payload.eventAction || payload.next_action || payload.nextAction);
+  const turnId = sanitizeText(field(payload, "turn_id", "turnId"));
+  const eventAction = sanitizeText(field(payload, "event_action", "eventAction", "next_action", "nextAction"));
   const durationMs = optionalNumber(payload.duration_ms ?? payload.durationMs);
   if (!leadId || !turnId || !eventAction) {
     return missing("lead_id, turn_id e event_action são obrigatórios.");
   }
-  if (durationMs !== null && (!Number.isSafeInteger(durationMs) || durationMs < 0)) {
-    return missing("duration_ms inválido.");
-  }
+  if (!isValidOptionalInteger(durationMs, 0)) return missing("duration_ms inválido.");
 
   const { data, error } = await supabase.rpc("record_ai_turn_event", {
     p_turn_id: turnId,
     p_lead_id: leadId,
-    p_conversation_id: sanitizeText(payload.conversation_id || payload.conversationId) || null,
     p_action: eventAction,
-    p_outcome: sanitizeText(payload.outcome) || null,
     p_duration_ms: durationMs,
-    p_stage_timings: payload.stage_timings || payload.stageTimings || {},
-    p_metadata: payload.metadata || {},
+    ...turnEventDetails(payload),
   });
-
   if (error) return jsonResponse({ error: error.message, code: "ai_turn_event_failed" }, 500);
   return jsonResponse({ success: true, event: data });
 };
