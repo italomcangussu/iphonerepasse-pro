@@ -78,14 +78,11 @@ import {
   countUnread,
   deriveHandoffState,
   filterAndSortConversations,
-  mergeMessageSearchResults,
   normalizeConversationRows,
   pickLatestPreviews,
   resolveSelectedConversationId,
   sendBlockedReason,
-  uniqueStoreIds,
   type ConversationRawRow,
-  type MessageSearchResult,
 } from "./conversations/conversationRules";
 import { groupMessagesByDay, mergeVisibleMessages } from "./conversations/messageRules";
 import {
@@ -101,6 +98,7 @@ import { renderSearchSnippet } from "./conversations/searchSnippet";
 import LeadOptionsMenu from "./conversations/LeadOptionsMenu";
 import AttachSheet from "./conversations/AttachSheet";
 import ThreadEmptyState from "./conversations/ThreadEmptyState";
+import { useMessageSearch } from "./conversations/useMessageSearch";
 
 type ComposerAttachment = { id: string; file: File; previewUrl: string | null };
 
@@ -189,10 +187,7 @@ const ConversationsPage: React.FC = () => {
   const [channelFilter, setChannelFilter] = useState("all");
 
   // ── full-text search (US-010)
-  const [searchMode, setSearchMode] = useState<"leads" | "messages">("leads");
-  const [messageSearchResults, setMessageSearchResults] = useState<MessageSearchResult[]>([]);
-  const [searchingMessages, setSearchingMessages] = useState(false);
-  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { searchMode, setSearchMode, messageSearchResults, setMessageSearchResults, searchingMessages } = useMessageSearch(conversations, search);
 
   // ── saved views (US-008)
   const [filterViews, setFilterViews] = useState<FilterView[]>([]);
@@ -1151,30 +1146,6 @@ const ConversationsPage: React.FC = () => {
       },
     });
   }, [loadConversations, realtimeStoreFilter, reloadMessages]);
-
-  // Debounced full-text search
-  useEffect(() => {
-    if (searchMode !== "messages") { setMessageSearchResults([]); return; }
-    if (search.trim().length < 3) { setMessageSearchResults([]); return; }
-    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
-    searchTimerRef.current = setTimeout(async () => {
-      setSearchingMessages(true);
-      try {
-        const storeIds = uniqueStoreIds(conversations);
-        if (storeIds.length === 0) {
-          setMessageSearchResults([]);
-          return;
-        }
-        const results = await Promise.all(storeIds.map((storeId) =>
-          conversationsApi.searchStoreMessages(storeId, search.trim())
-        ));
-        const rows = results.flatMap(({ data }) => (data || []) as MessageSearchResult[]);
-        setMessageSearchResults(mergeMessageSearchResults(rows));
-      } catch { setMessageSearchResults([]); }
-      finally { setSearchingMessages(false); }
-    }, 300);
-    return () => { if (searchTimerRef.current) clearTimeout(searchTimerRef.current); };
-  }, [conversations, search, searchMode]);
 
   useEffect(() => {
     setIsLeadOptionsOpen(false);
