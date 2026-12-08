@@ -1,26 +1,21 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useDisclosure } from '../hooks/useDisclosure';
-import { LayoutGroup, m, useReducedMotion } from 'framer-motion';
+import { useReducedMotion } from 'framer-motion';
 import { useData } from '../services/dataContext';
 import { StockStatus, StockItem, PaymentMethod, Condition, FinancialAccount } from '../types';
-import { User, Trash2, Battery, CreditCard, UserPlus } from 'lucide-react';
-import { Combobox } from '../components/ui/Combobox';
 import { AddCustomerModal } from '../components/AddCustomerModal';
 import { AddSellerModal } from '../components/AddSellerModal';
 import { StockFormModal } from '../components/StockFormModal';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAsyncHandler } from '../hooks/useAsyncHandler';
-import { iosSnappySpring } from '../components/motion/transitions';
 import { newId } from '../utils/id';
 import { useAuth } from '../contexts/AuthContext';
 import { usePermissions } from '../contexts/PermissionsContext';
 import { trackUxEvent } from '../services/telemetry';
 import { calculateCardCharge, getCardRate } from '../utils/cardFees';
 import { ACCOUNT_BANK } from '../utils/financialAccounts';
-import { ObservationsList } from '../components/ObservationsList';
 import { roundCurrency, type DiscountInputType } from '../utils/pdvPricing';
-import { supportsDeviceRam } from '../components/stock-form/stockDeviceOptions';
-import { formatDateTimeBRL, formatDecimalBRL, getCpfOrCnpjLabel, maskDecimalInput, parseDecimalBRL } from '../utils/inputMasks';
+import { formatDecimalBRL, maskDecimalInput, parseDecimalBRL } from '../utils/inputMasks';
 import {
   isReservationTradeInIncomplete,
   keepActiveReservationTradeIns,
@@ -46,6 +41,13 @@ import {
 import { formatCurrency } from './pdv/pdvFormat';
 import { SaleSuccessScreen } from './pdv/success/SaleSuccessScreen';
 import { useSaleReceiptDelivery } from './pdv/success/useSaleReceiptDelivery';
+import { buildProductOptions } from './pdv/cart/productOptions';
+import { PdvStepNav } from './pdv/steps/PdvStepNav';
+import { PdvNotices } from './pdv/steps/PdvNotices';
+import { SaleParticipantsCard } from './pdv/steps/SaleParticipantsCard';
+import { StepActionsBar } from './pdv/steps/StepActionsBar';
+import { FinishSalePanel } from './pdv/summary/FinishSalePanel';
+import { PaidTotals, SummaryTotals } from './pdv/summary/SummaryTotals';
 import { ProductCartCard } from './pdv/cart/ProductCartCard';
 import { StoreWarrantyCard } from './pdv/cart/StoreWarrantyCard';
 import { TradeInCard } from './pdv/cart/TradeInCard';
@@ -91,13 +93,6 @@ const toCurrencyInput = (value: number): string => formatDecimalBRL(roundCurrenc
 const isPositivePriceInput = (input: string): boolean => {
   const parsed = parseDecimalBRL(input);
   return input.trim() !== '' && Number.isFinite(parsed) && parsed > 0;
-};
-
-// Same thresholds as Inventory's battery badge (>89 green, >79 amber, else red).
-const getBatteryTextClass = (batteryHealth: number): string => {
-  if (batteryHealth > 89) return 'text-green-600 dark:text-green-400';
-  if (batteryHealth > 79) return 'text-amber-600 dark:text-amber-400';
-  return 'text-red-600 dark:text-red-400';
 };
 
 const PDV: React.FC = () => {
@@ -326,40 +321,10 @@ const PDV: React.FC = () => {
     () => availableStock.filter((item) => item.condition === productConditionFilter),
     [availableStock, productConditionFilter]
   );
-  const productOptions = useMemo(() => {
-    const cartIds = new Set(cartItems.map((item) => item.id));
-    return filteredProductStock.filter((item) => !cartIds.has(item.id)).map((item) => ({
-      id: item.id,
-      label: `${item.model}${supportsDeviceRam(item.type) && item.ram ? ` ${item.ram} RAM` : ''}${item.capacity ? ` ${item.capacity}` : ''}`,
-      // Plain-text search source (filterProductSearchOptions matches on it).
-      subLabel: `IMEI/Serial: ${item.imei || '-'} • ${item.color || 'Sem cor'} • R$ ${item.sellPrice.toLocaleString('pt-BR')} • ${item.condition}`,
-      description: (
-        <span className="block space-y-0.5">
-          <span className="flex items-center gap-1.5 min-w-0">
-            {item.condition === Condition.USED && item.batteryHealth != null && (
-              <span className={`inline-flex items-center gap-0.5 font-semibold shrink-0 ${getBatteryTextClass(item.batteryHealth)}`}>
-                <Battery size={12} aria-hidden="true" />
-                {item.batteryHealth}%
-              </span>
-            )}
-            <span className="truncate">
-              {item.color || 'Sem cor'}
-              {item.hasBox ? ' · Com caixa' : ''}
-            </span>
-          </span>
-          <span className="block truncate tabular-nums">
-            IMEI/Serial: {item.imei || '—'}
-          </span>
-          <ObservationsList raw={item.observations} label={null} inline className="mt-0.5" />
-        </span>
-      ),
-      trailing: (
-        <span className="text-sm font-semibold tabular-nums">
-          R$ {item.sellPrice.toLocaleString('pt-BR')}
-        </span>
-      )
-    }));
-  }, [cartItems, filteredProductStock]);
+  const productOptions = useMemo(
+    () => buildProductOptions(filteredProductStock, cartItems),
+    [cartItems, filteredProductStock]
+  );
 
   const handleSelectProduct = (productId: string) => {
     const product = filteredProductStock.find((item) => item.id === productId) || null;
@@ -1053,173 +1018,54 @@ const PDV: React.FC = () => {
 
   return (
     <div className="pdv-new-page space-y-4 md:space-y-5 lg:space-y-4">
-      <div className="pdv-step-card ios-card p-2 md:p-4">
-        <LayoutGroup id="pdv-step-nav">
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              { id: 1 as const, title: 'Cliente' },
-              { id: 2 as const, title: 'Produtos' },
-              { id: 3 as const, title: 'Pagamento' }
-            ].map((item) => {
-              const isCurrent = step === item.id;
-              const isCompleted = step > item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => goToStep(item.id)}
-                  className={`relative flex min-h-[44px] md:min-h-[2.875rem] items-center justify-center px-2 py-2 rounded-ios-lg text-center text-ios-caption md:text-sm font-semibold border transition-colors overflow-hidden ${
-                    isCurrent
-                      ? 'text-white border-brand-500'
-                      : isCompleted
-                        ? 'bg-green-50 dark:bg-green-900/15 text-green-700 dark:text-green-300 border-green-200 dark:border-green-900/40'
-                        : 'bg-(--ds-color-surface) app-text-secondary app-border'
-                  }`}
-                >
-                  {isCurrent && (
-                    <m.span
-                      layoutId="pdv-active-step-pill"
-                      aria-hidden="true"
-                      className="absolute inset-0 bg-brand-500 shadow-ios26-md"
-                      transition={iosSnappySpring}
-                    />
-                  )}
-                  <span className="relative z-10">{item.id}. {item.title}</span>
-                </button>
-              );
-            })}
-          </div>
-        </LayoutGroup>
-      </div>
+      <PdvStepNav step={step} onGoToStep={goToStep} />
 
-      {hasDraftInStorage && (
-        <div className="rounded-ios-lg border border-amber-300 dark:border-amber-700/60 bg-amber-50/80 dark:bg-amber-900/20 px-4 py-3 flex items-center justify-between gap-3 text-sm shadow-xs">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="text-amber-600 dark:text-amber-400 text-lg flex-shrink-0">📝</span>
-            <div className="min-w-0">
-              <p className="font-semibold text-amber-900 dark:text-amber-200">Rascunho de venda ativo</p>
-              <p className="text-amber-700 dark:text-amber-400 text-xs mt-0.5 truncate">
-                Há um rascunho em andamento carregado neste PDV.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={handleDiscardDraft}
-            className="ios-button-secondary text-xs py-1.5 px-3 flex items-center gap-1.5 flex-shrink-0 text-red-600 dark:text-red-400 border-red-200 dark:border-red-900/40 hover:bg-red-50 dark:hover:bg-red-950/30 font-medium"
-          >
-            <Trash2 size={14} />
-            Descartar rascunho
-          </button>
-        </div>
-      )}
-
-      {originalSaleId && (
-        <div className="rounded-ios-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 px-4 py-3 flex items-center gap-3 text-sm">
-          <span className="text-amber-600 dark:text-amber-400 text-lg">✏️</span>
-          <div>
-            <p className="font-semibold text-amber-700 dark:text-amber-300">Modo Edição</p>
-            <p className="text-amber-600 dark:text-amber-400 text-xs mt-0.5">
-              Você está editando uma venda existente. A venda original já foi estornada.
-              {originalSaleDate && ` Data original: ${formatDateTimeBRL(originalSaleDate)}.`}
-              {' '}Finalize para salvar as alterações.
-            </p>
-          </div>
-        </div>
-      )}
+      <PdvNotices
+        hasDraftInStorage={hasDraftInStorage}
+        onDiscardDraft={handleDiscardDraft}
+        originalSaleId={originalSaleId}
+        originalSaleDate={originalSaleDate}
+      />
 
       <div className="pdv-new-grid grid grid-cols-1 lg:grid-cols-[minmax(0,1.5fr)_minmax(340px,1fr)] gap-4 md:gap-5 lg:gap-4 items-start">
       <div className="pdv-new-main space-y-3 md:space-y-4 lg:space-y-3">
         {step === 1 && (
-        <div className="ios-card p-4 md:p-5 lg:p-4">
-          <h3 className="text-ios-headline md:text-ios-title-3 font-bold app-text-primary mb-3 lg:mb-2 flex items-center gap-2">
-            <User size={20} className="text-brand-500" />
-            Loja, Vendedor e Cliente
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <Combobox
-                label="Loja"
-                placeholder="Selecionar Loja..."
-                value={selectedStore}
-                onChange={(value) => {
-                  setSelectedStore(value);
-                  setFieldErrors((prev) => ({ ...prev, store: undefined, product: undefined }));
-                }}
-                options={stores.map((store) => ({
-                  id: store.id,
-                  label: store.name,
-                  subLabel: store.city
-                }))}
-                errorMessage={fieldErrors.store}
-              />
-            </div>
-            <div>
-              <Combobox
-                label="Vendedor"
-                placeholder="Buscar Vendedor..."
-                value={selectedSeller}
-                onChange={(value) => {
-                  setSelectedSeller(value);
-                  setFieldErrors((prev) => ({ ...prev, seller: undefined }));
-                }}
-                options={sellers.map(s => ({ id: s.id, label: s.name }))}
-                onAddNew={canAddSeller ? () => openSellerModal() : undefined}
-                addNewLabel="Novo Vendedor"
-                errorMessage={fieldErrors.seller}
-              />
-            </div>
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 items-start">
-              <div className="min-w-0">
-                <Combobox
-                  label="Cliente"
-                  placeholder="Buscar Cliente..."
-                  value={selectedClient}
-                  onChange={(value) => {
-                    setSelectedClient(value);
-                    setFieldErrors((prev) => ({ ...prev, client: undefined }));
-                  }}
-                  options={customers.map(c => ({ 
-                    id: c.id, 
-                    label: c.name, 
-                    subLabel: c.cpf ? `${getCpfOrCnpjLabel(c.cpf)}: ${c.cpf}` : undefined
-                  }))}
-                  onAddNew={() => openCustomerModal()}
-                  addNewLabel="Novo Cliente"
-                  errorMessage={fieldErrors.client}
-                />
-              </div>
-              <button
-                type="button"
-                className="ios-button-secondary mt-6 flex h-11 w-11 shrink-0 items-center justify-center p-0"
-                onClick={() => openCustomerModal()}
-                title="Cadastrar Cliente"
-                aria-label="Cadastrar Cliente"
-              >
-                <UserPlus size={20} />
-              </button>
-            </div>
-          </div>
-          
-          {selectedSeller && (
-            <div className="mt-3 p-3 app-surface-soft rounded-ios-lg">
-              <label className="ios-label">Comissão do Vendedor</label>
-              <div className="flex items-center gap-3">
-                <span className="text-ios-subhead">R$</span>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  className="ios-input w-32 tabular-nums"
-                  onFocus={(e) => e.target.select()}
-                  value={commissionInput}
-                  placeholder="0,00"
-                  onChange={(e) => setCommission(e.target.value)}
-                  onBlur={() => setCommissionInput((prev) => prev.trim() ? formatDecimalBRL(parseDecimalBRL(prev)) : '0,00')}
-                />
-              </div>
-            </div>
-          )}
-        </div>
+          <SaleParticipantsCard
+            stores={stores}
+            sellers={sellers}
+            customers={customers}
+            store={{
+              value: selectedStore,
+              onChange: (value) => {
+                setSelectedStore(value);
+                setFieldErrors((prev) => ({ ...prev, store: undefined, product: undefined }));
+              },
+              error: fieldErrors.store
+            }}
+            seller={{
+              value: selectedSeller,
+              onChange: (value) => {
+                setSelectedSeller(value);
+                setFieldErrors((prev) => ({ ...prev, seller: undefined }));
+              },
+              onAddNew: canAddSeller ? () => openSellerModal() : undefined,
+              error: fieldErrors.seller
+            }}
+            client={{
+              value: selectedClient,
+              onChange: (value) => {
+                setSelectedClient(value);
+                setFieldErrors((prev) => ({ ...prev, client: undefined }));
+              },
+              onAddNew: () => openCustomerModal(),
+              error: fieldErrors.client
+            }}
+            commission={{
+              input: commissionInput,
+              onChange: setCommission,
+              onBlur: () => setCommissionInput((prev) => prev.trim() ? formatDecimalBRL(parseDecimalBRL(prev)) : '0,00')
+            }}
+          />
         )}
 
         {step === 2 && (
@@ -1274,44 +1120,14 @@ const PDV: React.FC = () => {
           />
         )}
 
-        {/* No celular a barra fica presa acima da tab bar: avançar na zona do polegar. */}
-        <div
-          data-testid="pdv-step-actions"
-          className="flex items-center justify-between gap-3 max-lg:sticky max-lg:z-20 max-lg:bottom-[calc(50px+env(safe-area-inset-bottom,0px)+0.5rem)] md:max-lg:bottom-3 max-lg:rounded-ios-lg max-lg:p-2 pdv-step-actions"
-        >
-          <button
-            type="button"
-            onClick={handleBackStep}
-            aria-label="Voltar etapa"
-            className="ios-button-secondary shrink-0 whitespace-nowrap max-lg:px-3"
-            disabled={step === 1}
-          >
-            <span className="lg:hidden">Voltar</span>
-            <span className="max-lg:hidden">Voltar etapa</span>
-          </button>
-          <div className="lg:hidden min-w-0 flex-1 text-center leading-tight">
-            <span className="block text-ios-caption app-text-muted">{step === 3 ? 'Restante' : 'Total'}</span>
-            <span className={`block truncate text-ios-subhead font-bold tabular-nums ${step === 3 && (hasPaymentPending || hasPaymentOverage) ? 'text-ios-red' : 'app-text-primary'}`}>
-              R$ {formatCurrency(step === 3 ? remaining : totalToPay)}
-            </span>
-          </div>
-          {step < 3 && (
-            <button
-              type="button"
-              onClick={() => goToStep((step + 1) as 2 | 3)}
-              aria-label={step === 2 ? `Avançar para pagamento${cartItems.length > 0 ? ` (${cartItems.length})` : ''}` : 'Continuar'}
-              className="ios-button-primary shrink-0 whitespace-nowrap max-lg:px-4"
-            >
-              {step === 2 ? (
-                <>
-                  <span className="lg:hidden">Pagamento</span>
-                  <span className="max-lg:hidden">Avançar para pagamento</span>
-                  {cartItems.length > 0 && <span className="tabular-nums">({cartItems.length})</span>}
-                </>
-              ) : 'Continuar'}
-            </button>
-          )}
-        </div>
+        <StepActionsBar
+          step={step}
+          cartCount={cartItems.length}
+          amount={step === 3 ? remaining : totalToPay}
+          isAmountAlert={step === 3 && (hasPaymentPending || hasPaymentOverage)}
+          onBack={handleBackStep}
+          onNext={() => goToStep((step + 1) as 2 | 3)}
+        />
       </div>
 
       <div className="pdv-summary-card ios-card p-4 md:p-5 lg:p-4 flex flex-col lg:sticky lg:self-start lg:top-[calc(52px+env(safe-area-inset-top,0px)+1rem)] xl:top-4 lg:max-h-[calc(100dvh-52px-env(safe-area-inset-top,0px)-2rem)] xl:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto">
@@ -1319,57 +1135,23 @@ const PDV: React.FC = () => {
 
         <div className="pdv-summary-lines space-y-2.5 md:space-y-3 flex-1">
 
-          <div className="flex justify-between app-text-muted">
-            <span className="text-ios-subhead">Preço de tabela</span>
-            <span className="text-ios-subhead font-medium app-text-primary">R$ {formatCurrency(originalSubtotal)}</span>
-          </div>
-          <div className="flex justify-between app-text-muted">
-            <span className="text-ios-subhead">Subtotal negociado</span>
-            <span className="text-ios-subhead font-medium app-text-primary">R$ {formatCurrency(negotiatedSubtotal)}</span>
-          </div>
-          {discountAmount > 0 && (
-            <div className="flex justify-between text-red-600">
-              <span className="text-ios-subhead">
-                Desconto
-                {discountPercentSuffix}
-              </span>
-              <span className="text-ios-subhead font-medium">- R$ {formatCurrency(discountAmount)}</span>
-            </div>
-          )}
-          <div className="flex justify-between app-text-muted">
-            <span className="text-ios-subhead">Subtotal após desconto</span>
-            <span className="text-ios-subhead font-medium app-text-primary">R$ {formatCurrency(negotiatedSubtotal - discountAmount)}</span>
-          </div>
-          {tradeInItems.length > 0 && (
-            <div className="flex justify-between text-green-600">
-              <span className="text-ios-subhead">Desconto Troca ({tradeInItems.length})</span>
-              <span className="text-ios-subhead font-medium">- R$ {formatCurrency(tradeInValue)}</span>
-            </div>
-          )}
-          <div className="border-t app-border pt-3 flex justify-between items-center">
-            <span className="text-ios-title-3 font-bold app-text-primary">Total</span>
-            <span className="text-ios-title-2 md:text-ios-large font-bold text-brand-500 tabular-nums">
-              R$ {formatCurrency(totalToPay)}
-            </span>
-          </div>
+          <SummaryTotals
+            originalSubtotal={originalSubtotal}
+            negotiatedSubtotal={negotiatedSubtotal}
+            discountAmount={discountAmount}
+            discountPercentSuffix={discountPercentSuffix}
+            tradeInCount={tradeInItems.length}
+            tradeInValue={tradeInValue}
+            totalToPay={totalToPay}
+          />
           {step === 3 && (
             <>
-              {/* Antes do primeiro pagamento estas linhas seriam três zeros empurrando as formas de pagamento para baixo. */}
               {payments.length > 0 && (
-                <>
-                <div className="flex justify-between app-text-muted">
-                  <span className="text-ios-subhead">Total líquido recebido</span>
-                  <span className="text-ios-subhead font-medium app-text-primary">R$ {formatCurrency(totalPaidNet)}</span>
-                </div>
-                <div className="flex justify-between app-text-muted">
-                  <span className="text-ios-subhead">Acréscimo cartão</span>
-                  <span className="text-ios-subhead font-medium app-text-primary">R$ {formatCurrency(cardSurchargeTotal)}</span>
-                </div>
-                <div className="flex justify-between app-text-muted">
-                  <span className="text-ios-subhead">Total pago pelo cliente</span>
-                  <span className="text-ios-subhead font-medium app-text-primary">R$ {formatCurrency(totalPaidByCustomer + tradeInValue)}</span>
-                </div>
-                </>
+                <PaidTotals
+                  totalPaidNet={totalPaidNet}
+                  cardSurchargeTotal={cardSurchargeTotal}
+                  totalPaidByCustomer={totalPaidByCustomer + tradeInValue}
+                />
               )}
 
               {clientOwedAmount > 0 ? (
@@ -1423,72 +1205,28 @@ const PDV: React.FC = () => {
         </div>
 
         {step === 3 && (
-          <details className="mt-3 rounded-ios-lg border app-border p-3">
-            <summary className="flex min-h-6 items-center gap-2 cursor-pointer list-none select-none">
-              <CreditCard size={18} className="text-brand-500" />
-              <span className="text-sm font-semibold app-text-primary">Cartão com Acréscimo</span>
-            </summary>
-            <p className="text-sm app-text-secondary mt-3">
-              No cartão de crédito e débito, o valor informado no PDV é líquido para a loja. O cliente paga o valor bruto com acréscimo conforme a taxa configurada.
-            </p>
-          </details>
-        )}
-
-        {step === 3 && (
-          <div className="mt-3 md:mt-5 lg:mt-4 pt-3 md:pt-4 border-t app-border space-y-2">
-            <div className="flex justify-between mb-3">
-              <span className="app-text-muted">Restante</span>
-              <span className={`font-bold text-ios-title-3 ${hasPaymentPending || hasPaymentOverage ? 'text-ios-red' : 'text-green-600'}`}>
-                R$ {formatCurrency(remaining)}
-              </span>
-            </div>
-            {hasPaymentOverage && (
-              <p className="text-xs text-red-600">
-                Pagamento excedente detectado. Remova ou ajuste uma forma de pagamento.
-              </p>
-            )}
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={handleSaveDraft}
-                className="w-full ios-button-secondary"
-              >
-                Salvar rascunho
-              </button>
-
-              <button
-                type="button"
-                onClick={handleDiscardDraft}
-                className="w-full ios-button-secondary text-red-600 dark:text-red-400 border-red-200 dark:border-red-900/40 hover:bg-red-50 dark:hover:bg-red-950/30 flex items-center justify-center gap-1.5"
-              >
-                <Trash2 size={16} />
-                Descartar rascunho
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleFinishSale}
-              disabled={isFinishingSale}
-              className={`w-full min-h-[50px] text-ios-body font-semibold rounded-ios ${
-                canFinish && step === 3 ? 'ios-button-primary' : 'ios-button-secondary opacity-60 cursor-not-allowed'
-              }`}
-            >
-              {getFinishButtonLabel({
-                isFinishingSale,
-                selectedSeller,
-                selectedStore,
-                selectedClient,
-                cartCount: cartItems.length,
-                clientOwedAmount,
-                clientPaymentMode,
-                clientPaymentAccount,
-                hasPaymentPending,
-                hasPaymentOverage
-              })}
-            </button>
-          </div>
+          <FinishSalePanel
+            remaining={remaining}
+            hasPaymentPending={hasPaymentPending}
+            hasPaymentOverage={hasPaymentOverage}
+            canFinish={canFinish}
+            isFinishingSale={isFinishingSale}
+            finishLabel={getFinishButtonLabel({
+              isFinishingSale,
+              selectedSeller,
+              selectedStore,
+              selectedClient,
+              cartCount: cartItems.length,
+              clientOwedAmount,
+              clientPaymentMode,
+              clientPaymentAccount,
+              hasPaymentPending,
+              hasPaymentOverage
+            })}
+            onSaveDraft={handleSaveDraft}
+            onDiscardDraft={handleDiscardDraft}
+            onFinish={handleFinishSale}
+          />
         )}
       </div>
 
