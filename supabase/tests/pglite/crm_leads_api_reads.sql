@@ -133,6 +133,32 @@ begin
 end $$;
 select fab.espera_erro($$select public.update_lead_memory('lead_inexistente', 'x')$$, 'Lead not found: lead_inexistente');
 
+-- ─── Acesso: lead só para quem enxerga a loja ───────────────────────────────
+do $$ begin
+  assert not has_function_privilege('anon', 'public.get_lead_full_data(text)', 'execute'), 'anon não lê lead';
+  assert not has_function_privilege('anon', 'public.update_lead_memory(text, text, text)', 'execute'), 'anon não grava memória';
+end $$;
+
+create temp table acesso as select fab.usuario('adm-leads@x.com') as adm, fab.usuario('estranho-leads@x.com') as estranho;
+grant select on acesso to authenticated, service_role;
+insert into public.user_profiles (id, role) select adm, 'admin' from acesso;
+
+select fab.como('authenticated', (select estranho from acesso));
+do $$
+declare v jsonb := public.get_lead_full_data('lead_rd_novo');
+begin
+  assert v ->> 'success' = 'false' and v ->> 'error' = 'Lead not found', 'sem acesso à loja: responde como lead inexistente';
+  assert v -> 'lead' is null, 'sem acesso à loja: nada do lead vaza';
+end $$;
+select fab.espera_erro($$select public.update_lead_memory('lead_rd_velho', 'invasão')$$, 'Lead not found: lead_rd_velho');
+
+select fab.como('authenticated', (select adm from acesso));
+do $$ begin
+  assert public.get_lead_full_data('lead_rd_novo') -> 'lead' ->> 'id' = 'lead_rd_novo', 'admin da empresa lê o lead';
+  assert public.update_lead_memory('lead_rd_velho', 'pelo admin') ->> 'summary_short' = 'pelo admin', 'admin da empresa grava a memória';
+end $$;
+select fab.como('service_role');
+
 -- ─── Campos do agente mantidos por gatilho ──────────────────────────────────
 select fab.dono();
 insert into public.crm_messages (conversation_id, lead_id, store_id, direction, sender_type, content, created_at) values
