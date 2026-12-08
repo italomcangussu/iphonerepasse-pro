@@ -48,11 +48,17 @@ import {
 import { formatCurrency } from './pdv/pdvFormat';
 import { SaleSuccessScreen } from './pdv/success/SaleSuccessScreen';
 import { useSaleReceiptDelivery } from './pdv/success/useSaleReceiptDelivery';
+import {
+  applyDraftRestoreValues,
+  hasUserEditedBeforeDraftRestore,
+  planDraftRestore,
+  type DraftRestoreSetters
+} from './pdv/draftRestorePlan';
 import { ClientRefundPanel } from './pdv/summary/ClientRefundPanel';
 import { NegotiationPanel } from './pdv/summary/NegotiationPanel';
 import { PaymentMethodsSection } from './pdv/summary/PaymentMethodsSection';
 import { getFinishButtonLabel } from './pdv/summary/finishButtonLabel';
-import { isPdvClientRefundMethod, type ClientPaymentMode } from './pdv/summary/clientRefund';
+import type { ClientPaymentMode } from './pdv/summary/clientRefund';
 import { DuplicateImeiModal } from './pdv/DuplicateImeiModal';
 import { DiscountModal } from './pdv/payment/DiscountModal';
 import { CardPaymentModal } from './pdv/payment/CardPaymentModal';
@@ -181,109 +187,66 @@ const PDV: React.FC = () => {
     }
   }, []);
 
+  const draftRestoreSetters: DraftRestoreSetters = {
+    selectedStore: setSelectedStore,
+    selectedSeller: setSelectedSeller,
+    selectedClient: setSelectedClient,
+    productConditionFilter: setProductConditionFilter,
+    storeWarrantyDays: setStoreWarrantyDays,
+    itemWarrantyDays: setItemWarrantyDays,
+    payments: setPayments,
+    commission: setCommission,
+    cartItems: setCartItems,
+    originalSaleId: setOriginalSaleId,
+    originalSaleDate: setOriginalSaleDate,
+    tradeInItems: setTradeInItems,
+    clientPaymentMode: setClientPaymentMode,
+    clientPaymentAccount: setClientPaymentAccount,
+    clientPaymentMethod: setClientPaymentMethod,
+    clientPaymentNotes: setClientPaymentNotes,
+    clientPaymentDueDate: setClientPaymentDueDate,
+    discountConfig: setDiscountConfig,
+    negotiatedPrice: (price) => {
+      setNegotiatedPriceInput(toCurrencyInput(price));
+      setNegotiatedPrice(price);
+    }
+  };
+
   useEffect(() => {
     const draft = pendingDraftRef.current;
     if (!draft || draftConsumedRef.current) return;
 
-    const userEditedBeforeDraftRestore =
-      step !== 1 ||
-      !!selectedStore ||
-      !!selectedSeller ||
-      !!selectedClient ||
-      !!selectedProduct ||
-      cartItems.length > 0 ||
-      payments.length > 0 ||
-      tradeInItems.length > 0 ||
-      negotiatedPriceInput !== '';
-
+    const userEditedBeforeDraftRestore = hasUserEditedBeforeDraftRestore({
+      step,
+      selectedStore,
+      selectedSeller,
+      selectedClient,
+      hasSelectedProduct: !!selectedProduct,
+      cartCount: cartItems.length,
+      paymentCount: payments.length,
+      tradeInCount: tradeInItems.length,
+      negotiatedPriceInput
+    });
     if (userEditedBeforeDraftRestore) {
       draftConsumedRef.current = true;
       pendingDraftRef.current = null;
       return;
     }
 
-    const draftCartIds = Array.isArray(draft.cartItemIds)
-      ? draft.cartItemIds
-      : draft.selectedProductId
-        ? [draft.selectedProductId]
-        : [];
-    const productsFromDraft = draftCartIds
-      .map((id) => stock.find((item) => item.id === id) || null)
-      .filter((item): item is StockItem => !!item);
-
-    if (draftCartIds.length > 0 && stock.length === 0) {
-      return;
-    }
-
-    draftConsumedRef.current = true;
-    pendingDraftRef.current = null;
-
     try {
-      if (draft.selectedStore) setSelectedStore(draft.selectedStore);
-      if (draft.selectedSeller) setSelectedSeller(draft.selectedSeller);
-      if (draft.selectedClient) setSelectedClient(draft.selectedClient);
-      if (draft.productConditionFilter === Condition.NEW || draft.productConditionFilter === Condition.USED) {
-        setProductConditionFilter(draft.productConditionFilter);
-      }
-      if (draft.storeWarrantyDays === 90 || draft.storeWarrantyDays === 180 || draft.storeWarrantyDays === 365) {
-        setStoreWarrantyDays(draft.storeWarrantyDays);
-      }
-      if (draft.itemWarrantyDays && typeof draft.itemWarrantyDays === 'object') {
-        setItemWarrantyDays(draft.itemWarrantyDays);
-      }
-      if (Array.isArray(draft.payments)) {
-        // O sinal salvo no rascunho pode ter sido estornado/retido depois que a
-        // reserva foi liberada — nesse caso ele não pode voltar para a venda.
-        const { payments: validPayments, removed } = sanitizeReservationDepositPayments(
-          draft.payments,
-          productsFromDraft
-        );
-        setPayments(validPayments);
-        if (removed.length > 0) {
-          toast.error('O sinal da reserva não é mais válido (reserva cancelada) e foi removido do rascunho.');
-        }
-      }
-      if (typeof draft.commission === 'number') setCommission(draft.commission);
-      if (draftCartIds.length > 0) {
-        if (productsFromDraft[0] && (productsFromDraft[0].condition === Condition.NEW || productsFromDraft[0].condition === Condition.USED)) {
-          setProductConditionFilter(productsFromDraft[0].condition);
-        }
-        setCartItems(productsFromDraft);
-        if (draft.originalSaleId) setOriginalSaleId(draft.originalSaleId);
-        if (draft.originalSaleDate) setOriginalSaleDate(draft.originalSaleDate);
-        if (Array.isArray(draft.draftTradeIns)) {
-          const validTradeIns = keepActiveReservationTradeIns(draft.draftTradeIns, productsFromDraft);
-          setTradeInItems(validTradeIns);
-          if (validTradeIns.length < draft.draftTradeIns.length) {
-            toast.error('A troca da reserva não é mais válida (reserva cancelada) e foi removida do rascunho.');
-          }
-        }
-        if (draft.clientPaymentMode) setClientPaymentMode(draft.clientPaymentMode);
-        if (draft.clientPaymentAccount) setClientPaymentAccount(draft.clientPaymentAccount);
-        if (draft.clientPaymentMethod) {
-          setClientPaymentMethod(isPdvClientRefundMethod(draft.clientPaymentMethod) ? draft.clientPaymentMethod : 'Pix');
-        }
-        if (draft.clientPaymentNotes) setClientPaymentNotes(draft.clientPaymentNotes);
-        if (draft.clientPaymentDueDate) setClientPaymentDueDate(draft.clientPaymentDueDate);
-        
-        // Aceita o formato antigo ("3000.00") e o atual ("3000,00").
-        const draftNegotiatedPrice = parseDecimalBRL(draft.negotiatedPriceInput);
-        const hasValidDraftNegotiatedPrice =
-          !!draft.negotiatedPriceInput && Number.isFinite(draftNegotiatedPrice) && draftNegotiatedPrice > 0;
-        // Sem valor negociado válido no draft, deixa o efeito do carrinho
-        // preencher com o preço de tabela — o campo nunca abre vazio/zerado.
-        // O valor negociado só vale para o mesmo carrinho: se algum aparelho do
-        // rascunho saiu do estoque, o efeito do carrinho recalcula pela tabela.
-        const isDraftCartComplete = productsFromDraft.length === draftCartIds.length;
-        draftLoadedRef.current = hasValidDraftNegotiatedPrice && isDraftCartComplete;
-        if (draft.discountConfig) setDiscountConfig(draft.discountConfig);
-        if (draftLoadedRef.current) {
-          setNegotiatedPriceInput(toCurrencyInput(draftNegotiatedPrice));
-          setNegotiatedPrice(draftNegotiatedPrice);
-        }
-      }
+      const plan = planDraftRestore(draft, stock);
+      if (plan.status === 'wait') return;
+      draftConsumedRef.current = true;
+      pendingDraftRef.current = null;
+      // Sem valor negociado válido (ou com aparelho fora do estoque), o efeito
+      // do carrinho preenche com o preço de tabela: o campo nunca abre vazio.
+      if (plan.draftLoaded !== undefined) draftLoadedRef.current = plan.draftLoaded;
+      applyDraftRestoreValues(plan.values, draftRestoreSetters);
+      plan.warnings.forEach((warning) => toast.error(warning));
     } catch {
       // Ignore malformed draft payload.
+      draftConsumedRef.current = true;
+      pendingDraftRef.current = null;
     }
   }, [stock]);
 
