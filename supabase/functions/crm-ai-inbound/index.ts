@@ -132,7 +132,7 @@ function selectAIAgentConfig(configs: AIAgentConfigRow[], payload: AIResponse): 
   return { config: sorted[0], reason: "priority_first_match" };
 }
 
-Deno.serve(async (req: Request) => {
+export const handler = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return jsonResponse({ error: "Method not allowed." }, 405);
 
@@ -411,4 +411,8 @@ Deno.serve(async (req: Request) => {
       error: error instanceof Error ? error.message : String(error || "ai_inbound_error"),
     }, 500);
   }
-});
+};
+
+if (import.meta.main) {
+  Deno.serve(handler);
+}

@@ -164,6 +164,9 @@ export const sendCrmPushNotification = async (args: {
       );
     }
   } catch (error) {
+    // Intentional: a push is a courtesy, never a reason to fail the webhook or
+    // the handoff that triggered it. There is no Supabase client here to
+    // write crm_event_log; push-send itself logs push_sent/push_failed.
     console.warn("[crm-push] delivery failed", error);
   }
 };

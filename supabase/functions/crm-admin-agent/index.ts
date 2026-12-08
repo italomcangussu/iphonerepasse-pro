@@ -4,12 +4,12 @@ import {
   corsHeaders,
   createServiceClient,
   jsonResponse,
-  logCRMEvent,
   parseJsonBody,
   sanitizeText,
 } from "../_shared/crm.ts";
 import { runAdminAgentTurn } from "../_shared/admin_agent/runner.ts";
 import { ChatMessage } from "../_shared/admin_agent/llm.ts";
+import { insertEventLogBestEffort } from "../_shared/best_effort_event_log.ts";
 
 // Internal finance assistant for administrators over WhatsApp.
 // Invoked by crm-uaz-webhook-receiver when an inbound message lands on an
@@ -26,6 +26,22 @@ interface AdminAgentBody {
 }
 
 const HISTORY_LIMIT = 12;
+
+// Audit rows never change the answer (the receiver must always get 200, or
+// it retry-storms); a failed insert is warned in the console instead.
+function auditLogger(supabase: ReturnType<typeof createServiceClient>, storeId: string) {
+  return async (eventType: string, payload: Record<string, unknown>): Promise<void> => {
+    await insertEventLogBestEffort(supabase, {
+      store_id: storeId,
+      event_type: eventType,
+      payload,
+      is_outbound: false,
+      channel_id: null,
+      lead_id: null,
+      conversation_id: null,
+    }, "crm-admin-agent");
+  };
+}
 
 function extractBearer(req: Request): string {
   const raw = req.headers.get("Authorization") || req.headers.get("authorization") || "";
@@ -151,7 +167,7 @@ async function sendDocumentMessage(args: {
   }
 }
 
-Deno.serve(async (req: Request) => {
+export const handler = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return jsonResponse({ error: "Method not allowed." }, 405);
 
@@ -180,6 +196,7 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: error?.message || "Failed to init Supabase." }, 500);
   }
 
+  const audit = auditLogger(supabase, sanitizeText(body.storeId) || "");
   try {
     const history = conversationId
       ? await buildHistory(supabase, conversationId, providerMessageId)
@@ -220,27 +237,20 @@ Deno.serve(async (req: Request) => {
           content: result.reply,
         });
       } catch (sendErr) {
-        await logCRMEvent({
-          supabase,
-          storeId: sanitizeText(body.storeId) || "",
-          eventType: "crm_admin_agent_send_failed",
-          payload: { error: (sendErr as Error).message, conversationId },
-        }).catch(() => {});
+        await audit("crm_admin_agent_send_failed", {
+          error: (sendErr as Error).message,
+          conversationId,
+        });
       }
     }
 
-    await logCRMEvent({
-      supabase,
-      storeId: sanitizeText(body.storeId) || "",
-      eventType: "crm_admin_agent_turn",
-      payload: {
-        authorized: result.authorized,
-        mutation: result.mutation ?? null,
-        tools: result.toolTrace?.map((t) => t.name) ?? [],
-        error: result.error ?? null,
-        conversationId,
-      },
-    }).catch(() => {});
+    await audit("crm_admin_agent_turn", {
+      authorized: result.authorized,
+      mutation: result.mutation ?? null,
+      tools: result.toolTrace?.map((t) => t.name) ?? [],
+      error: result.error ?? null,
+      conversationId,
+    });
 
     return jsonResponse({
       success: true,
@@ -248,13 +258,14 @@ Deno.serve(async (req: Request) => {
       replied: Boolean(result.reply && conversationId),
     });
   } catch (error: any) {
-    await logCRMEvent({
-      supabase,
-      storeId: sanitizeText(body.storeId) || "",
-      eventType: "crm_admin_agent_error",
-      payload: { error: error?.message || String(error) },
-    }).catch(() => {});
+    await audit("crm_admin_agent_error", {
+      error: error?.message || String(error),
+    });
     // Always 200 so the webhook receiver does not retry-storm.
     return jsonResponse({ success: false, error: error?.message || "erro" }, 200);
   }
-});
+};
+
+if (import.meta.main) {
+  Deno.serve(handler);
+}

@@ -2,6 +2,7 @@ const MANUAL_HANDOFF_DEDUP_WINDOW_MS = 30_000;
 const RAW_INBOUND_MAX_BYTES = 64 * 1024;
 const DISPATCH_FETCH_TIMEOUT_MS = 15_000;
 
+import { insertEventLogBestEffort } from "./best_effort_event_log.ts";
 import {
   buildCompactAiInboundPayload,
   readEnv,
@@ -37,30 +38,30 @@ function webhookUrlHost(url: string): string {
   }
 }
 
+const errorMessage = (err: unknown): string =>
+  err instanceof Error ? err.message : String(err || "unknown_error");
+
 function isAiDispatchMediaType(mediaType: string | null | undefined): boolean {
   const normalized = String(mediaType || "").trim().toLowerCase();
   if (!normalized) return false;
   return !(normalized === "text" || normalized === "conversation" || normalized === "chat");
 }
 
+/** Event-log write that never blocks the dispatch; failures go to the console. */
 async function safeLog(args: {
   supabase: any;
   storeId: string;
   eventType: string;
   payload: Record<string, unknown>;
 }) {
-  try {
-    await args.supabase.from("crm_event_log").insert({
-      store_id: args.storeId,
-      event_type: args.eventType,
-      is_outbound: false,
-      processed: true,
-      processed_at: new Date().toISOString(),
-      payload: args.payload,
-    });
-  } catch (err) {
-    console.warn(`[crm_ai_inbound_dispatch] failed to log ${args.eventType}:`, err);
-  }
+  await insertEventLogBestEffort(args.supabase, {
+    store_id: args.storeId,
+    event_type: args.eventType,
+    is_outbound: false,
+    processed: true,
+    processed_at: new Date().toISOString(),
+    payload: args.payload,
+  }, "crm_ai_inbound_dispatch");
 }
 
 export async function resolveLastMessageIdForAi(args: {
@@ -99,6 +100,8 @@ export async function resolveLastMessageIdForAi(args: {
       }
     }
   } catch (err) {
+    // Intentional fail-soft: last_messageid is optional context for the AI
+    // and must never block the dispatch. The dispatch event records it as null.
     console.warn("[crm_ai_inbound_dispatch] last messageid lookup failed:", err);
   }
 
@@ -189,6 +192,8 @@ export async function resolveReplyContextForAi(args: ReplyLookupArgs): Promise<C
       };
     }
   } catch (err) {
+    // Intentional fail-soft: falls through to the reply preview text below,
+    // and the dispatch event records the resulting reply_context_source.
     console.warn("[crm_ai_inbound_dispatch] reply context lookup failed:", err);
   }
 
@@ -202,6 +207,86 @@ export async function resolveReplyContextForAi(args: ReplyLookupArgs): Promise<C
     target_created_at: null,
     preview_source: previewText ? "reply_preview_text" : "missing",
   };
+}
+
+type DispatchGate =
+  | { proceed: true; webhookUrl: string }
+  | { proceed: false; skipReason?: string; error?: string };
+
+async function logDispatchSkipped(args: AiInboundDispatchArgs, reason: string, error?: string) {
+  await safeLog({
+    supabase: args.supabase,
+    storeId: args.storeId,
+    eventType: "crm_ai_inbound_dispatch_skipped",
+    payload: {
+      conversation_id: args.conversationId,
+      lead_id: args.leadId,
+      channel_id: args.channelId,
+      message_id: args.messageId,
+      reason,
+      ...(error === undefined ? {} : { error }),
+    },
+  });
+}
+
+const aiOwnsConversation = (conversation: unknown): boolean => {
+  const row = asRecord(conversation);
+  return row.status === "ai_handling" && row.ai_enabled === true;
+};
+
+/** The AI still owns the conversation and the channel has an HTTPS n8n webhook. */
+async function checkDispatchEligibility(args: AiInboundDispatchArgs): Promise<DispatchGate> {
+  try {
+    const [convResult, channelResult] = await Promise.all([
+      args.supabase
+        .from("crm_conversations")
+        .select("status, ai_enabled")
+        .eq("id", args.conversationId)
+        .maybeSingle(),
+      args.supabase
+        .from("crm_channels")
+        .select("ai_resume_webhook_url")
+        .eq("id", args.channelId)
+        .maybeSingle(),
+    ]);
+
+    const lookupError = convResult.error || channelResult.error;
+    if (lookupError) throw new Error(lookupError.message || "eligibility_lookup_failed");
+
+    if (!aiOwnsConversation(convResult.data)) return { proceed: false };
+
+    const rawUrl = String(asRecord(channelResult.data).ai_resume_webhook_url || "").trim();
+    if (!rawUrl.startsWith("https://")) return { proceed: false, skipReason: "invalid_webhook_url" };
+    return { proceed: true, webhookUrl: rawUrl };
+  } catch (err) {
+    // Fail-soft by design (the webhook must not fail because of the AI), but
+    // logged: without this row "the AI did not answer" has no explanation.
+    return { proceed: false, skipReason: "eligibility_check_failed", error: errorMessage(err) };
+  }
+}
+
+/** A manual handoff to the AI in the last 30s already dispatched this turn. */
+async function checkRecentManualHandoff(
+  args: AiInboundDispatchArgs,
+): Promise<{ recent: boolean; error: string | null }> {
+  try {
+    const windowStart = new Date(Date.now() - MANUAL_HANDOFF_DEDUP_WINDOW_MS).toISOString();
+    const { data: recentHandoff, error: dedupLookupError } = await args.supabase
+      .from("crm_event_log")
+      .select("id")
+      .eq("event_type", "crm_manual_handoff_to_ai")
+      .eq("store_id", args.storeId)
+      .filter("payload->>conversation_id", "eq", args.conversationId)
+      .gte("created_at", windowStart)
+      .limit(1)
+      .maybeSingle();
+    if (dedupLookupError) throw new Error(dedupLookupError.message || "dedup_lookup_failed");
+    return { recent: Boolean((recentHandoff as Record<string, unknown> | null)?.id), error: null };
+  } catch (err) {
+    // Fail-open on purpose: a possible duplicate AI turn is cheaper than a
+    // customer left unanswered. The error rides on the dispatch event.
+    return { recent: false, error: errorMessage(err) };
+  }
 }
 
 export async function dispatchAiInboundIfEligible(
@@ -220,78 +305,19 @@ export async function dispatchAiInboundIfEligible(
   if (args.senderType !== "customer") return;
   if (args.eventOrigin === "reaction") return;
 
-  let webhookUrl = "";
-  try {
-    const [convResult, channelResult] = await Promise.all([
-      supabase
-        .from("crm_conversations")
-        .select("status, ai_enabled")
-        .eq("id", conversationId)
-        .maybeSingle(),
-      supabase
-        .from("crm_channels")
-        .select("ai_resume_webhook_url")
-        .eq("id", channelId)
-        .maybeSingle(),
-    ]);
-
-    const conv = convResult.data as Record<string, unknown> | null;
-    const channel = channelResult.data as Record<string, unknown> | null;
-
-    if (!conv || conv.status !== "ai_handling" || conv.ai_enabled !== true) return;
-
-    const rawUrl = String(channel?.ai_resume_webhook_url || "").trim();
-    if (!rawUrl || !rawUrl.startsWith("https://")) {
-      await safeLog({
-        supabase,
-        storeId,
-        eventType: "crm_ai_inbound_dispatch_skipped",
-        payload: {
-          conversation_id: conversationId,
-          lead_id: leadId,
-          channel_id: channelId,
-          message_id: messageId,
-          reason: "invalid_webhook_url",
-        },
-      });
-      return;
-    }
-    webhookUrl = rawUrl;
-  } catch (err) {
-    console.warn("[crm_ai_inbound_dispatch] eligibility check failed:", err);
+  const gate = await checkDispatchEligibility(args);
+  if (!gate.proceed) {
+    if (gate.skipReason) await logDispatchSkipped(args, gate.skipReason, gate.error);
     return;
   }
+  const webhookUrl = gate.webhookUrl;
 
-  try {
-    const windowStart = new Date(Date.now() - MANUAL_HANDOFF_DEDUP_WINDOW_MS).toISOString();
-    const { data: recentHandoff } = await supabase
-      .from("crm_event_log")
-      .select("id")
-      .eq("event_type", "crm_manual_handoff_to_ai")
-      .eq("store_id", storeId)
-      .filter("payload->>conversation_id", "eq", conversationId)
-      .gte("created_at", windowStart)
-      .limit(1)
-      .maybeSingle();
-
-    if ((recentHandoff as Record<string, unknown> | null)?.id) {
-      await safeLog({
-        supabase,
-        storeId,
-        eventType: "crm_ai_inbound_dispatch_skipped",
-        payload: {
-          conversation_id: conversationId,
-          lead_id: leadId,
-          channel_id: channelId,
-          message_id: messageId,
-          reason: "recent_manual_handoff",
-        },
-      });
-      return;
-    }
-  } catch (err) {
-    console.warn("[crm_ai_inbound_dispatch] dedup check failed:", err);
+  const dedup = await checkRecentManualHandoff(args);
+  if (dedup.recent) {
+    await logDispatchSkipped(args, "recent_manual_handoff");
+    return;
   }
+  const dedupCheckError = dedup.error;
 
   let leadDetail: Record<string, unknown> | null = null;
   let leadDetailError: string | null = null;
@@ -411,6 +437,7 @@ export async function dispatchAiInboundIfEligible(
       error: dispatchError,
       response_body: responseBody,
       webhook_url_host: webhookUrlHost(webhookUrl),
+      dedup_check_error: dedupCheckError,
       event: "inbound_message",
       dispatch_attempted_at: new Date().toISOString(),
       reply_context_source: replyContext?.preview_source ?? null,

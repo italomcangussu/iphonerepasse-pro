@@ -244,7 +244,7 @@ const dispatchMessage = async (args: {
   return { queued: false, provider, result: await response.text() };
 };
 
-Deno.serve(async (req: Request) => {
+export const handler = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -602,4 +602,8 @@ Deno.serve(async (req: Request) => {
     leadId: resolvedLeadId,
     dispatch: dispatchResult,
   });
-});
+};
+
+if (import.meta.main) {
+  Deno.serve(handler);
+}

@@ -59,7 +59,7 @@ const invokeCrmSendMessage = async (req: Request, body: Record<string, unknown>)
   return payload;
 };
 
-Deno.serve(async (req) => {
+export const handler = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   const supabase = createServiceClient();
@@ -169,4 +169,8 @@ Deno.serve(async (req) => {
   } catch (err) {
     return jsonResponse({ error: String(err) }, 500);
   }
-});
+};
+
+if (import.meta.main) {
+  Deno.serve(handler);
+}
