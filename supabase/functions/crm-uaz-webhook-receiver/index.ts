@@ -463,9 +463,10 @@ export const handler = async (req: Request) => {
   let supabase;
   try {
     supabase = createServiceClient();
-  } catch (error: any) {
+  } catch (error: unknown) {
     return jsonResponse({
-      error: error?.message || "Failed to initialize Supabase.",
+      error: (error instanceof Error && error.message) ||
+        "Failed to initialize Supabase.",
     }, 500);
   }
 
@@ -512,7 +513,7 @@ export const handler = async (req: Request) => {
   if (resolveProvider(channel.provider) !== "uazapi") {
     return jsonResponse({ error: "Canal inválido para webhook UAZAPI." }, 422);
   }
-  if (!Boolean(channel.is_active)) {
+  if (!channel.is_active) {
     return jsonResponse({ error: "Canal inativo." }, 409);
   }
 
@@ -587,9 +588,7 @@ export const handler = async (req: Request) => {
     }, 202);
   }
 
-  const leadPhone = groupInfo.isGroup && groupInfo.groupJid
-    ? groupInfo.groupJid
-    : phone;
+  const leadPhone = phone;
   if (!leadPhone) {
     return jsonResponse({
       success: true,
@@ -610,11 +609,6 @@ export const handler = async (req: Request) => {
   const shouldRecoverMedia = isUazDownloadableMedia(media, isUndecryptable) &&
     providerMessageId &&
     !isReaction;
-  const resolvedMedia = {
-    mediaUrl: null,
-    mediaType: media.mediaType,
-    mediaFilename: media.mediaFilename,
-  };
   if (!messageContent && isUndecryptable) {
     messageContent =
       "Mensagem não descriptografada pela UAZAPI. Abra o WhatsApp no celular vinculado para visualizá-la.";
@@ -635,9 +629,7 @@ export const handler = async (req: Request) => {
     {
       p_store_id: storeId,
       p_phone: leadPhone,
-      p_name: groupInfo.isGroup
-        ? groupInfo.name
-        : resolveLeadName(body, fromMe),
+      p_name: resolveLeadName(body, fromMe),
       p_contact_id: talkId,
       p_entity_id: sanitizeText(body.instance),
       p_channel_id: channel.id,
@@ -701,7 +693,7 @@ export const handler = async (req: Request) => {
         lead_id: resolvedLeadId,
         channel_id: channel.id,
         talk_id: talkId,
-        is_group: groupInfo.isGroup,
+        is_group: false,
         group_name: groupInfo.name,
         group_avatar_url: groupInfo.avatarUrl,
         status: fromMe ? "human_handling" : "open",
@@ -719,17 +711,6 @@ export const handler = async (req: Request) => {
       .eq("id", conversation.id);
   }
 
-  if (groupInfo.isGroup) {
-    await supabase
-      .from("crm_conversations")
-      .update({
-        is_group: true,
-        group_name: groupInfo.name,
-        group_avatar_url: groupInfo.avatarUrl,
-      })
-      .eq("id", conversation.id);
-  }
-
   await supabase.rpc("crm_apply_channel_to_conversation", {
     p_conversation_id: conversation.id,
     p_channel_id: channel.id,
@@ -737,7 +718,7 @@ export const handler = async (req: Request) => {
     p_reason: fromMe ? "crm_uaz_webhook_from_me" : "crm_uaz_webhook",
   });
 
-  if (!groupInfo.isGroup && talkId) {
+  if (talkId) {
     try {
       await enqueueUazAvatarJob({
         supabase,
@@ -761,8 +742,6 @@ export const handler = async (req: Request) => {
     }));
   }
 
-  const safeStoredMediaUrl = resolvedMedia.mediaUrl;
-
   const insertPayload = {
     conversation_id: conversation.id,
     lead_id: resolvedLeadId,
@@ -771,8 +750,10 @@ export const handler = async (req: Request) => {
     direction: fromMe ? "outbound" : "inbound",
     sender_type: fromMe ? "human" : "customer",
     content: messageContent,
-    media_url: safeStoredMediaUrl,
-    media_type: resolvedMedia.mediaType,
+    // The provider URL is never stored: recoverUazMediaForMessage persists the
+    // media in the background and fills media_url.
+    media_url: null,
+    media_type: media.mediaType,
     external_id: providerMessageId,
     provider_message_id: providerMessageId,
     reply_to_provider_message_id: reply.targetMessageId,
@@ -810,9 +791,7 @@ export const handler = async (req: Request) => {
           provider_message_id: providerMessageId,
           lead_id: resolvedLeadId,
           conversation_id: conversation.id,
-          media_downloaded: Boolean(
-            safeStoredMediaUrl && safeStoredMediaUrl !== media.mediaUrl,
-          ),
+          media_downloaded: false,
           media_download_error: null,
         },
         channelId: String(channel.id),
@@ -840,8 +819,8 @@ export const handler = async (req: Request) => {
       leadId: resolvedLeadId,
       messageRowId: String(insertedMessage.id),
       providerMessageId,
-      mediaType: resolvedMedia.mediaType,
-      mediaFilename: resolvedMedia.mediaFilename,
+      mediaType: media.mediaType,
+      mediaFilename: media.mediaFilename,
     }).catch((error) => {
       console.error(
         "[crm-uaz-webhook-receiver] media recovery failed:",
@@ -893,11 +872,9 @@ export const handler = async (req: Request) => {
       provider_message_id: providerMessageId,
       lead_id: resolvedLeadId,
       conversation_id: conversation.id,
-      media_url: safeStoredMediaUrl,
-      media_type: resolvedMedia.mediaType,
-      media_downloaded: Boolean(
-        safeStoredMediaUrl && safeStoredMediaUrl !== media.mediaUrl,
-      ),
+      media_url: null,
+      media_type: media.mediaType,
+      media_downloaded: false,
       media_download_error: null,
       event_origin: isReaction ? "reaction" : "direct",
       from_me: fromMe,
@@ -925,11 +902,11 @@ export const handler = async (req: Request) => {
     // transcript on the message row so both the CRM inbox and the agent's
     // conversation history reflect what was said.
     let adminMessageContent = messageContent || "";
-    if (!adminMessageContent && isAdminAudioMessage(resolvedMedia.mediaType)) {
+    if (!adminMessageContent && isAdminAudioMessage(media.mediaType)) {
       const transcription = await transcribeAdminAudio({
         channel,
         providerMessageId,
-        mediaType: resolvedMedia.mediaType,
+        mediaType: media.mediaType,
       });
       if (transcription.text) {
         adminMessageContent = transcription.text;
@@ -944,7 +921,7 @@ export const handler = async (req: Request) => {
         eventType: "crm_admin_agent_audio_transcribed",
         payload: {
           provider_message_id: providerMessageId,
-          media_type: resolvedMedia.mediaType,
+          media_type: media.mediaType,
           transcribed: Boolean(transcription.text),
           chars: transcription.text.length,
           error: transcription.error,
@@ -999,8 +976,8 @@ export const handler = async (req: Request) => {
         leadId: resolvedLeadId,
         messageId: String(insertedMessage.id),
         content: messageContent || "",
-        mediaUrl: safeStoredMediaUrl,
-        mediaType: resolvedMedia.mediaType,
+        mediaUrl: null,
+        mediaType: media.mediaType,
         rawInbound: body,
         chatid: talkId || leadPhone,
         phone: leadPhone,
@@ -1020,7 +997,7 @@ export const handler = async (req: Request) => {
       leadPhone;
     const messagePreview = compactNotificationText(
       messageContent,
-      resolvedMedia.mediaType
+      media.mediaType
         ? "Nova mídia recebida."
         : "Nova mensagem recebida.",
     );
