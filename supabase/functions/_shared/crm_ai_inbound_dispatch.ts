@@ -38,6 +38,9 @@ function webhookUrlHost(url: string): string {
   }
 }
 
+const errorMessage = (err: unknown): string =>
+  err instanceof Error ? err.message : String(err || "unknown_error");
+
 function isAiDispatchMediaType(mediaType: string | null | undefined): boolean {
   const normalized = String(mediaType || "").trim().toLowerCase();
   if (!normalized) return false;
@@ -233,6 +236,9 @@ export async function dispatchAiInboundIfEligible(
         .maybeSingle(),
     ]);
 
+    const lookupError = convResult.error || channelResult.error;
+    if (lookupError) throw new Error(lookupError.message || "eligibility_lookup_failed");
+
     const conv = convResult.data as Record<string, unknown> | null;
     const channel = channelResult.data as Record<string, unknown> | null;
 
@@ -256,13 +262,28 @@ export async function dispatchAiInboundIfEligible(
     }
     webhookUrl = rawUrl;
   } catch (err) {
-    console.warn("[crm_ai_inbound_dispatch] eligibility check failed:", err);
+    // Fail-soft by design (the webhook must not fail because of the AI), but
+    // logged: without this row "the AI did not answer" has no explanation.
+    await safeLog({
+      supabase,
+      storeId,
+      eventType: "crm_ai_inbound_dispatch_skipped",
+      payload: {
+        conversation_id: conversationId,
+        lead_id: leadId,
+        channel_id: channelId,
+        message_id: messageId,
+        reason: "eligibility_check_failed",
+        error: errorMessage(err),
+      },
+    });
     return;
   }
 
+  let dedupCheckError: string | null = null;
   try {
     const windowStart = new Date(Date.now() - MANUAL_HANDOFF_DEDUP_WINDOW_MS).toISOString();
-    const { data: recentHandoff } = await supabase
+    const { data: recentHandoff, error: dedupLookupError } = await supabase
       .from("crm_event_log")
       .select("id")
       .eq("event_type", "crm_manual_handoff_to_ai")
@@ -271,6 +292,7 @@ export async function dispatchAiInboundIfEligible(
       .gte("created_at", windowStart)
       .limit(1)
       .maybeSingle();
+    if (dedupLookupError) throw new Error(dedupLookupError.message || "dedup_lookup_failed");
 
     if ((recentHandoff as Record<string, unknown> | null)?.id) {
       await safeLog({
@@ -288,7 +310,9 @@ export async function dispatchAiInboundIfEligible(
       return;
     }
   } catch (err) {
-    console.warn("[crm_ai_inbound_dispatch] dedup check failed:", err);
+    // Fail-open on purpose: a possible duplicate AI turn is cheaper than a
+    // customer left unanswered. The error rides on the dispatch event below.
+    dedupCheckError = errorMessage(err);
   }
 
   let leadDetail: Record<string, unknown> | null = null;
@@ -409,6 +433,7 @@ export async function dispatchAiInboundIfEligible(
       error: dispatchError,
       response_body: responseBody,
       webhook_url_host: webhookUrlHost(webhookUrl),
+      dedup_check_error: dedupCheckError,
       event: "inbound_message",
       dispatch_attempted_at: new Date().toISOString(),
       reply_context_source: replyContext?.preview_source ?? null,
