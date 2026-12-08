@@ -1,7 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import ConversationsListPanel from "./ConversationsListPanel";
-import type { ConversationRow } from "./conversationUi";
+import type { ConversationRow, FilterView } from "./conversationUi";
 
 const baseConversation: ConversationRow = {
   id: "conversation-1",
@@ -151,5 +151,231 @@ describe("ConversationsListPanel", () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar conversa' }));
     expect(startConversation).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ConversationsListPanel — characterization", () => {
+  const view: FilterView = { id: "view-1", user_id: "user-1", name: "Só IA", filters_json: { statusFilter: "ai_handling" }, is_shared: true, created_at: "2026-05-01T00:00:00.000Z" };
+  const channels = [{ id: "channel-1", store_id: "store-1", name: "Repasse", provider: "uazapi", is_active: true }];
+
+  it("switches the search mode and clears message results when going back to contacts", () => {
+    const setSearchMode = vi.fn();
+    const setMessageSearchResults = vi.fn();
+    const setSearch = vi.fn();
+    render(<ConversationsListPanel {...defaultProps} setSearchMode={setSearchMode} setMessageSearchResults={setMessageSearchResults} setSearch={setSearch} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Mensagens" }));
+    expect(setSearchMode).toHaveBeenLastCalledWith("messages");
+    expect(setMessageSearchResults).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Contatos" }));
+    expect(setSearchMode).toHaveBeenLastCalledWith("leads");
+    expect(setMessageSearchResults).toHaveBeenCalledWith([]);
+
+    fireEvent.change(screen.getByLabelText("Buscar contatos"), { target: { value: "ana" } });
+    expect(setSearch).toHaveBeenCalledWith("ana");
+  });
+
+  it("renders the message search states and opens a result", () => {
+    const openMessageSearchResult = vi.fn();
+    const props = { ...defaultProps, searchMode: "messages" as const, openMessageSearchResult };
+    const { rerender } = render(<ConversationsListPanel {...props} search="ip" />);
+    expect(screen.getByText("Digite pelo menos 3 caracteres para buscar.")).toBeInTheDocument();
+    expect(screen.queryByText("Maria Silva")).not.toBeInTheDocument();
+
+    rerender(<ConversationsListPanel {...props} search="iphone" searchingMessages />);
+    expect(screen.getByText("Buscando...")).toBeInTheDocument();
+
+    rerender(<ConversationsListPanel {...props} search="iphone" />);
+    expect(screen.getByText("Nenhuma mensagem encontrada.")).toBeInTheDocument();
+
+    rerender(
+      <ConversationsListPanel
+        {...props}
+        search="iphone"
+        messageSearchResults={[
+          { conversation_id: "conversation-1", message_id: "m1", snippet: "quero iphone", rank: 1 },
+          { conversation_id: "unknown", message_id: "m2", snippet: "outro", rank: 0.5 },
+        ]}
+      />,
+    );
+    expect(screen.getByText("unknown")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Maria Silva").closest("button")!);
+    expect(openMessageSearchResult).toHaveBeenCalledWith("conversation-1");
+  });
+
+  it("drives the desktop filter selects, the unread toggle and saving a view", () => {
+    const setStatusFilter = vi.fn();
+    const setProviderFilter = vi.fn();
+    const setChannelFilter = vi.fn();
+    const setShowOnlyUnread = vi.fn();
+    const setSaveViewName = vi.fn();
+    const setSaveViewShared = vi.fn();
+    const openSaveView = vi.fn();
+    render(
+      <ConversationsListPanel
+        {...defaultProps}
+        channels={channels}
+        setStatusFilter={setStatusFilter}
+        setProviderFilter={setProviderFilter}
+        setChannelFilter={setChannelFilter}
+        setShowOnlyUnread={setShowOnlyUnread}
+        setSaveViewName={setSaveViewName}
+        setSaveViewShared={setSaveViewShared}
+        openSaveView={openSaveView}
+      />,
+    );
+
+    fireEvent.change(screen.getByDisplayValue("Todos os status"), { target: { value: "closed" } });
+    expect(setStatusFilter).toHaveBeenCalledWith("closed");
+    fireEvent.change(screen.getByDisplayValue("Todos os provedores"), { target: { value: "instagram_official" } });
+    expect(setProviderFilter).toHaveBeenCalledWith("instagram_official");
+    expect(screen.getByRole("option", { name: "Repasse · UAZAPI" })).toBeInTheDocument();
+    fireEvent.change(screen.getByDisplayValue("Todos os canais"), { target: { value: "channel-1" } });
+    expect(setChannelFilter).toHaveBeenCalledWith("channel-1");
+
+    fireEvent.click(screen.getByRole("button", { name: "Não lidas: 2" }));
+    const toggle = setShowOnlyUnread.mock.calls[0][0] as (previous: boolean) => boolean;
+    expect(toggle(false)).toBe(true);
+
+    fireEvent.click(screen.getByTitle("Salvar filtros como visualização"));
+    expect(setSaveViewName).toHaveBeenCalledWith("");
+    expect(setSaveViewShared).toHaveBeenCalledWith(false);
+    expect(openSaveView).toHaveBeenCalledTimes(1);
+  });
+
+  it("hides the desktop filters when collapsed and toggles them", () => {
+    const toggleFiltersCollapsed = vi.fn();
+    render(<ConversationsListPanel {...defaultProps} filtersCollapsed toggleFiltersCollapsed={toggleFiltersCollapsed} />);
+    expect(screen.queryByDisplayValue("Todos os status")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTitle("Mostrar filtros"));
+    expect(toggleFiltersCollapsed).toHaveBeenCalledTimes(1);
+  });
+
+  it("applies and deletes saved views on desktop", () => {
+    const applyFilterView = vi.fn();
+    const deleteFilterView = vi.fn();
+    render(<ConversationsListPanel {...defaultProps} filterViews={[view]} applyFilterView={applyFilterView} deleteFilterView={deleteFilterView} />);
+    fireEvent.click(screen.getByRole("button", { name: /Só IA.*equipe/ }));
+    expect(applyFilterView).toHaveBeenCalledWith(view);
+    fireEvent.click(screen.getByRole("button", { name: "Excluir visualização Só IA" }));
+    expect(deleteFilterView).toHaveBeenCalledWith("view-1");
+  });
+
+  it("toggles the mobile quick chips", () => {
+    const setStatusFilter = vi.fn();
+    const setProviderFilter = vi.fn();
+    const clearConversationFilters = vi.fn();
+    const openMobileFilters = vi.fn();
+    const { rerender } = render(
+      <ConversationsListPanel
+        {...defaultProps}
+        isMobileViewport
+        filterViews={[view]}
+        setStatusFilter={setStatusFilter}
+        setProviderFilter={setProviderFilter}
+        clearConversationFilters={clearConversationFilters}
+        openMobileFilters={openMobileFilters}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: /Só IA/ })).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Ocultar filtros")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Todas" })).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Todas" }));
+    expect(clearConversationFilters).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Abertas" }));
+    expect(setStatusFilter).toHaveBeenLastCalledWith("open");
+    fireEvent.click(screen.getByRole("button", { name: "WhatsApp" }));
+    expect(setProviderFilter).toHaveBeenLastCalledWith("uazapi");
+    fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
+    expect(openMobileFilters).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <ConversationsListPanel
+        {...defaultProps}
+        isMobileViewport
+        hasActiveFilters
+        activeFiltersCount={2}
+        statusFilter="open"
+        providerFilter="uazapi"
+        setStatusFilter={setStatusFilter}
+        setProviderFilter={setProviderFilter}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Todas" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Filtros" })).toHaveTextContent("Filtros · 2");
+    fireEvent.click(screen.getByRole("button", { name: "Abertas" }));
+    expect(setStatusFilter).toHaveBeenLastCalledWith("all");
+    fireEvent.click(screen.getByRole("button", { name: "WhatsApp" }));
+    expect(setProviderFilter).toHaveBeenLastCalledWith("all");
+  });
+
+  it("runs the mobile advanced filters sheet", () => {
+    const applyFilterView = vi.fn();
+    const closeMobileFilters = vi.fn();
+    const clearConversationFilters = vi.fn();
+    const openSaveView = vi.fn();
+    const setStatusFilter = vi.fn();
+    const setShowOnlyUnread = vi.fn();
+    render(
+      <ConversationsListPanel
+        {...defaultProps}
+        isMobileViewport
+        isMobileFiltersOpen
+        activeFiltersCount={1}
+        channels={channels}
+        filterViews={[view]}
+        applyFilterView={applyFilterView}
+        closeMobileFilters={closeMobileFilters}
+        clearConversationFilters={clearConversationFilters}
+        openSaveView={openSaveView}
+        setStatusFilter={setStatusFilter}
+        setShowOnlyUnread={setShowOnlyUnread}
+      />,
+    );
+    const sheet = screen.getByRole("dialog", { name: "Filtros avançados" });
+    expect(within(sheet).getByText("1 filtro ativo")).toBeInTheDocument();
+
+    fireEvent.change(within(sheet).getByLabelText("Status"), { target: { value: "human_handling" } });
+    expect(setStatusFilter).toHaveBeenCalledWith("human_handling");
+    fireEvent.click(within(sheet).getByRole("button", { name: "Somente não lidas" }));
+    expect(setShowOnlyUnread).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(within(sheet).getByRole("button", { name: "Só IA" }));
+    expect(applyFilterView).toHaveBeenCalledWith(view);
+    expect(closeMobileFilters).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(within(sheet).getByRole("button", { name: "Limpar" }));
+    expect(clearConversationFilters).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(sheet).getByRole("button", { name: "Aplicar" }));
+    expect(closeMobileFilters).toHaveBeenCalledTimes(2);
+    fireEvent.click(within(sheet).getByRole("button", { name: /Salvar visualização/ }));
+    expect(openSaveView).toHaveBeenCalledTimes(1);
+    expect(closeMobileFilters).toHaveBeenCalledTimes(3);
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Fechar filtros" })[0]);
+    expect(closeMobileFilters).toHaveBeenCalledTimes(4);
+  });
+
+  it("pluralizes the active filter count in the mobile sheet", () => {
+    render(<ConversationsListPanel {...defaultProps} isMobileViewport isMobileFiltersOpen activeFiltersCount={3} />);
+    expect(screen.getByText("3 filtros ativos")).toBeInTheDocument();
+  });
+
+  it("shows the loading skeleton and the no-channel empty state", () => {
+    const { rerender } = render(<ConversationsListPanel {...defaultProps} loadingConversations />);
+    expect(screen.queryByText("Maria Silva")).not.toBeInTheDocument();
+
+    rerender(<ConversationsListPanel {...defaultProps} filteredConversations={[]} />);
+    expect(screen.getByText("Sua caixa de entrada está vazia")).toBeInTheDocument();
+    expect(screen.getByText("Conecte um canal para começar a atender clientes.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Iniciar conversa" })).not.toBeInTheDocument();
+  });
+
+  it("marks the selected row and shows the unread badge", () => {
+    render(<ConversationsListPanel {...defaultProps} unreadTotal={7} />);
+    expect(screen.getByRole("button", { name: /Maria Silva/ })).toHaveAttribute("aria-current", "true");
+    expect(screen.getAllByLabelText("7 mensagens não lidas").length).toBeGreaterThan(0);
   });
 });
