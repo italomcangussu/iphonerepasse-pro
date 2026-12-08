@@ -22,6 +22,7 @@ const removePayableDebtMock = vi.fn();
 const addPayableDebtPaymentMock = vi.fn();
 const revertPayableDebtPaymentMock = vi.fn();
 const getPayableDebtPaymentsMock = vi.fn();
+const { storageRemoveMock } = vi.hoisted(() => ({ storageRemoveMock: vi.fn() }));
 
 vi.mock('../services/dataContext', () => ({
   useData: () => useDataMock()
@@ -50,7 +51,7 @@ vi.mock('../services/supabase', () => ({
     storage: {
       from: vi.fn(() => ({
         upload: vi.fn().mockResolvedValue({ error: null }),
-        remove: vi.fn().mockResolvedValue({ error: null }),
+        remove: storageRemoveMock,
         createSignedUrl: vi.fn().mockResolvedValue({ data: { signedUrl: 'https://example.test/receipt.pdf' }, error: null })
       }))
     }
@@ -113,6 +114,7 @@ describe('PayableDebts page', () => {
     addPayableDebtPaymentMock.mockResolvedValue(undefined);
     revertPayableDebtPaymentMock.mockResolvedValue(undefined);
     getPayableDebtPaymentsMock.mockReturnValue([]);
+    storageRemoveMock.mockResolvedValue({ error: null });
 
     useDataMock.mockReturnValue({
       creditors: [makeCreditor()],
@@ -210,6 +212,34 @@ describe('PayableDebts page', () => {
 
     await user.click(within(dialog).getByRole('button', { name: /estornar/i }));
     expect(screen.getByText('Estornar pagamento')).toBeInTheDocument();
+  });
+
+  const confirmReversalOfPaymentWithReceipt = async () => {
+    const user = userEvent.setup();
+    getPayableDebtPaymentsMock.mockReturnValue([makePayablePayment({ attachmentPath: 'pdbt-1/recibo.pdf' })]);
+    render(<PayableDebts />);
+    await user.click(screen.getByRole('button', { name: 'Pagar' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^estornar$/i }));
+    const confirmDialog = screen.getByText('Estornar pagamento').closest('[role="dialog"]') as HTMLElement;
+    await user.click(within(confirmDialog).getByRole('button', { name: 'Estornar' }));
+  };
+
+  it('removes the receipt only after the reversal succeeds', async () => {
+    await confirmReversalOfPaymentWithReceipt();
+
+    await waitFor(() => expect(storageRemoveMock).toHaveBeenCalledWith(['pdbt-1/recibo.pdf']));
+    expect(revertPayableDebtPaymentMock).toHaveBeenCalledWith('pdpm-1');
+    expect(revertPayableDebtPaymentMock.mock.invocationCallOrder[0])
+      .toBeLessThan(storageRemoveMock.mock.invocationCallOrder[0]);
+  });
+
+  it('keeps the receipt when the reversal fails', async () => {
+    revertPayableDebtPaymentMock.mockRejectedValue(new Error('falhou'));
+    await confirmReversalOfPaymentWithReceipt();
+
+    await waitFor(() => expect(revertPayableDebtPaymentMock).toHaveBeenCalledWith('pdpm-1'));
+    await waitFor(() => expect(toastErrorMock).toHaveBeenCalled());
+    expect(storageRemoveMock).not.toHaveBeenCalled();
   });
 
   it('filters payable debts by status when clicking status tabs', async () => {

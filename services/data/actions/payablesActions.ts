@@ -66,7 +66,8 @@ export const createPayablesActions = ({
     if (updates.notes !== undefined) payload.notes = updates.notes || null;
     const { error } = await client.from('creditors').update(payload).eq('id', id);
     if (error) throw error;
-    setCreditors((prev) => prev.map((c) => (c.id === id ? { ...c, ...updates } : c)));
+    const localUpdates = updates.name !== undefined ? { ...updates, name: payload.name } : updates;
+    setCreditors((prev) => prev.map((c) => (c.id === id ? { ...c, ...localUpdates } : c)));
   };
 
   const removeCreditor = async (id: string): Promise<void> => {

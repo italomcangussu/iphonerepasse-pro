@@ -314,11 +314,12 @@ const PayableDebts: React.FC = () => {
   const handleRevertPayment = async () => {
     if (!paymentToRevert) return;
     await run(async () => {
+      // Estorna antes de mexer no comprovante: se o estorno falhar, o arquivo continua lá.
+      await revertPayableDebtPayment(paymentToRevert.id);
       if (paymentToRevert.attachmentPath) {
-        // Falhar ao remover o comprovante não pode impedir o estorno.
+        // O estorno já foi feito; um arquivo órfão no storage não muda o resultado.
         await supabase.storage.from('payable-debt-receipts').remove([paymentToRevert.attachmentPath]).catch(ignoreBestEffortFailure);
       }
-      await revertPayableDebtPayment(paymentToRevert.id);
       toast.success('Pagamento estornado e valor devolvido à dívida.');
       setPaymentToRevert(null);
     }, { errorMsg: 'Não foi possível estornar o pagamento.', setLoading: setIsRevertingPayment });

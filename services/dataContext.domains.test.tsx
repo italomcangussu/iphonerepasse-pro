@@ -509,7 +509,7 @@ describe('DataProvider parts and costs actions (characterization)', () => {
 });
 
 describe('DataProvider creditors and payable debts actions (characterization)', () => {
-  it('adds, updates and removes creditors (CURRENT BEHAVIOR: update trims only the DB name, not the local one)', async () => {
+  it('adds, updates and removes creditors (update trims the name in the DB and in local state)', async () => {
     await renderLoaded({ finance: true });
     const creditor = await run(() => data().addCreditor({ name: ' Casa ', document: '', phone: '', email: '', notes: '' } as never));
     expect(writesTo('creditors')[0].payload).toEqual({
@@ -520,7 +520,7 @@ describe('DataProvider creditors and payable debts actions (characterization)', 
 
     await run(() => data().updateCreditor('cred-2', { name: ' Novo ', phone: '' }));
     expect(writesTo('creditors')[1].payload).toEqual({ name: 'Novo', phone: null });
-    expect(data().creditors.find((item) => item.id === 'cred-2')?.name).toBe(' Novo ');
+    expect(data().creditors.find((item) => item.id === 'cred-2')?.name).toBe('Novo');
 
     await run(() => data().removeCreditor('cred-new'));
     expect(data().creditors.map((item) => item.id)).not.toContain('cred-new');
