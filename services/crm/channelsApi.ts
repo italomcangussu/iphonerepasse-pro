@@ -174,6 +174,40 @@ export type ChannelFormValues = {
   instagramUsername: string;
 };
 
+const trimOrNull = (value: string): string | null => value.trim() || null;
+
+/** Campos UAZAPI: só valem para canais `uazapi`; nos outros vão nulos. */
+const uazFields = (form: ChannelFormValues, uazSubdomain: string) => {
+  if (form.provider !== 'uazapi') {
+    return {
+      uaz_subdomain: 'api',
+      uaz_instance_token: null,
+      uaz_admin_token: null,
+      uaz_instance_name: null,
+      uaz_webhook_id: null,
+      uaz_connection_status: 'unknown' as const,
+    };
+  }
+  return {
+    uaz_subdomain: uazSubdomain,
+    uaz_instance_token: trimOrNull(form.uazInstanceToken),
+    uaz_admin_token: trimOrNull(form.uazAdminToken),
+    uaz_instance_name: trimOrNull(form.uazInstanceName),
+    uaz_webhook_id: trimOrNull(form.uazWebhookId),
+    uaz_connection_status: form.uazConnectionStatus,
+  };
+};
+
+/** Campos do Instagram: só valem para `instagram_official`. */
+const instagramFields = (form: ChannelFormValues) => {
+  const isInstagram = form.provider === 'instagram_official';
+  return {
+    instagram_verify_token: isInstagram ? trimOrNull(form.instagramVerifyToken) : null,
+    instagram_ig_user_id: isInstagram ? trimOrNull(form.instagramIgUserId) : null,
+    instagram_username: isInstagram ? trimOrNull(form.instagramUsername) : null,
+  };
+};
+
 /**
  * Linha gravada em crm_channels: textos aparados e vazio → null; campos UAZAPI só para
  * `uazapi` e campos do Instagram só para `instagram_official`.
@@ -182,32 +216,33 @@ export const buildChannelPayload = (
   form: ChannelFormValues,
   fallbackStoreId: string | null | undefined,
   uazSubdomain: string,
-) => ({
-  store_id: form.storeId || fallbackStoreId,
-  name: form.name.trim(),
-  provider: form.provider,
-  phone_number: form.phoneNumber.trim(),
-  is_active: form.isActive,
-  is_admin_console: form.isAdminConsole,
-  use_for_manual: form.useForManual,
-  use_for_automation: form.useForAutomation,
-  api_endpoint: form.apiEndpoint.trim() || null,
-  api_key: form.apiKey.trim() || null,
-  uaz_subdomain: form.provider === 'uazapi' ? uazSubdomain : 'api',
-  webhook_secret: form.webhookSecret.trim() || null,
-  ai_resume_webhook_url: form.aiResumeWebhookUrl.trim() || null,
-  ai_entry_mode: form.aiEntryMode,
-  uaz_instance_token: form.provider === 'uazapi' ? form.uazInstanceToken.trim() || null : null,
-  uaz_admin_token: form.provider === 'uazapi' ? form.uazAdminToken.trim() || null : null,
-  uaz_instance_name: form.provider === 'uazapi' ? form.uazInstanceName.trim() || null : null,
-  uaz_webhook_id: form.provider === 'uazapi' ? form.uazWebhookId.trim() || null : null,
-  uaz_connection_status: form.provider === 'uazapi' ? form.uazConnectionStatus : 'unknown',
-  inbound_funnel_id: form.inboundFunnelId || null,
-  inbound_funnel_stage: form.inboundFunnelStage || null,
-  instagram_verify_token: form.provider === 'instagram_official' ? form.instagramVerifyToken.trim() || null : null,
-  instagram_ig_user_id: form.provider === 'instagram_official' ? form.instagramIgUserId.trim() || null : null,
-  instagram_username: form.provider === 'instagram_official' ? form.instagramUsername.trim() || null : null,
-});
+) => {
+  const uaz = uazFields(form, uazSubdomain);
+  return {
+    store_id: form.storeId || fallbackStoreId,
+    name: form.name.trim(),
+    provider: form.provider,
+    phone_number: form.phoneNumber.trim(),
+    is_active: form.isActive,
+    is_admin_console: form.isAdminConsole,
+    use_for_manual: form.useForManual,
+    use_for_automation: form.useForAutomation,
+    api_endpoint: trimOrNull(form.apiEndpoint),
+    api_key: trimOrNull(form.apiKey),
+    uaz_subdomain: uaz.uaz_subdomain,
+    webhook_secret: trimOrNull(form.webhookSecret),
+    ai_resume_webhook_url: trimOrNull(form.aiResumeWebhookUrl),
+    ai_entry_mode: form.aiEntryMode,
+    uaz_instance_token: uaz.uaz_instance_token,
+    uaz_admin_token: uaz.uaz_admin_token,
+    uaz_instance_name: uaz.uaz_instance_name,
+    uaz_webhook_id: uaz.uaz_webhook_id,
+    uaz_connection_status: uaz.uaz_connection_status,
+    inbound_funnel_id: form.inboundFunnelId || null,
+    inbound_funnel_stage: form.inboundFunnelStage || null,
+    ...instagramFields(form),
+  };
+};
 
 export type ChannelPayload = ReturnType<typeof buildChannelPayload>;
 
