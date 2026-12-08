@@ -672,11 +672,11 @@ describe('DataProvider customer actions (characterization)', () => {
     expect(data().customers[0]).toMatchObject({ name: 'MARIA SILVA', cpf: '', totalSpent: 300 });
   });
 
-  it('CURRENT BEHAVIOR: removeCustomer swallows the delete error and keeps the customer', async () => {
+  it('throws when removing a customer fails, keeping the customer', async () => {
     seedCustomers();
     await renderLoaded();
     state.failures['customers:delete'] = { message: 'fk' };
-    await run(() => data().removeCustomer('cust-1'));
+    await expect(run(() => data().removeCustomer('cust-1'))).rejects.toEqual({ message: 'fk' });
     expect(data().customers).toHaveLength(1);
 
     delete state.failures['customers:delete'];
