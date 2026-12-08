@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useParams } from "react-router-dom";
 import { useDisclosure } from '../../hooks/useDisclosure';
-import { m, AnimatePresence } from "framer-motion";
+import { m } from "framer-motion";
 import {
   AlertCircle,
   ArrowLeft,
@@ -100,6 +99,8 @@ import {
 import MediaViewer, { type MediaViewerState } from "./conversations/MediaViewer";
 import { renderSearchSnippet } from "./conversations/searchSnippet";
 import LeadOptionsMenu from "./conversations/LeadOptionsMenu";
+import AttachSheet from "./conversations/AttachSheet";
+import ThreadEmptyState from "./conversations/ThreadEmptyState";
 
 type ComposerAttachment = { id: string; file: File; previewUrl: string | null };
 
@@ -179,17 +180,6 @@ const ConversationsPage: React.FC = () => {
   const { isOpen: isAttachSheetOpen, open: openAttachSheet, close: closeAttachSheet } = useDisclosure();
   const pendingFilePickerModeRef = useRef<AttachmentPickerMode>("single");
   const micPermission = usePermissionState('microphone');
-
-  useEffect(() => {
-    if (!isAttachSheetOpen) return undefined;
-
-    const handleAttachSheetKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeAttachSheet();
-    };
-
-    document.addEventListener("keydown", handleAttachSheetKeyDown);
-    return () => document.removeEventListener("keydown", handleAttachSheetKeyDown);
-  }, [closeAttachSheet, isAttachSheetOpen]);
 
   // ── filters
   const [search, setSearch] = useState("");
@@ -1739,35 +1729,7 @@ const ConversationsPage: React.FC = () => {
                 </m.footer>
               </>
             ) : (
-              <div className="flex flex-1 flex-col items-center justify-center p-12 text-center">
-                <m.div
-                  initial={{ scale: 0.9, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  transition={{ duration: 0.8, ease: "circOut" }}
-                  className="relative mb-8"
-                >
-                  <div className="absolute inset-0 -m-8 scale-150 rounded-full bg-brand-500/5 blur-3xl dark:bg-brand-500/10" />
-                  <div className="relative flex h-24 w-24 items-center justify-center rounded-[32px] border border-brand-200/30 bg-white pl-shadow-float dark:border-brand-500/20 dark:bg-slate-900">
-                    <Bot size={42} className="text-brand-600 dark:text-brand-400" />
-                  </div>
-                  <m.div
-                    animate={{ y: [0, -4, 0] }}
-                    transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
-                    className="absolute -right-4 -top-4 flex h-10 w-10 items-center justify-center rounded-full border border-slate-100 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900"
-                  >
-                    <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                  </m.div>
-                </m.div>
-                <div className="max-w-[280px] space-y-2">
-                  <h3 className="text-xl font-black tracking-tight text-slate-950 dark:text-white">Inbox CRM</h3>
-                  <p className="text-sm font-medium leading-relaxed text-slate-500 dark:text-slate-400">Selecione uma conversa à esquerda para iniciar o atendimento.</p>
-                </div>
-                <div className="mt-8 flex gap-3">
-                  <div className="h-1 w-8 rounded-full bg-brand-600" />
-                  <div className="h-1 w-2 rounded-full bg-slate-200 dark:bg-slate-800" />
-                  <div className="h-1 w-2 rounded-full bg-slate-200 dark:bg-slate-800" />
-                </div>
-              </div>
+              <ThreadEmptyState />
             )}
           </section>
           {selectedConversation && (
@@ -1786,63 +1748,12 @@ const ConversationsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Mobile attach action sheet — single entry point for the composer "+".
-          Portaled to <body> for the same reason as the lead-options sheet (the
-          backdrop-filtered composer would otherwise be the fixed containing block). */}
-      {isMobileViewport && createPortal(
-        <AnimatePresence>
-          {isAttachSheetOpen && (
-            <>
-              <m.button
-                type="button"
-                className="fixed inset-0 z-40 bg-slate-950/30 backdrop-blur-[1px] lg:hidden"
-                aria-label="Fechar"
-                onClick={closeAttachSheet}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-              />
-              <m.div
-                role="dialog"
-                aria-modal="true"
-                aria-label="Anexar"
-                className="fixed inset-x-0 bottom-0 z-50 mx-auto max-w-lg rounded-t-2xl border border-slate-200 bg-white px-4 pt-3 shadow-2xl dark:border-slate-800 dark:bg-slate-950 lg:hidden"
-                style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
-                initial={{ y: 28, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                exit={{ y: 28, opacity: 0 }}
-                transition={{ duration: 0.18 }}
-              >
-                <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-slate-300 dark:bg-slate-700" />
-                <div className="flex flex-col gap-2">
-                  <button
-                    type="button"
-                    className="flex w-full items-center gap-3 rounded-xl bg-slate-50 px-4 py-3.5 text-left font-medium text-slate-700 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-                    onClick={() => { closeAttachSheet(); requestFilePicker("media-batch"); }}
-                  >
-                    <ImageIcon size={18} className="text-brand-600 dark:text-brand-400" /> Foto / Vídeo
-                  </button>
-                  <button
-                    type="button"
-                    className="flex w-full items-center gap-3 rounded-xl bg-slate-50 px-4 py-3.5 text-left font-medium text-slate-700 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-                    onClick={() => { closeAttachSheet(); requestFilePicker("single"); }}
-                  >
-                    <Paperclip size={18} className="text-brand-600 dark:text-brand-400" /> Arquivo
-                  </button>
-                  <button
-                    type="button"
-                    className="mt-1 flex w-full items-center justify-center rounded-xl px-4 py-3.5 text-center font-semibold text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-900"
-                    onClick={closeAttachSheet}
-                  >
-                    Cancelar
-                  </button>
-                </div>
-              </m.div>
-            </>
-          )}
-        </AnimatePresence>,
-        document.body,
-      )}
+      <AttachSheet
+        isMobileViewport={isMobileViewport}
+        isOpen={isAttachSheetOpen}
+        onClose={closeAttachSheet}
+        onPick={requestFilePicker}
+      />
       <MediaViewer state={mediaViewer} onClose={() => setMediaViewer(null)} />
       <Modal open={isLeadInfoOpen && Boolean(selectedConversation)} onClose={() => setIsLeadInfoOpen(false)} title="Contexto da conversa" size="md">
         {selectedConversation && (
