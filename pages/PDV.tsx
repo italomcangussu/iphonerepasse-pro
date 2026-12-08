@@ -10,7 +10,6 @@ import { AddSellerModal } from '../components/AddSellerModal';
 import { StockFormModal } from '../components/StockFormModal';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAsyncHandler } from '../hooks/useAsyncHandler';
-import Modal from '../components/ui/Modal';
 import { iosSnappySpring, iosSpring } from '../components/motion/transitions';
 import { newId } from '../utils/id';
 import { PDV_PAYMENT_METHODS, getPaymentTypeLabel } from '../utils/payments';
@@ -50,6 +49,21 @@ import {
 import { formatCurrency } from './pdv/pdvFormat';
 import { SaleSuccessScreen } from './pdv/success/SaleSuccessScreen';
 import { useSaleReceiptDelivery } from './pdv/success/useSaleReceiptDelivery';
+import { DuplicateImeiModal } from './pdv/DuplicateImeiModal';
+import { DiscountModal } from './pdv/payment/DiscountModal';
+import { CardPaymentModal } from './pdv/payment/CardPaymentModal';
+import { BasicPaymentModal, DebitCardPaymentModal, DebtPaymentModal } from './pdv/payment/SimplePaymentModals';
+import {
+  emptyBasicPaymentForm,
+  emptyCardPaymentForm,
+  emptyDebitCardPaymentForm,
+  emptyDebtPaymentForm,
+  type BasicPaymentForm,
+  type BasicPaymentType,
+  type CardPaymentForm,
+  type DebitCardPaymentForm,
+  type DebtPaymentForm
+} from './pdv/payment/paymentForms';
 
 const PDV_CLIENT_REFUND_METHODS = ['Pix', 'Dinheiro'] as const;
 
@@ -140,37 +154,17 @@ const PDV: React.FC = () => {
   const { lastSale } = receiptDelivery;
 
   const { isOpen: isBasicPaymentModalOpen, open: openBasicPaymentModal, close: closeBasicPaymentModal } = useDisclosure();
-  const [basicPaymentType, setBasicPaymentType] = useState<'Pix' | 'Dinheiro'>('Pix');
-  const [basicPaymentForm, setBasicPaymentForm] = useState<{ amount: string; account: FinancialAccount }>({
-    amount: '',
-    account: ACCOUNT_BANK
-  });
+  const [basicPaymentType, setBasicPaymentType] = useState<BasicPaymentType>('Pix');
+  const [basicPaymentForm, setBasicPaymentForm] = useState<BasicPaymentForm>(emptyBasicPaymentForm);
 
   const { isOpen: isCardPaymentModalOpen, open: openCardPaymentModal, close: closeCardPaymentModal } = useDisclosure();
-  const [cardPaymentForm, setCardPaymentForm] = useState<{
-    netAmount: string;
-    account: FinancialAccount;
-    brand: 'visa_master' | 'outras';
-    selectedInstallments: number;
-  }>({
-    netAmount: '',
-    account: ACCOUNT_BANK,
-    brand: 'visa_master' as 'visa_master' | 'outras',
-    selectedInstallments: 1
-  });
+  const [cardPaymentForm, setCardPaymentForm] = useState<CardPaymentForm>(emptyCardPaymentForm);
 
   const { isOpen: isDebitCardPaymentModalOpen, open: openDebitCardPaymentModal, close: closeDebitCardPaymentModal } = useDisclosure();
-  const [debitCardPaymentForm, setDebitCardPaymentForm] = useState<{ netAmount: string; account: FinancialAccount }>({
-    netAmount: '',
-    account: ACCOUNT_BANK
-  });
+  const [debitCardPaymentForm, setDebitCardPaymentForm] = useState<DebitCardPaymentForm>(emptyDebitCardPaymentForm);
 
   const { isOpen: isDebtPaymentModalOpen, open: openDebtPaymentModal, close: closeDebtPaymentModal } = useDisclosure();
-  const [debtPaymentForm, setDebtPaymentForm] = useState({
-    dueDate: '',
-    installmentsTotal: '1',
-    notes: ''
-  });
+  const [debtPaymentForm, setDebtPaymentForm] = useState<DebtPaymentForm>(emptyDebtPaymentForm);
 
   // Trade-in superior: loja paga diferença ao cliente
   const [clientPaymentMode, setClientPaymentMode] = useState<'immediate' | 'payable_debt'>('immediate');
@@ -513,16 +507,6 @@ const PDV: React.FC = () => {
     clientPaymentMode === 'payable_debt' ||
     (clientPaymentMode === 'immediate' && !!clientPaymentAccount && !!clientPaymentMethod);
   const canFinish = isPaymentBalanced && cartItems.length > 0 && !!selectedClient && !!selectedSeller && !!selectedStore && isClientPaymentFormValid;
-  const cardRows = useMemo(() => {
-    const netAmount = parseDecimalBRL(cardPaymentForm.netAmount);
-    return Array.from({ length: 18 }, (_, index) => {
-      const installments = index + 1;
-      const rate = getCardRate(cardFeeSettings, cardPaymentForm.brand, installments);
-      const result = calculateCardCharge(netAmount, rate, installments);
-      return { installments, rate, ...result };
-    });
-  }, [cardFeeSettings, cardPaymentForm.brand, cardPaymentForm.netAmount]);
-
   useEffect(() => {
     if (clientOwedAmount > 0 && payments.length > 0) {
       setPayments([]);
@@ -760,7 +744,7 @@ const PDV: React.FC = () => {
         toast.error('Selecione um cliente antes de usar Devedor.');
         return;
       }
-      setDebtPaymentForm({ dueDate: '', installmentsTotal: '1', notes: '' });
+      setDebtPaymentForm(emptyDebtPaymentForm());
       openDebtPaymentModal();
       return;
     }
@@ -785,7 +769,7 @@ const PDV: React.FC = () => {
       return;
     }
 
-    setBasicPaymentType(type as 'Pix' | 'Dinheiro');
+    setBasicPaymentType(type as BasicPaymentType);
     setBasicPaymentForm({
       amount: remaining.toFixed(2),
       account: ACCOUNT_BANK
@@ -1073,15 +1057,10 @@ const PDV: React.FC = () => {
     pendingSaleIdRef.current = null;
     setFieldErrors({});
     setBasicPaymentType('Pix');
-    setBasicPaymentForm({ amount: '', account: ACCOUNT_BANK });
-    setCardPaymentForm({
-      netAmount: '',
-      account: ACCOUNT_BANK,
-      brand: 'visa_master' as const,
-      selectedInstallments: 1
-    });
-    setDebitCardPaymentForm({ netAmount: '', account: ACCOUNT_BANK });
-    setDebtPaymentForm({ dueDate: '', installmentsTotal: '1', notes: '' });
+    setBasicPaymentForm(emptyBasicPaymentForm());
+    setCardPaymentForm(emptyCardPaymentForm());
+    setDebitCardPaymentForm(emptyDebitCardPaymentForm());
+    setDebtPaymentForm(emptyDebtPaymentForm());
     setClientPaymentMode('immediate');
     setClientPaymentAccount(ACCOUNT_BANK);
     setClientPaymentMethod('Pix');
@@ -2078,427 +2057,60 @@ const PDV: React.FC = () => {
         }}
       />
 
-      <Modal
-        open={duplicateImeiItems.length > 0}
+      <DuplicateImeiModal
+        items={duplicateImeiItems}
+        stores={stores}
         onClose={() => setDuplicateImeiItems([])}
-        title="IMEI/Serial duplicado detectado"
-        size="xl"
-      >
-        <div className="space-y-4">
-          <p className="text-sm app-text-secondary">
-            Há mais de um registro ativo com o mesmo IMEI/Serial. Exclua o cadastro incorreto e tente adicionar o aparelho novamente.
-          </p>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {duplicateImeiItems.map((item) => (
-              <div key={item.id} className="rounded-ios border app-border p-3 space-y-2">
-                <div>
-                  <p className="font-semibold app-text-primary">{item.model} {item.capacity || ''}</p>
-                  <p className="text-xs app-text-muted">{item.color || 'Sem cor'} • IMEI/Serial {item.imei || '-'}</p>
-                </div>
-                <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs app-text-secondary">
-                  <dt>Condição</dt><dd className="text-right">{item.condition}</dd>
-                  <dt>Status</dt><dd className="text-right">{item.status}</dd>
-                  <dt>Loja</dt><dd className="text-right">{stores.find((store) => store.id === item.storeId)?.name || item.storeId || '-'}</dd>
-                  <dt>Compra</dt><dd className="text-right">R$ {formatCurrency(item.purchasePrice || 0)}</dd>
-                  <dt>Venda</dt><dd className="text-right">R$ {formatCurrency(item.sellPrice || 0)}</dd>
-                  <dt>Entrada</dt><dd className="text-right">{formatDateTimeBRL(item.entryDate)}</dd>
-                </dl>
-                <div className="flex gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteDuplicateItem(item.id)}
-                    className="ios-button-secondary text-red-600 border-red-200"
-                  >
-                    Excluir este
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDuplicateImeiItems((prev) => prev.filter((duplicate) => duplicate.id !== item.id))}
-                    className="ios-button-secondary"
-                  >
-                    Manter
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Modal>
+        onDelete={handleDeleteDuplicateItem}
+        onKeep={(stockItemId) => setDuplicateImeiItems((prev) => prev.filter((duplicate) => duplicate.id !== stockItemId))}
+      />
 
-      <Modal
+      <DiscountModal
         open={isDiscountModalOpen}
-        onClose={() => closeDiscountModal()}
-        title="Aplicar desconto"
-        size="sm"
-        centered={false}
-        onSubmit={handleApplyDiscount}
-        footer={
-          <div className="flex justify-end gap-3">
-            <button type="button" className="ios-button-secondary" onClick={() => closeDiscountModal()}>
-              Cancelar
-            </button>
-            <button type="submit" className="ios-button-primary">
-              Aplicar
-            </button>
-          </div>
-        }
-      >
-        <div className="space-y-4">
-          <div>
-            <p id="pdv-discount-type-label" className="ios-label">Tipo de desconto</p>
-            <div className="grid grid-cols-2 gap-2" role="group" aria-labelledby="pdv-discount-type-label">
-              <button
-                type="button"
-                aria-pressed={discountDraftType === 'amount'}
-                className={`ios-button-secondary text-sm ${discountDraftType === 'amount' ? 'border-brand-500 text-brand-500' : ''}`}
-                onClick={() => setDiscountDraftType('amount')}
-              >
-                R$
-              </button>
-              <button
-                type="button"
-                aria-pressed={discountDraftType === 'percent'}
-                className={`ios-button-secondary text-sm ${discountDraftType === 'percent' ? 'border-brand-500 text-brand-500' : ''}`}
-                onClick={() => setDiscountDraftType('percent')}
-              >
-                %
-              </button>
-            </div>
-          </div>
-          <div>
-            <label htmlFor="pdv-discount-value" className="ios-label">
-              Valor do desconto ({discountDraftType === 'amount' ? 'R$' : '%'})
-            </label>
-            <input
-              id="pdv-discount-value"
-              type="text"
-              inputMode="decimal"
-              className="ios-input tabular-nums font-semibold"
-              placeholder="0,00"
-              onFocus={(e) => e.target.select()}
-              value={discountDraftValue}
-              onChange={(event) =>
-                setDiscountDraftValue(
-                  maskDecimalInput(event.target.value, {
-                    maxDecimals: 2,
-                    max: discountDraftType === 'percent' ? 100 : undefined,
-                  })
-                )
-              }
-            />
-          </div>
-          <div className="rounded-ios-lg app-surface-soft p-3 text-sm space-y-1">
-            <div className="flex justify-between app-text-muted">
-              <span>Base negociada</span>
-              <span>R$ {formatCurrency(negotiatedSubtotal)}</span>
-            </div>
-            <div className="flex justify-between text-red-600">
-              <span>Desconto previsto</span>
-              <span>
-                - R$ {formatCurrency(
-                  discountDraftType === 'percent'
-                    ? roundCurrency(negotiatedSubtotal * (parseDecimalBRL(discountDraftValue) / 100))
-                    : roundCurrency(parseDecimalBRL(discountDraftValue))
-                )}
-              </span>
-            </div>
-            <div className="flex justify-between font-semibold app-text-primary pt-1 border-t app-border">
-              <span>Subtotal após desconto</span>
-              <span>
-                R$ {formatCurrency(
-                  Math.max(
-                    0,
-                    negotiatedSubtotal - (
-                      discountDraftType === 'percent'
-                        ? roundCurrency(negotiatedSubtotal * (parseDecimalBRL(discountDraftValue) / 100))
-                        : roundCurrency(parseDecimalBRL(discountDraftValue))
-                    )
-                  )
-                )}
-              </span>
-            </div>
-          </div>
-        </div>
-      </Modal>
+        onClose={closeDiscountModal}
+        onApply={handleApplyDiscount}
+        draftType={discountDraftType}
+        onDraftTypeChange={setDiscountDraftType}
+        draftValue={discountDraftValue}
+        onDraftValueChange={setDiscountDraftValue}
+        negotiatedSubtotal={negotiatedSubtotal}
+      />
 
-      <Modal
+      <BasicPaymentModal
         open={isBasicPaymentModalOpen}
-        onClose={() => closeBasicPaymentModal()}
-        title={`Adicionar ${basicPaymentType}`}
-        size="sm"
-        centered={false}
-        onSubmit={handleConfirmBasicPayment}
-        footer={
-          <div className="flex justify-end gap-3">
-            <button type="button" className="ios-button-secondary" onClick={() => closeBasicPaymentModal()}>
-              Cancelar
-            </button>
-            <button type="submit" className="ios-button-primary">
-              Adicionar
-            </button>
-          </div>
-        }
-      >
-        <div className="space-y-4">
-          <div>
-            <label htmlFor="pdv-basic-payment-amount" className="ios-label">Valor líquido para loja</label>
-            <input
-              id="pdv-basic-payment-amount"
-              type="text"
-              role="spinbutton"
-              inputMode="decimal"
-              className="ios-input tabular-nums font-semibold"
-              placeholder="0,00"
-              onFocus={(e) => e.target.select()}
-              value={basicPaymentForm.amount}
-              onChange={(e) => setBasicPaymentForm((prev) => ({ ...prev, amount: maskDecimalInput(e.target.value) }))}
-            />
-          </div>
-          <div>
-            <label htmlFor="pdv-basic-payment-account" className="ios-label">Conta de entrada</label>
-            <select
-              id="pdv-basic-payment-account"
-              className="ios-input"
-              value={basicPaymentForm.account}
-              onChange={(e) => setBasicPaymentForm((prev) => ({ ...prev, account: e.target.value as FinancialAccount }))}
-            >
-              {CASH_EQUIVALENT_ACCOUNTS.map((account) => (
-                <option key={account} value={account}>
-                  {account}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </Modal>
+        onClose={closeBasicPaymentModal}
+        type={basicPaymentType}
+        form={basicPaymentForm}
+        setForm={setBasicPaymentForm}
+        onConfirm={handleConfirmBasicPayment}
+      />
 
-      <Modal
+      <CardPaymentModal
         open={isCardPaymentModalOpen}
-        onClose={() => closeCardPaymentModal()}
-        title="Adicionar Cartão"
-        size="xl"
-        centered={false}
-        footer={
-          <div className="flex justify-end gap-3">
-            <button type="button" className="ios-button-secondary" onClick={() => closeCardPaymentModal()}>
-              Cancelar
-            </button>
-            <button type="button" className="ios-button-primary" onClick={handleConfirmCardPayment}>
-              Adicionar Cartão
-            </button>
-          </div>
-        }
-      >
-        <div className="space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-6 lg:grid-cols-12 gap-3">
-            <div className="md:col-span-2 lg:col-span-3">
-              <label htmlFor="pdv-card-payment-net-amount" className="ios-label">Valor líquido para loja</label>
-              <input
-                id="pdv-card-payment-net-amount"
-                type="text"
-                role="spinbutton"
-                inputMode="decimal"
-                className="ios-input tabular-nums font-semibold"
-                placeholder="0,00"
-                onFocus={(e) => e.target.select()}
-                value={cardPaymentForm.netAmount}
-                onChange={(e) => setCardPaymentForm((prev) => ({ ...prev, netAmount: maskDecimalInput(e.target.value) }))}
-              />
-            </div>
-            <div className="md:col-span-2 lg:col-span-3">
-              <label htmlFor="pdv-card-payment-account" className="ios-label">Conta de entrada</label>
-              <select
-                id="pdv-card-payment-account"
-                className="ios-input"
-                value={cardPaymentForm.account}
-                onChange={(e) => setCardPaymentForm((prev) => ({ ...prev, account: e.target.value as FinancialAccount }))}
-              >
-                {CASH_EQUIVALENT_ACCOUNTS.map((account) => (
-                  <option key={account} value={account}>
-                    {account}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="md:col-span-2 lg:col-span-6">
-              <p id="pdv-card-brand-label" className="ios-label">Bandeira</p>
-              <div className="grid grid-cols-2 gap-2" role="group" aria-labelledby="pdv-card-brand-label">
-                <button
-                  type="button"
-                  aria-pressed={cardPaymentForm.brand === 'visa_master'}
-                  className={`ios-button-secondary text-xs ${cardPaymentForm.brand === 'visa_master' ? 'border-green-500 text-green-600' : ''}`}
-                  onClick={() => setCardPaymentForm((prev) => ({ ...prev, brand: 'visa_master' }))}
-                >
-                  Visa / Master
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={cardPaymentForm.brand === 'outras'}
-                  className={`ios-button-secondary text-xs ${cardPaymentForm.brand === 'outras' ? 'border-orange-500 text-orange-600' : ''}`}
-                  onClick={() => setCardPaymentForm((prev) => ({ ...prev, brand: 'outras' }))}
-                >
-                  Outras
-                </button>
-              </div>
-            </div>
-          </div>
+        onClose={closeCardPaymentModal}
+        form={cardPaymentForm}
+        setForm={setCardPaymentForm}
+        cardFeeSettings={cardFeeSettings}
+        onConfirm={handleConfirmCardPayment}
+      />
 
-          <div className="rounded-ios-lg border app-border p-2 md:p-3">
-            <p id="pdv-card-installments-label" className="text-xs uppercase tracking-wide app-text-muted mb-2">
-              Escolha as parcelas
-            </p>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2" role="group" aria-labelledby="pdv-card-installments-label">
-              {cardRows.map((row) => {
-                const isSelected = cardPaymentForm.selectedInstallments === row.installments;
-                return (
-                  <button
-                    key={row.installments}
-                    type="button"
-                    onClick={() => setCardPaymentForm((prev) => ({ ...prev, selectedInstallments: row.installments }))}
-                    aria-pressed={isSelected}
-                    aria-label={`${row.installments}x no cartão`}
-                    className={`text-left rounded-ios border px-2.5 py-2 transition-colors ${
-                      isSelected
-                        ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/20'
-                        : 'app-border app-surface-soft-hover'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-brand-500">{row.installments}x</span>
-                      <span className="text-xs font-semibold app-text-primary">
-                        R$ {row.customerAmount.toLocaleString('pt-BR')}
-                      </span>
-                    </div>
-                    <p className="text-ios-caption app-text-muted mt-1">
-                      Taxa {row.rate.toFixed(2)}% • Parcela R$ {row.installmentAmount.toLocaleString('pt-BR')}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      </Modal>
-
-      <Modal
+      <DebitCardPaymentModal
         open={isDebitCardPaymentModalOpen}
-        onClose={() => closeDebitCardPaymentModal()}
-        title="Adicionar Cartão Débito"
-        size="sm"
-        centered={false}
-        onSubmit={handleConfirmDebitCardPayment}
-        footer={
-          <div className="flex justify-end gap-3">
-            <button type="button" className="ios-button-secondary" onClick={() => closeDebitCardPaymentModal()}>
-              Cancelar
-            </button>
-            <button type="submit" className="ios-button-primary">
-              Adicionar Débito
-            </button>
-          </div>
-        }
-      >
-        <div className="space-y-4">
-          <div>
-            <label htmlFor="pdv-debit-card-payment-net-amount" className="ios-label">Valor líquido para loja</label>
-            <input
-              id="pdv-debit-card-payment-net-amount"
-              type="text"
-              role="spinbutton"
-              inputMode="decimal"
-              className="ios-input tabular-nums font-semibold"
-              placeholder="0,00"
-              onFocus={(e) => e.target.select()}
-              value={debitCardPaymentForm.netAmount}
-              onChange={(e) => setDebitCardPaymentForm((prev) => ({ ...prev, netAmount: maskDecimalInput(e.target.value) }))}
-            />
-          </div>
-          <div>
-            <label htmlFor="pdv-debit-card-payment-account" className="ios-label">Conta de entrada</label>
-            <select
-              id="pdv-debit-card-payment-account"
-              className="ios-input"
-              value={debitCardPaymentForm.account}
-              onChange={(e) => setDebitCardPaymentForm((prev) => ({ ...prev, account: e.target.value as FinancialAccount }))}
-            >
-              {CASH_EQUIVALENT_ACCOUNTS.map((account) => (
-                <option key={account} value={account}>
-                  {account}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="rounded-ios-lg border app-border p-3">
-            <p className="text-xs app-text-muted mb-1">Taxa configurada</p>
-            <p className="text-ios-subhead font-semibold app-text-primary">{Number(cardFeeSettings.debitRate || 0).toFixed(2)}%</p>
-            <p className="text-xs app-text-muted mt-1">
-              Cliente paga R$ {calculateCardCharge(parseDecimalBRL(debitCardPaymentForm.netAmount), cardFeeSettings.debitRate, 1).customerAmount.toLocaleString('pt-BR')}
-            </p>
-          </div>
-        </div>
-      </Modal>
+        onClose={closeDebitCardPaymentModal}
+        form={debitCardPaymentForm}
+        setForm={setDebitCardPaymentForm}
+        debitRate={cardFeeSettings.debitRate}
+        onConfirm={handleConfirmDebitCardPayment}
+      />
 
-      <Modal
+      <DebtPaymentModal
         open={isDebtPaymentModalOpen}
-        onClose={() => closeDebtPaymentModal()}
-        title="Configurar Devedor"
-        size="sm"
-        centered={false}
-        onSubmit={handleConfirmDebtPayment}
-        footer={
-          <div className="flex justify-end gap-3">
-            <button type="button" className="ios-button-secondary" onClick={() => closeDebtPaymentModal()}>
-              Cancelar
-            </button>
-            <button type="submit" className="ios-button-primary">
-              Confirmar
-            </button>
-          </div>
-        }
-      >
-        <div className="space-y-4">
-          <div className="ios-card p-3">
-            <p className="text-xs app-text-muted mb-1">Valor em aberto</p>
-            <p className="text-ios-title-3 font-bold text-brand-500">R$ {remaining.toLocaleString('pt-BR')}</p>
-          </div>
-          <div className="grid grid-cols-1 gap-3">
-            <div>
-              <label htmlFor="pdv-debt-payment-installments" className="ios-label">Parcelas</label>
-              <input
-                id="pdv-debt-payment-installments"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                step={1}
-                className="ios-input"
-                onFocus={(e) => e.target.select()}
-                value={debtPaymentForm.installmentsTotal}
-                onChange={(e) => setDebtPaymentForm((prev) => ({ ...prev, installmentsTotal: e.target.value }))}
-              />
-            </div>
-            <div>
-              <label htmlFor="pdv-debt-payment-due-date" className="ios-label">1º Vencimento (opcional)</label>
-              <input
-                id="pdv-debt-payment-due-date"
-                type="date"
-                className="ios-input"
-                value={debtPaymentForm.dueDate}
-                onChange={(e) => setDebtPaymentForm((prev) => ({ ...prev, dueDate: e.target.value }))}
-              />
-            </div>
-          </div>
-          <div>
-            <label htmlFor="pdv-debt-payment-notes" className="ios-label">Observação (opcional)</label>
-            <textarea
-              id="pdv-debt-payment-notes"
-              className="ios-input min-h-20"
-              value={debtPaymentForm.notes}
-              onChange={(e) => setDebtPaymentForm((prev) => ({ ...prev, notes: e.target.value }))}
-              placeholder="Ex: parcela mensal todo dia 10"
-            />
-          </div>
-        </div>
-      </Modal>
+        onClose={closeDebtPaymentModal}
+        form={debtPaymentForm}
+        setForm={setDebtPaymentForm}
+        remaining={remaining}
+        onConfirm={handleConfirmDebtPayment}
+      />
     </div>
     </div>
   );
