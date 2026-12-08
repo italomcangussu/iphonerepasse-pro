@@ -69,7 +69,7 @@ if (!code.includes(OLD)) throw new Error("bloco reattach antigo não encontrado 
 if ((code.split(OLD).length - 1) !== 1) throw new Error("bloco antigo deveria aparecer 1x");
 
 const next = code.replace(OLD, NEW);
-// eslint-disable-next-line no-new-func
+// eslint-disable-next-line no-new-func -- syntax-assert do código do nó n8n: compila sem executar antes do PUT
 new Function(next); // syntax-assert
 if (!next.includes("leadStateFallback") || next.includes(OLD)) throw new Error("replace inconsistente");
 node.parameters.jsCode = next;

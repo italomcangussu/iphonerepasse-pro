@@ -76,7 +76,7 @@ if (code.includes(P1_MARK)) {
   if ((code.split(P1_OLD).length - 1) !== 1) throw new Error("PARTE 1: bloco antigo deveria aparecer 1x");
   if (!code.includes("function formatBatteryHealth")) throw new Error("PARTE 1: formatBatteryHealth ausente — não posso referenciar");
   const next = code.replace(P1_OLD, P1_NEW);
-  // eslint-disable-next-line no-new-func
+  // eslint-disable-next-line no-new-func -- syntax-assert do código do nó n8n: compila sem executar antes do PUT
   new Function(next); // syntax-assert
   node13.parameters.jsCode = next;
   applied.push("parte1");

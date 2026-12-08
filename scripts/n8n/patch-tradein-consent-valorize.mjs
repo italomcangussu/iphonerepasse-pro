@@ -56,7 +56,7 @@ for (const t of TARGETS) {
   const next = cur.replace(t.old, t.new);
   if (next.includes(t.old) || !next.includes(t.new)) throw new Error(`${t.node}: replace inconsistente`);
   if (t.isCode) {
-    // eslint-disable-next-line no-new-func
+    // eslint-disable-next-line no-new-func -- syntax-assert do código do nó n8n: compila sem executar antes do PUT
     new Function(next); // syntax-assert (não executa)
   }
   t.set(node, next);
