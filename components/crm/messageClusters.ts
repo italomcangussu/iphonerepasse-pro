@@ -1,4 +1,4 @@
-import type { MessageBubbleMessage } from './MessageBubble';
+import type { MessageBubbleMessage } from './messageBubbleTypes';
 
 export type MessageClusterPosition = 'single' | 'first' | 'middle' | 'last';
 
