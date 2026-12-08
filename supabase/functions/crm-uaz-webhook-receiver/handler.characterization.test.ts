@@ -311,8 +311,10 @@ Deno.test("a first customer message creates lead, conversation and message, then
 
     const conversationInsert = fake.callsTo("crm_conversations", "POST")[0].body as Json;
     assertObjectMatch(conversationInsert, { status: "open", ai_enabled: true, talk_id: CUSTOMER_JID, is_group: false });
-    // CURRENT BEHAVIOR: a 1:1 chat stores the contact name as group_name.
-    assertEquals(conversationInsert.group_name, "Maria");
+    // A 1:1 chat has no group: group_name and group_avatar_url stay null (the
+    // contact name comes from the lead).
+    assertEquals(conversationInsert.group_name, null);
+    assertEquals(conversationInsert.group_avatar_url, null);
 
     const message = fake.rows("crm_messages")[0];
     assertObjectMatch(message, {

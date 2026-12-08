@@ -641,10 +641,11 @@ const createConversation = async (
       lead_id: leadId,
       channel_id: channel.id,
       talk_id: message.talkId,
+      // Group messages are ignored upstream, so this is always a 1:1 chat: the
+      // group_* columns stay null and the contact name lives on the lead.
       is_group: false,
-      // CURRENT BEHAVIOR: on a 1:1 chat this is the contact name.
-      group_name: message.groupInfo.name,
-      group_avatar_url: message.groupInfo.avatarUrl,
+      group_name: null,
+      group_avatar_url: null,
       status: message.fromMe ? "human_handling" : "open",
       ai_enabled: !message.fromMe,
     })
