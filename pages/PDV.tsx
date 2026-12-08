@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useDisclosure } from '../hooks/useDisclosure';
 import { AnimatePresence, LayoutGroup, m, useReducedMotion } from 'framer-motion';
 import { useData } from '../services/dataContext';
-import { StockStatus, StockItem, PaymentMethod, Sale, Condition, FinancialAccount, Customer } from '../types';
-import { User, Smartphone, Printer, CheckCircle, Check, AlertCircle, ShieldCheck, X, Trash2, Battery, CreditCard, MessageCircle, UserPlus } from 'lucide-react';
+import { StockStatus, StockItem, PaymentMethod, Condition, FinancialAccount } from '../types';
+import { User, Smartphone, Check, AlertCircle, ShieldCheck, X, Trash2, Battery, CreditCard, UserPlus } from 'lucide-react';
 import { Combobox } from '../components/ui/Combobox';
 import { AddCustomerModal } from '../components/AddCustomerModal';
 import { AddSellerModal } from '../components/AddSellerModal';
@@ -11,7 +11,6 @@ import { StockFormModal } from '../components/StockFormModal';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAsyncHandler } from '../hooks/useAsyncHandler';
 import Modal from '../components/ui/Modal';
-import { SaleCelebration } from '../components/motion';
 import { iosSnappySpring, iosSpring } from '../components/motion/transitions';
 import { newId } from '../utils/id';
 import { PDV_PAYMENT_METHODS, getPaymentTypeLabel } from '../utils/payments';
@@ -21,19 +20,11 @@ import { trackUxEvent } from '../services/telemetry';
 import { Link } from 'react-router-dom';
 import { calculateCardCharge, getCardRate } from '../utils/cardFees';
 import { ACCOUNT_BANK, CASH_EQUIVALENT_ACCOUNTS } from '../utils/financialAccounts';
-import { sendReceiptWhatsApp, normalizeWhatsAppPhone } from '../utils/sendReceiptWhatsApp';
-import { asWhatsAppSendError, type WhatsAppSendError } from '../utils/whatsappSendError';
-import WhatsAppSendFailure from '../components/WhatsAppSendFailure';
-import CareContractModal from '../components/care/CareContractModal';
-import { formatSaleNumber } from '../utils/saleCode';
 import { ObservationsList } from '../components/ObservationsList';
 import { roundCurrency, type DiscountInputType } from '../utils/pdvPricing';
 import { filterProductSearchOptions } from '../utils/productSearch';
 import { supportsDeviceRam } from '../components/stock-form/stockDeviceOptions';
 import { formatDateTimeBRL, formatDecimalBRL, getCpfOrCnpjLabel, maskDecimalInput, parseDecimalBRL } from '../utils/inputMasks';
-import { buildSaleReceiptData, toReceiptCustomer } from '../utils/receiptData';
-import { useReceiptPrint } from '../hooks/useReceiptPrint';
-import type { ReceiptPrintLayout } from '../utils/receiptPdf';
 import {
   isReservationTradeInIncomplete,
   keepActiveReservationTradeIns,
@@ -57,7 +48,8 @@ import {
   type ProductConditionFilter
 } from './pdv/pdvDraft';
 import { formatCurrency } from './pdv/pdvFormat';
-import { SaleReceiptPrintArea } from './pdv/receipt/SaleReceiptPrintArea';
+import { SaleSuccessScreen } from './pdv/success/SaleSuccessScreen';
+import { useSaleReceiptDelivery } from './pdv/success/useSaleReceiptDelivery';
 
 const PDV_CLIENT_REFUND_METHODS = ['Pix', 'Dinheiro'] as const;
 
@@ -128,8 +120,6 @@ const PDV: React.FC = () => {
   const [discountDraftType, setDiscountDraftType] = useState<DiscountInputType>('amount');
   const [discountDraftValue, setDiscountDraftValue] = useState('');
   const [payments, setPayments] = useState<PaymentMethod[]>([]);
-  const [lastSale, setLastSale] = useState<Sale | null>(null);
-  const [lastSaleCustomer, setLastSaleCustomer] = useState<Customer | null>(null);
   const [commissionInput, setCommissionInput] = useState('50,00');
   const commission = parseDecimalBRL(commissionInput);
   const setCommission = (val: number | string) => {
@@ -138,16 +128,16 @@ const PDV: React.FC = () => {
   const [isFinishingSale, setIsFinishingSale] = useState(false);
   const finishSaleInFlightRef = useRef(false);
   const pendingSaleIdRef = useRef<string | null>(null);
-  const { isOpen: isPrintFormatModalOpen, open: openPrintFormatModal, close: closePrintFormatModal } = useDisclosure();
-  const [receiptPrintLayout, setReceiptPrintLayout] = useState<ReceiptPrintLayout>('80mm');
-  const [isSendingWhatsApp, setIsSendingWhatsApp] = useState(false);
-  const [isCareModalOpen, setIsCareModalOpen] = useState(false);
-  const [whatsAppFailure, setWhatsAppFailure] = useState<WhatsAppSendError | null>(null);
-  const { printReceipt, clearPrintLayout } = useReceiptPrint({
-    armManualPrint: step === 3 && Boolean(lastSale),
-    layout: receiptPrintLayout,
-    logoUrl: businessProfile?.logoUrl
+  const receiptDelivery = useSaleReceiptDelivery({
+    step,
+    customers,
+    sellers,
+    businessProfile,
+    selectedStore,
+    updateCustomer,
+    toast
   });
+  const { lastSale } = receiptDelivery;
 
   const { isOpen: isBasicPaymentModalOpen, open: openBasicPaymentModal, close: closeBasicPaymentModal } = useDisclosure();
   const [basicPaymentType, setBasicPaymentType] = useState<'Pix' | 'Dinheiro'>('Pix');
@@ -1021,8 +1011,7 @@ const PDV: React.FC = () => {
       await run(async () => {
         const createdSale = await addSale(saleForDb);
         pendingSaleIdRef.current = null;
-        setLastSaleCustomer(saleCustomerSnapshot);
-        setLastSale(createdSale);
+        receiptDelivery.showSale(createdSale, saleCustomerSnapshot);
         setOriginalSaleId(null);
         setOriginalSaleDate(null);
         setStep(3);
@@ -1060,7 +1049,7 @@ const PDV: React.FC = () => {
   };
 
   const resetSaleFlow = () => {
-    setWhatsAppFailure(null);
+    receiptDelivery.reset();
     setStep(1);
     setSelectedStore('');
     setSelectedSeller('');
@@ -1078,16 +1067,11 @@ const PDV: React.FC = () => {
     setDiscountConfig({ type: 'amount', value: 0 });
     setDiscountDraftType('amount');
     setDiscountDraftValue('');
-    setLastSale(null);
-    setLastSaleCustomer(null);
     setCommission(50);
     setIsFinishingSale(false);
     finishSaleInFlightRef.current = false;
     pendingSaleIdRef.current = null;
     setFieldErrors({});
-    closePrintFormatModal();
-    setReceiptPrintLayout('80mm');
-    setIsSendingWhatsApp(false);
     setBasicPaymentType('Pix');
     setBasicPaymentForm({ amount: '', account: ACCOUNT_BANK });
     setCardPaymentForm({
@@ -1109,248 +1093,17 @@ const PDV: React.FC = () => {
     pendingDraftRef.current = null;
     draftConsumedRef.current = true;
     setHasDraftInStorage(false);
-    clearPrintLayout();
     clearPdvDraft(window.localStorage);
   };
 
-  const openPrintReceiptModal = () => {
-    if (!lastSale) return;
-    openPrintFormatModal();
-  };
-
-  const handlePrintReceipt = () => {
-    if (!lastSale) return;
-    const selectedLayout = receiptPrintLayout;
-    const saleCustomer =
-      customers.find((customer) => customer.id === lastSale.customerId) ||
-      (lastSaleCustomer?.id === lastSale.customerId ? lastSaleCustomer : null);
-    const saleSeller = sellers.find((seller) => seller.id === lastSale.sellerId);
-
-    const receiptData = buildSaleReceiptData(lastSale, {
-      businessProfile,
-      customer: toReceiptCustomer(saleCustomer),
-      sellerName: saleSeller?.name || 'Não identificado'
-    });
-
-    closePrintFormatModal();
-    // Sem `await` e sem `setTimeout`: a construção do PDF é síncrona e a entrega
-    // precisa acontecer dentro do gesto do usuário para o Safari não recusar o
-    // compartilhamento.
-    void printReceipt(receiptData, selectedLayout).catch(() => {
-      toast.error('Não foi possível gerar o comprovante.');
-    });
-  };
-
-  const deliverReceiptViaWhatsApp = async (customer: Customer, rawPhone: string) => {
-    if (!lastSale) return;
-    const normalizedPhone = normalizeWhatsAppPhone(rawPhone);
-    if (!normalizedPhone) {
-      setWhatsAppFailure(asWhatsAppSendError(new Error('Telefone inválido para envio via WhatsApp.')));
-      return;
-    }
-    setIsSendingWhatsApp(true);
-    try {
-      const storeId = lastSale.storeId || selectedStore;
-      const saleSeller = sellers.find((seller) => seller.id === lastSale.sellerId);
-      await sendReceiptWhatsApp({
-        phone: normalizedPhone,
-        storeId,
-        saleId: lastSale.id,
-        customerName: customer.name,
-        sellerName: saleSeller?.name,
-        saleNumber: lastSale.saleNumber,
-        elementId: 'receipt-content-a4'
-      });
-      setWhatsAppFailure(null);
-      toast.success(`Comprovante enviado via WhatsApp para ${rawPhone}!`);
-    } catch (err: unknown) {
-      setWhatsAppFailure(asWhatsAppSendError(err, normalizedPhone));
-    } finally {
-      setIsSendingWhatsApp(false);
-    }
-  };
-
-  const findLastSaleCustomer = () => {
-    if (!lastSale) return null;
-    return (
-      customers.find((c) => c.id === lastSale.customerId) ||
-      (lastSaleCustomer?.id === lastSale.customerId ? lastSaleCustomer : null)
-    );
-  };
-
-  const handleSendWhatsApp = async () => {
-    const saleCustomer = findLastSaleCustomer();
-    if (!saleCustomer?.phone) {
-      toast.error('Cliente sem número de telefone cadastrado.');
-      return;
-    }
-    await deliverReceiptViaWhatsApp(saleCustomer, saleCustomer.phone);
-  };
-
-  // Número sem WhatsApp: o operador corrige no próprio aviso; salvamos no
-  // cadastro do cliente (senão o erro volta no próximo envio) e reenviamos.
-  const handleFixPhoneAndResend = async (newPhone: string) => {
-    const saleCustomer = findLastSaleCustomer();
-    if (!saleCustomer) return;
-    setIsSendingWhatsApp(true);
-    try {
-      await updateCustomer(saleCustomer.id, { phone: newPhone });
-    } catch {
-      setIsSendingWhatsApp(false);
-      toast.error('Não foi possível salvar o novo telefone. Tente de novo.');
-      return;
-    }
-    setLastSaleCustomer((prev) => (prev?.id === saleCustomer.id ? { ...prev, phone: newPhone } : prev));
-    setIsSendingWhatsApp(false);
-    await deliverReceiptViaWhatsApp({ ...saleCustomer, phone: newPhone }, newPhone);
-  };
-
   if (step === 3 && lastSale) {
-    const saleCustomer =
-      customers.find((customer) => customer.id === lastSale.customerId) ||
-      (lastSaleCustomer?.id === lastSale.customerId ? lastSaleCustomer : null);
-    const saleSeller = sellers.find((seller) => seller.id === lastSale.sellerId);
     return (
-      <div className="relative flex flex-col items-center justify-center h-full text-center space-y-6">
-        <div className="screen-only flex flex-col items-center justify-center text-center space-y-6">
-          <SaleCelebration show={!!lastSale} />
-          <m.div
-            initial={reducedMotion ? { opacity: 0 } : { scale: 0.5, opacity: 0 }}
-            animate={reducedMotion ? { opacity: 1 } : { scale: 1, opacity: 1 }}
-            transition={reducedMotion ? { duration: 0.2 } : iosSpring}
-            className="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center text-white mb-4 shadow-ios-lg"
-          >
-            <CheckCircle size={40} />
-          </m.div>
-          <m.h2
-            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: reducedMotion ? 0 : 0.12, duration: 0.32, ease: [0.32, 0.72, 0, 1] }}
-            className="text-ios-large font-bold app-text-primary flex items-center justify-center gap-2"
-          >
-            Venda Realizada!
-          </m.h2>
-          <p className="text-sm font-semibold font-mono text-brand-500 -mt-3">
-            #{formatSaleNumber(lastSale)}
-          </p>
-          <m.p
-            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: reducedMotion ? 0 : 0.18, duration: 0.32, ease: [0.32, 0.72, 0, 1] }}
-            className="text-ios-body app-text-muted"
-          >
-            {lastSale.clientPaymentAmount && lastSale.clientPaymentAmount > 0
-              ? lastSale.clientPaymentMode === 'immediate'
-                ? `Venda registrada. R$ ${formatCurrency(lastSale.clientPaymentAmount)} pago ao cliente via ${lastSale.clientPaymentMethod}.`
-                : `Venda registrada. R$ ${formatCurrency(lastSale.clientPaymentAmount)} lançado como dívida ativa.`
-              : 'A venda foi registrada e o estoque atualizado.'}
-          </m.p>
-
-          <m.div
-            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: reducedMotion ? 0 : 0.26, duration: 0.34, ease: [0.32, 0.72, 0, 1] }}
-            className="flex flex-wrap justify-center gap-3 mt-8 no-print"
-          >
-            <button onClick={openPrintReceiptModal} className="ios-button-secondary flex items-center gap-2">
-              <Printer size={20} />
-              Imprimir Comprovante
-            </button>
-            <button
-              onClick={handleSendWhatsApp}
-              disabled={isSendingWhatsApp || !saleCustomer?.phone}
-              title={!saleCustomer?.phone ? 'Cliente sem telefone cadastrado' : undefined}
-              className="ios-button-secondary flex items-center gap-2 disabled:opacity-50"
-            >
-              <MessageCircle size={20} />
-              {isSendingWhatsApp ? 'Enviando...' : 'Enviar via WhatsApp'}
-            </button>
-            <button onClick={() => setIsCareModalOpen(true)} className="ios-button-secondary flex items-center gap-2">
-              <ShieldCheck size={20} />
-              Repasse Care+
-            </button>
-            <button onClick={resetSaleFlow} className="ios-button-primary">
-              Nova Venda
-            </button>
-          </m.div>
-
-          <CareContractModal open={isCareModalOpen} onClose={() => setIsCareModalOpen(false)} sale={lastSale} />
-
-          {whatsAppFailure && (
-            <div className="no-print w-full max-w-md px-4">
-              <WhatsAppSendFailure
-                title="Comprovante não enviado"
-                error={whatsAppFailure}
-                phone={saleCustomer?.phone}
-                busy={isSendingWhatsApp}
-                onRetry={handleSendWhatsApp}
-                onFixPhone={handleFixPhoneAndResend}
-                onDismiss={() => setWhatsAppFailure(null)}
-              />
-            </div>
-          )}
-        </div>
-
-        <SaleReceiptPrintArea
-          sale={lastSale}
-          businessProfile={businessProfile}
-          customer={saleCustomer}
-          sellerName={saleSeller?.name}
-        />
-
-        <Modal
-          open={isPrintFormatModalOpen}
-          onClose={() => closePrintFormatModal()}
-          title="Escolher formato de impressão"
-          size="md"
-          footer={
-            <div className="flex justify-end gap-3">
-              <button type="button" className="ios-button-secondary" onClick={() => closePrintFormatModal()}>
-                Cancelar
-              </button>
-              <button type="button" className="ios-button-primary" onClick={handlePrintReceipt}>
-                Imprimir agora
-              </button>
-            </div>
-          }
-        >
-          <div className="space-y-4">
-            <p className="text-ios-subhead app-text-secondary">
-              Escolha o layout ideal para o comprovante desta venda.
-            </p>
-            <button
-              type="button"
-              onClick={() => setReceiptPrintLayout('80mm')}
-              aria-pressed={receiptPrintLayout === '80mm'}
-              className={`w-full text-left rounded-ios-lg border p-4 transition-colors ${
-                receiptPrintLayout === '80mm'
-                  ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/20'
-                  : 'app-border'
-              }`}
-            >
-              <p className="font-semibold app-text-primary">80mm (térmica/cupom)</p>
-              <p className="text-sm app-text-secondary mt-1">
-                Layout compacto, fonte monoespaçada e colunas simples para impressora térmica.
-              </p>
-            </button>
-            <button
-              type="button"
-              onClick={() => setReceiptPrintLayout('a4')}
-              aria-pressed={receiptPrintLayout === 'a4'}
-              className={`w-full text-left rounded-ios-lg border p-4 transition-colors ${
-                receiptPrintLayout === 'a4'
-                  ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/20'
-                  : 'app-border'
-              }`}
-            >
-              <p className="font-semibold app-text-primary">A4 (arquivo/entrega formal)</p>
-              <p className="text-sm app-text-secondary mt-1">
-                Modelo com seções detalhadas para salvar em PDF ou imprimir em folha.
-              </p>
-            </button>
-          </div>
-        </Modal>
-      </div>
+      <SaleSuccessScreen
+        sale={lastSale}
+        delivery={receiptDelivery}
+        businessProfile={businessProfile}
+        onNewSale={resetSaleFlow}
+      />
     );
   }
 
