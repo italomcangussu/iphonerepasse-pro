@@ -2,6 +2,7 @@ const MANUAL_HANDOFF_DEDUP_WINDOW_MS = 30_000;
 const RAW_INBOUND_MAX_BYTES = 64 * 1024;
 const DISPATCH_FETCH_TIMEOUT_MS = 15_000;
 
+import { insertEventLogBestEffort } from "./best_effort_event_log.ts";
 import {
   buildCompactAiInboundPayload,
   readEnv,
@@ -43,24 +44,21 @@ function isAiDispatchMediaType(mediaType: string | null | undefined): boolean {
   return !(normalized === "text" || normalized === "conversation" || normalized === "chat");
 }
 
+/** Event-log write that never blocks the dispatch; failures go to the console. */
 async function safeLog(args: {
   supabase: any;
   storeId: string;
   eventType: string;
   payload: Record<string, unknown>;
 }) {
-  try {
-    await args.supabase.from("crm_event_log").insert({
-      store_id: args.storeId,
-      event_type: args.eventType,
-      is_outbound: false,
-      processed: true,
-      processed_at: new Date().toISOString(),
-      payload: args.payload,
-    });
-  } catch (err) {
-    console.warn(`[crm_ai_inbound_dispatch] failed to log ${args.eventType}:`, err);
-  }
+  await insertEventLogBestEffort(args.supabase, {
+    store_id: args.storeId,
+    event_type: args.eventType,
+    is_outbound: false,
+    processed: true,
+    processed_at: new Date().toISOString(),
+    payload: args.payload,
+  }, "crm_ai_inbound_dispatch");
 }
 
 export async function resolveLastMessageIdForAi(args: {

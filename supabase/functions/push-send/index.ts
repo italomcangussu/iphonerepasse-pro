@@ -7,6 +7,7 @@ import {
   parseJsonBody,
 } from "../_shared/crm.ts";
 import { isPushProduct, type PushProduct } from "../_shared/push_topics.ts";
+import { insertEventLogBestEffort } from "../_shared/best_effort_event_log.ts";
 
 /**
  * push-send — send a Web Push notification to one or more users.
@@ -629,19 +630,15 @@ async function logPushTelemetry(
   },
 ): Promise<void> {
   if (!args.count || !args.storeId) return;
-  try {
-    await supabase.from("crm_event_log").insert({
-      store_id: args.storeId,
-      event_type: args.eventType,
-      payload: {
-        product: args.product,
-        topic: args.topic ?? null,
-        count: args.count,
-      },
-    });
-  } catch (err) {
-    console.warn("[push-send] telemetry insert failed", err);
-  }
+  await insertEventLogBestEffort(supabase, {
+    store_id: args.storeId,
+    event_type: args.eventType,
+    payload: {
+      product: args.product,
+      topic: args.topic ?? null,
+      count: args.count,
+    },
+  }, "push-send");
 }
 
 /**

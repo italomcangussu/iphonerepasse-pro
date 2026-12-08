@@ -1,3 +1,5 @@
+import { insertEventLogBestEffort } from "./best_effort_event_log.ts";
+
 export type AiEntryMode = "inherit" | "force_ai" | "force_human";
 export type StoreFallbackMode = "force_ai" | "force_human";
 export type AiRoutingTarget = "ai" | "human";
@@ -34,6 +36,7 @@ const asRecord = (value: unknown): Record<string, unknown> => {
   return value as Record<string, unknown>;
 };
 
+/** Event-log write that never blocks routing; failures go to the console. */
 async function safeLog(args: {
   supabase: any;
   storeId: string;
@@ -43,19 +46,15 @@ async function safeLog(args: {
   leadId?: string | null;
   conversationId?: string | null;
 }) {
-  try {
-    await args.supabase.from("crm_event_log").insert({
-      store_id: args.storeId,
-      event_type: args.eventType,
-      payload: args.payload,
-      is_outbound: false,
-      channel_id: args.channelId,
-      lead_id: args.leadId ?? null,
-      conversation_id: args.conversationId ?? null,
-    });
-  } catch (error) {
-    console.warn(`[crm_ai_routing] failed to log ${args.eventType}:`, error);
-  }
+  await insertEventLogBestEffort(args.supabase, {
+    store_id: args.storeId,
+    event_type: args.eventType,
+    payload: args.payload,
+    is_outbound: false,
+    channel_id: args.channelId,
+    lead_id: args.leadId ?? null,
+    conversation_id: args.conversationId ?? null,
+  }, "crm_ai_routing");
 }
 
 export async function resolveAiRoutingDecision(args: {
