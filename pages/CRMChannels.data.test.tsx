@@ -241,8 +241,8 @@ describe('CRMChannels — acesso a dados', () => {
     expect(init).toEqual({
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: 'anon-key', Authorization: 'Bearer jwt-fresh' },
-      // CURRENT BEHAVIOR: a consulta ao abrir lê o formulário anterior (closure), então vai sem instance_name.
-      body: JSON.stringify({ action: 'status_instance', channelId: 'ch-wa', payload: {} }),
+      // A consulta ao abrir usa o canal aberto (com o instance_name dele), não o formulário anterior.
+      body: JSON.stringify({ action: 'status_instance', channelId: 'ch-wa', payload: { instance_name: 'loja1' } }),
     });
 
     fetchMock.mockReset();
