@@ -1,7 +1,11 @@
 // Non-message UAZAPI events: instance connection changes and updates to a
 // message we already stored (delivery/read receipt, edit, delete for everyone).
 
-import { createServiceClient, jsonResponse, logCRMEvent } from "../_shared/crm.ts";
+import {
+  createServiceClient,
+  jsonResponse,
+  logCRMEvent,
+} from "../_shared/crm.ts";
 import {
   extractInboundMessageId,
   extractUazEditedText,
@@ -15,7 +19,7 @@ import type { ChannelRow } from "./channel_lookup.ts";
 type SupabaseClient = ReturnType<typeof createServiceClient>;
 type UazWebhookBody = Record<string, unknown>;
 
-export interface StatusEventArgs {
+export interface WebhookEventArgs {
   supabase: SupabaseClient;
   body: UazWebhookBody;
   channel: ChannelRow;
@@ -24,7 +28,7 @@ export interface StatusEventArgs {
 }
 
 export const handleConnectionEvent = async (
-  { supabase, body, channel, storeId, event }: StatusEventArgs,
+  { supabase, body, channel, storeId, event }: WebhookEventArgs,
 ): Promise<Response> => {
   const connectionStatus = parseUazConnectionStatus(body);
   await supabase
@@ -108,7 +112,11 @@ export const buildMessageUpdatePatch = (
     };
   }
   if (editedText) {
-    return { patch: { ...patch, content: editedText }, operation: "edited", status };
+    return {
+      patch: { ...patch, content: editedText },
+      operation: "edited",
+      status,
+    };
   }
   if (status) {
     return {
@@ -124,7 +132,7 @@ const ignored = (reason: string): Response =>
   jsonResponse({ success: true, ignored: true, reason }, 202);
 
 export const handleMessageUpdate = async (
-  { supabase, body, channel, storeId }: StatusEventArgs,
+  { supabase, body, channel, storeId }: WebhookEventArgs,
 ): Promise<Response> => {
   const providerMessageId = extractInboundMessageId(body) ||
     parseUazProviderMessageId(body);

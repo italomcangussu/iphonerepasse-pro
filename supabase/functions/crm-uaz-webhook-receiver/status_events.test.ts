@@ -25,11 +25,13 @@ Deno.test("a delivery receipt stamps delivered_at once", () => {
 Deno.test("a read receipt fills only the timestamps still missing", () => {
   const body = update({ status: "read" });
   assertEquals(
-    buildMessageUpdatePatch(body, { delivered_at: null, read_at: null }, NOW).patch,
+    buildMessageUpdatePatch(body, { delivered_at: null, read_at: null }, NOW)
+      .patch,
     { webhook_payload: body, status: "read", delivered_at: NOW, read_at: NOW },
   );
   assertEquals(
-    buildMessageUpdatePatch(body, { delivered_at: EARLIER, read_at: null }, NOW).patch,
+    buildMessageUpdatePatch(body, { delivered_at: EARLIER, read_at: null }, NOW)
+      .patch,
     { webhook_payload: body, status: "read", read_at: NOW },
   );
 });
@@ -50,7 +52,10 @@ Deno.test("an edit replaces the content", () => {
   const body = update({ editedMessage: { conversation: "Temos sim, 128GB!" } });
   const result = buildMessageUpdatePatch(body, {}, NOW);
   assertEquals(result.operation, "edited");
-  assertEquals(result.patch, { webhook_payload: body, content: "Temos sim, 128GB!" });
+  assertEquals(result.patch, {
+    webhook_payload: body,
+    content: "Temos sim, 128GB!",
+  });
 });
 
 Deno.test("an update with nothing recognizable keeps only the payload", () => {

@@ -47,7 +47,11 @@ const LOOKUP_STRATEGIES: LookupStrategy[] = [
     filters: activeUazapi("uaz_instance_token"),
     firstMatchOnly: true,
   },
-  { key: "payloadToken", filters: activeUazapi("api_key"), firstMatchOnly: true },
+  {
+    key: "payloadToken",
+    filters: activeUazapi("api_key"),
+    firstMatchOnly: true,
+  },
   {
     key: "storeId",
     filters: (storeId) => [
