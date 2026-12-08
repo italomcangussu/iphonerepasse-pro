@@ -3,7 +3,7 @@ import { useDisclosure } from '../hooks/useDisclosure';
 import { AnimatePresence, LayoutGroup, m, useReducedMotion } from 'framer-motion';
 import { useData } from '../services/dataContext';
 import { StockStatus, StockItem, PaymentMethod, Condition, FinancialAccount } from '../types';
-import { User, Smartphone, Check, AlertCircle, ShieldCheck, X, Trash2, Battery, CreditCard, UserPlus } from 'lucide-react';
+import { User, Smartphone, Check, AlertCircle, ShieldCheck, Trash2, Battery, CreditCard, UserPlus } from 'lucide-react';
 import { Combobox } from '../components/ui/Combobox';
 import { AddCustomerModal } from '../components/AddCustomerModal';
 import { AddSellerModal } from '../components/AddSellerModal';
@@ -12,13 +12,12 @@ import { useToast } from '../components/ui/ToastProvider';
 import { useAsyncHandler } from '../hooks/useAsyncHandler';
 import { iosSnappySpring, iosSpring } from '../components/motion/transitions';
 import { newId } from '../utils/id';
-import { PDV_PAYMENT_METHODS, getPaymentTypeLabel } from '../utils/payments';
 import { useAuth } from '../contexts/AuthContext';
 import { usePermissions } from '../contexts/PermissionsContext';
 import { trackUxEvent } from '../services/telemetry';
 import { Link } from 'react-router-dom';
 import { calculateCardCharge, getCardRate } from '../utils/cardFees';
-import { ACCOUNT_BANK, CASH_EQUIVALENT_ACCOUNTS } from '../utils/financialAccounts';
+import { ACCOUNT_BANK } from '../utils/financialAccounts';
 import { ObservationsList } from '../components/ObservationsList';
 import { roundCurrency, type DiscountInputType } from '../utils/pdvPricing';
 import { filterProductSearchOptions } from '../utils/productSearch';
@@ -49,6 +48,11 @@ import {
 import { formatCurrency } from './pdv/pdvFormat';
 import { SaleSuccessScreen } from './pdv/success/SaleSuccessScreen';
 import { useSaleReceiptDelivery } from './pdv/success/useSaleReceiptDelivery';
+import { ClientRefundPanel } from './pdv/summary/ClientRefundPanel';
+import { NegotiationPanel } from './pdv/summary/NegotiationPanel';
+import { PaymentMethodsSection } from './pdv/summary/PaymentMethodsSection';
+import { getFinishButtonLabel } from './pdv/summary/finishButtonLabel';
+import { isPdvClientRefundMethod, type ClientPaymentMode } from './pdv/summary/clientRefund';
 import { DuplicateImeiModal } from './pdv/DuplicateImeiModal';
 import { DiscountModal } from './pdv/payment/DiscountModal';
 import { CardPaymentModal } from './pdv/payment/CardPaymentModal';
@@ -65,7 +69,6 @@ import {
   type DebtPaymentForm
 } from './pdv/payment/paymentForms';
 
-const PDV_CLIENT_REFUND_METHODS = ['Pix', 'Dinheiro'] as const;
 
 type FieldErrors = {
   store?: string;
@@ -88,10 +91,6 @@ const getBatteryTextClass = (batteryHealth: number): string => {
   if (batteryHealth > 79) return 'text-amber-600 dark:text-amber-400';
   return 'text-red-600 dark:text-red-400';
 };
-
-const isPdvClientRefundMethod = (method: unknown): method is ClientRefundMethod => (
-  typeof method === 'string' && (PDV_CLIENT_REFUND_METHODS as readonly string[]).includes(method)
-);
 
 const PDV: React.FC = () => {
   const { stock, customers, sellers, stores = [], addSale, updateCustomer, removeStockItem, businessProfile, cardFeeSettings } = useData();
@@ -167,7 +166,7 @@ const PDV: React.FC = () => {
   const [debtPaymentForm, setDebtPaymentForm] = useState<DebtPaymentForm>(emptyDebtPaymentForm);
 
   // Trade-in superior: loja paga diferença ao cliente
-  const [clientPaymentMode, setClientPaymentMode] = useState<'immediate' | 'payable_debt'>('immediate');
+  const [clientPaymentMode, setClientPaymentMode] = useState<ClientPaymentMode>('immediate');
   const [clientPaymentAccount, setClientPaymentAccount] = useState<FinancialAccount>(ACCOUNT_BANK);
   const [clientPaymentMethod, setClientPaymentMethod] = useState<ClientRefundMethod>('Pix');
   const [clientPaymentNotes, setClientPaymentNotes] = useState('');
@@ -502,6 +501,7 @@ const PDV: React.FC = () => {
       : roundCurrency(cartItems.reduce((acc, item) => acc + Number(item.sellPrice || 0), 0)),
     discountConfig
   });
+  const discountPercentSuffix = discountConfig.type === 'percent' && discountPercent !== null ? ` (${discountPercent.toFixed(2)}%)` : '';
   const isClientPaymentFormValid =
     clientOwedAmount <= 0 ||
     clientPaymentMode === 'payable_debt' ||
@@ -1611,7 +1611,7 @@ const PDV: React.FC = () => {
             <div className="flex justify-between text-red-600">
               <span className="text-ios-subhead">
                 Desconto
-                {discountConfig.type === 'percent' && discountPercent !== null ? ` (${discountPercent.toFixed(2)}%)` : ''}
+                {discountPercentSuffix}
               </span>
               <span className="text-ios-subhead font-medium">- R$ {formatCurrency(discountAmount)}</span>
             </div>
@@ -1653,289 +1653,52 @@ const PDV: React.FC = () => {
               )}
 
               {clientOwedAmount > 0 ? (
-                <div className="mt-3 md:mt-5 lg:mt-4 space-y-3">
-                  <div className="rounded-ios-lg border border-amber-400 bg-amber-50 dark:bg-amber-900/20 p-3">
-                    <p className="text-xs uppercase tracking-widest text-amber-700 dark:text-amber-400 font-semibold mb-1">
-                      Loja deve ao cliente
-                    </p>
-                    <p className="text-xl font-bold text-amber-700 dark:text-amber-300 tabular-nums">
-                      R$ {formatCurrency(clientOwedAmount)}
-                    </p>
-                    <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
-                      Trade-in recebido supera o valor da venda.
-                    </p>
-                  </div>
-
-                  <div>
-                    <p className="ios-section-header px-0 mb-2">Modalidade de pagamento</p>
-                    <div className="grid grid-cols-2 gap-2" role="group" aria-label="Modalidade de pagamento">
-                      <button
-                        type="button"
-                        onClick={() => setClientPaymentMode('immediate')}
-                        aria-pressed={clientPaymentMode === 'immediate'}
-                        className={`ios-button-secondary text-sm ${clientPaymentMode === 'immediate' ? 'border-brand-500 text-brand-600' : ''}`}
-                      >
-                        Pagar agora
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setClientPaymentMode('payable_debt')}
-                        aria-pressed={clientPaymentMode === 'payable_debt'}
-                        className={`ios-button-secondary text-sm ${clientPaymentMode === 'payable_debt' ? 'border-brand-500 text-brand-600' : ''}`}
-                      >
-                        Dívida ativa
-                      </button>
-                    </div>
-                  </div>
-
-                  {clientPaymentMode === 'immediate' && (
-                    <div className="space-y-3">
-                      <div>
-                        <label htmlFor="pdv-client-payment-account" className="ios-label">Origem do pagamento</label>
-                        <select
-                          id="pdv-client-payment-account"
-                          className="ios-input"
-                          value={clientPaymentAccount}
-                          onChange={(e) => setClientPaymentAccount(e.target.value as FinancialAccount)}
-                        >
-                          {CASH_EQUIVALENT_ACCOUNTS.map((acc) => (
-                            <option key={acc} value={acc}>{acc}</option>
-                          ))}
-                        </select>
-                      </div>
-                      <div>
-                        <label className="ios-label">Forma de pagamento ao cliente</label>
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-2" role="group" aria-label="Forma de pagamento ao cliente">
-                          {PDV_CLIENT_REFUND_METHODS.map((m) => (
-                            <button
-                              key={m}
-                              type="button"
-                              onClick={() => setClientPaymentMethod(m)}
-                              aria-pressed={clientPaymentMethod === m}
-                              className={`ios-button-secondary text-sm ${clientPaymentMethod === m ? 'border-brand-500 text-brand-600' : ''}`}
-                            >
-                              {m}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {clientPaymentMode === 'payable_debt' && (
-                    <div className="space-y-3">
-                      <div>
-                        <label htmlFor="pdv-client-payment-due-date" className="ios-label">Prazo previsto (opcional)</label>
-                        <input
-                          id="pdv-client-payment-due-date"
-                          type="date"
-                          className="ios-input"
-                          value={clientPaymentDueDate}
-                          onChange={(e) => setClientPaymentDueDate(e.target.value)}
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  <div>
-                    <label htmlFor="pdv-client-payment-notes" className="ios-label">Observação interna (opcional)</label>
-                    <input
-                      id="pdv-client-payment-notes"
-                      type="text"
-                      className="ios-input"
-                      value={clientPaymentNotes}
-                      onChange={(e) => setClientPaymentNotes(e.target.value)}
-                      placeholder="Ex: cliente voltará para receber"
-                    />
-                  </div>
-                </div>
+                <ClientRefundPanel
+                  amount={clientOwedAmount}
+                  form={{
+                    mode: clientPaymentMode,
+                    account: clientPaymentAccount,
+                    method: clientPaymentMethod,
+                    notes: clientPaymentNotes,
+                    dueDate: clientPaymentDueDate
+                  }}
+                  handlers={{
+                    onModeChange: setClientPaymentMode,
+                    onAccountChange: setClientPaymentAccount,
+                    onMethodChange: setClientPaymentMethod,
+                    onNotesChange: setClientPaymentNotes,
+                    onDueDateChange: setClientPaymentDueDate
+                  }}
+                />
               ) : (
-                <div className="mt-3 md:mt-5 lg:mt-4">
-                  <p className="ios-section-header px-0 mb-2">Forma de Pagamento</p>
-                  <div className="grid grid-cols-2 gap-2 mb-3">
-                    {PDV_PAYMENT_METHODS.map(type => (
-                      <m.button
-                        key={type}
-                        disabled={!hasPaymentPending}
-                        onClick={() => handleSelectPaymentType(type as PaymentMethod['type'])}
-                        whileTap={reducedMotion || !hasPaymentPending ? undefined : { scale: 0.96 }}
-                        transition={{ type: 'tween', ease: [0.32, 0.72, 0, 1], duration: 0.15 }}
-                        className="ios-button-secondary text-ios-caption disabled:opacity-40 disabled:cursor-not-allowed"
-                      >
-                        {getPaymentTypeLabel(type)}
-                      </m.button>
-                    ))}
-                  </div>
-
-                  <div className="space-y-2">
-                    <AnimatePresence initial={false}>
-                      {payments.map((p, i) => {
-                        const isReservationDeposit = p.source === 'reservation_deposit';
-                        return (
-                        <m.div
-                          key={`${p.type}-${i}-${p.amount}-${p.source || 'pdv'}`}
-                          layout
-                          initial={reducedMotion ? false : { opacity: 0, y: -10, scale: 0.96 }}
-                          animate={{ opacity: 1, y: 0, scale: 1 }}
-                          exit={{ opacity: 0, x: 60, scale: 0.94, transition: { duration: 0.2, ease: [0.32, 0.72, 0, 1] } }}
-                          transition={iosSpring}
-                          className="flex justify-between items-center app-surface-soft rounded-ios px-3 py-2.5"
-                        >
-                          <div className="min-w-0">
-                            <span className="text-ios-subhead app-text-secondary">
-                              {isReservationDeposit ? 'Sinal já pago' : getPaymentTypeLabel(p.type)}
-                              {!isReservationDeposit && p.type === 'Cartão' && p.installments ? ` ${p.installments}x` : ''}
-                            </span>
-                            {isReservationDeposit && (
-                              <p className="text-xs text-green-600 dark:text-green-400">
-                                {getPaymentTypeLabel(p.type)} registrado anteriormente na reserva
-                              </p>
-                            )}
-                            {p.account && (
-                              <p className="text-xs app-text-muted">
-                                Conta: {p.account}
-                              </p>
-                            )}
-                            {p.type === 'Cartão' && (
-                              <p className="text-xs app-text-muted truncate">
-                                {p.cardBrand === 'outras' ? 'Outras bandeiras' : 'Visa/Master'}
-                                {p.feeRate ? ` • Taxa ${p.feeRate.toFixed(2)}%` : ''}
-                                {p.customerAmount ? ` • Cliente R$ ${p.customerAmount.toLocaleString('pt-BR')}` : ''}
-                              </p>
-                            )}
-                            {p.type === 'Cartão Débito' && (
-                              <p className="text-xs app-text-muted truncate">
-                                Taxa {p.feeRate ? p.feeRate.toFixed(2) : '0.00'}%
-                                {p.customerAmount ? ` • Cliente R$ ${p.customerAmount.toLocaleString('pt-BR')}` : ''}
-                              </p>
-                            )}
-                            {p.type === 'Devedor' && (
-                              <p className="text-xs app-text-muted truncate">
-                                {p.debtInstallments ? `${p.debtInstallments}x • ` : ''}
-                                {p.debtDueDate ? `Venc.: ${new Date(`${p.debtDueDate}T00:00:00`).toLocaleDateString('pt-BR')} • ` : ''}
-                                {p.debtNotes || 'Pagamento pendente'}
-                              </p>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-3">
-                            <span className="text-ios-subhead font-medium app-text-primary tabular-nums">
-                              R$ {(p.customerAmount || p.amount).toLocaleString('pt-BR')}
-                            </span>
-                            {isReservationDeposit ? (
-                              <span className="rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700 dark:bg-green-900/20 dark:text-green-300">
-                                Já pago
-                              </span>
-                            ) : (
-                              <m.button
-                                onClick={() => removePayment(i)}
-                                whileTap={reducedMotion ? undefined : { scale: 0.85 }}
-                                className="w-11 h-11 hit-target-44 flex items-center justify-center text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full transition-colors"
-                                aria-label="Remover pagamento"
-                              >
-                                <X size={16} />
-                              </m.button>
-                            )}
-                          </div>
-                        </m.div>
-                        );
-                      })}
-                    </AnimatePresence>
-                    {tradeInValue > 0 && (
-                      <div className="flex justify-between items-center app-surface-soft rounded-ios px-3 py-2.5">
-                        <span className="text-ios-subhead app-text-secondary">
-                          Troca ({tradeInItems.length} aparelho{tradeInItems.length !== 1 ? 's' : ''})
-                        </span>
-                        <span className="text-ios-subhead font-medium app-text-primary tabular-nums">
-                          R$ {tradeInValue.toLocaleString('pt-BR')}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                  <AnimatePresence>
-                    {fieldErrors.payment && (
-                      <m.p
-                        initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -4 }}
-                        transition={{ duration: 0.18, ease: [0.32, 0.72, 0, 1] }}
-                        className="text-xs text-red-600 mt-2"
-                        role="alert"
-                      >
-                        {fieldErrors.payment}
-                      </m.p>
-                    )}
-                  </AnimatePresence>
-                </div>
+                <PaymentMethodsSection
+                  payments={payments}
+                  hasPaymentPending={hasPaymentPending}
+                  reducedMotion={Boolean(reducedMotion)}
+                  onSelectType={handleSelectPaymentType}
+                  onRemovePayment={removePayment}
+                  tradeInValue={tradeInValue}
+                  tradeInCount={tradeInItems.length}
+                  paymentError={fieldErrors.payment}
+                />
               )}
             </>
           )}
           {/* Negociação depois das formas de pagamento: pagar é o que o passo pede primeiro; ajustar preço é a exceção. */}
           {step === 3 && cartItems.length > 0 && (
-            <div className="rounded-ios-lg border app-border p-3 space-y-2">
-              {cartItems.length === 1 ? (
-                <>
-                  <label htmlFor="pdv-negotiated-price" className="ios-label">Valor negociado do aparelho</label>
-                  <div className="relative">
-                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ios-subhead app-text-muted" aria-hidden="true">R$</span>
-                    <input
-                      id="pdv-negotiated-price"
-                      type="text"
-                      inputMode="decimal"
-                      autoComplete="off"
-                      className="ios-input pl-11 tabular-nums font-semibold"
-                      placeholder="0,00"
-                      onFocus={(e) => e.target.select()}
-                      value={maskDecimalInput(negotiatedPriceInput)}
-                      onChange={(event) => handleNegotiatedPriceChange(event.target.value)}
-                      onBlur={handleNegotiatedPriceBlur}
-                    />
-                  </div>
-                  <p className="text-ios-footnote app-text-muted">
-                    Preço de tabela: R$ {formatCurrency(originalSubtotal)}. Altere apenas se houver negociação.
-                  </p>
-                </>
-              ) : (
-                <div className="space-y-2">
-                  <p className="ios-label">Aparelhos no carrinho</p>
-                  {cartItems.map((item) => (
-                    <div key={item.id} className="flex justify-between gap-3 text-sm">
-                      <span className="truncate">{item.model} {item.capacity || ''}</span>
-                      <span className="font-medium">R$ {formatCurrency(item.sellPrice)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-              <div className="border-t app-border pt-3 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="ios-label mb-0">Desconto da venda</p>
-                  <p className="text-ios-footnote app-text-muted">Sobre o valor negociado.</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleOpenDiscountModal}
-                  aria-label="Definir desconto sobre o valor negociado"
-                  className="ios-button-secondary shrink-0 text-sm"
-                >
-                  {discountAmount > 0 ? 'Alterar desconto' : 'Definir desconto'}
-                </button>
-              </div>
-              {hasNegotiatedPriceChange && (
-                <p className={`text-xs ${negotiatedSubtotal > originalSubtotal ? 'text-emerald-600' : 'text-amber-600'}`}>
-                  {negotiatedSubtotal > originalSubtotal ? 'Acima' : 'Abaixo'} do preço cadastrado (R$ {formatCurrency(originalSubtotal)})
-                </p>
-              )}
-              {discountAmount > 0 && (
-                <p className="text-xs text-emerald-600">
-                  Desconto aplicado: -R$ {formatCurrency(discountAmount)}
-                  {discountConfig.type === 'percent' && discountPercent !== null ? ` (${discountPercent.toFixed(2)}%)` : ''}
-                </p>
-              )}
-              {fieldErrors.pricing && (
-                <p className="text-xs text-red-600" role="alert">
-                  {fieldErrors.pricing}
-                </p>
-              )}
-            </div>
+            <NegotiationPanel
+              cartItems={cartItems}
+              negotiatedPriceInput={negotiatedPriceInput}
+              onNegotiatedPriceChange={handleNegotiatedPriceChange}
+              onNegotiatedPriceBlur={handleNegotiatedPriceBlur}
+              originalSubtotal={originalSubtotal}
+              negotiatedSubtotal={negotiatedSubtotal}
+              hasNegotiatedPriceChange={hasNegotiatedPriceChange}
+              discountAmount={discountAmount}
+              discountPercentSuffix={discountPercentSuffix}
+              onOpenDiscount={handleOpenDiscountModal}
+              pricingError={fieldErrors.pricing}
+            />
           )}
         </div>
 
@@ -1992,23 +1755,18 @@ const PDV: React.FC = () => {
                 canFinish && step === 3 ? 'ios-button-primary' : 'ios-button-secondary opacity-60 cursor-not-allowed'
               }`}
             >
-              {isFinishingSale
-                ? 'Finalizando...'
-                : !selectedSeller
-                  ? 'Selecione um Vendedor'
-                  : !selectedStore
-                    ? 'Selecione uma Loja'
-                    : !selectedClient
-                      ? 'Selecione um Cliente'
-                      : cartItems.length === 0
-                        ? 'Adicione Produto ao Carrinho'
-                        : clientOwedAmount > 0 && clientPaymentMode === 'immediate' && !clientPaymentAccount
-                          ? 'Selecione a conta de origem'
-                          : hasPaymentPending
-                            ? 'Pagamento Pendente'
-                            : hasPaymentOverage
-                              ? 'Pagamento Excedente'
-                              : 'Finalizar Venda'}
+              {getFinishButtonLabel({
+                isFinishingSale,
+                selectedSeller,
+                selectedStore,
+                selectedClient,
+                cartCount: cartItems.length,
+                clientOwedAmount,
+                clientPaymentMode,
+                clientPaymentAccount,
+                hasPaymentPending,
+                hasPaymentOverage
+              })}
             </button>
           </div>
         )}
