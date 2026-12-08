@@ -2,48 +2,25 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatDateTimeBRL } from '../../utils/inputMasks';
 import { Bot, RefreshCw, Save, Trash2 } from 'lucide-react';
 import CRMPageFrame from '../../components/crm/CRMPageFrame';
-import { supabase } from '../../services/supabase';
+import {
+  DEFAULT_AGENT_MODEL,
+  buildAgentConfigPayload,
+  createAgentConfig,
+  deleteAgentConfig,
+  fetchAiSettings,
+  updateAgentConfig,
+  type AgentChannel as Channel,
+  type AgentConfig,
+  type AgentInvocation as Invocation,
+} from '../../services/crm/aiSettingsApi';
 import { useToast } from '../../components/ui/ToastProvider';
 import { useCRMStore } from '../../components/crm/useCRMStore';
-import { assertNoError } from '../../utils/supabase';
-
-type AgentConfig = {
-  id: string;
-  store_id: string;
-  name: string;
-  model: string;
-  system_prompt: string | null;
-  is_active: boolean | null;
-  behavior_modes: string[] | null;
-  auto_send_response: boolean | null;
-  channel_ids: string[] | null;
-  total_invocations: number | null;
-  total_successes: number | null;
-  total_failures: number | null;
-};
-
-type Channel = {
-  id: string;
-  name: string | null;
-  provider: string | null;
-  ai_resume_webhook_url: string | null;
-};
-
-type Invocation = {
-  id: string;
-  agent_config_id: string | null;
-  source: string;
-  status: string;
-  routing_reason: string | null;
-  metadata: Record<string, unknown> | null;
-  created_at: string;
-};
 
 const EMPTY_AGENT: AgentConfig = {
   id: '',
   store_id: '',
   name: 'Agente CRM',
-  model: 'gpt-4.1-mini',
+  model: DEFAULT_AGENT_MODEL,
   system_prompt: '',
   is_active: false,
   behavior_modes: ['auto_response', 'lead_qualification', 'sentiment_analysis'],
@@ -126,30 +103,11 @@ const AISettingsPage: React.FC = () => {
     if (!selectedStoreId) return;
     setLoading(true);
     try {
-      const [agentResult, channelResult, invocationResult] = await Promise.all([
-        supabase
-          .from('crm_ai_agent_configs')
-          .select('*')
-          .eq('store_id', selectedStoreId)
-          .order('created_at', { ascending: false }),
-        supabase
-          .from('crm_channels')
-          .select('id,name,provider,ai_resume_webhook_url')
-          .eq('store_id', selectedStoreId)
-          .eq('is_active', true)
-          .order('name', { ascending: true }),
-        supabase
-          .from('crm_ai_agent_invocations')
-          .select('id,agent_config_id,source,status,routing_reason,metadata,created_at')
-          .eq('store_id', selectedStoreId)
-          .order('created_at', { ascending: false })
-          .limit(40),
-      ]);
-
-      const agentRows = assertNoError(agentResult) as AgentConfig[];
+      const data = await fetchAiSettings(selectedStoreId);
+      const agentRows = data.agents();
       setAgents(agentRows);
-      setChannels((assertNoError(channelResult) || []) as Channel[]);
-      setInvocations((assertNoError(invocationResult) || []) as Invocation[]);
+      setChannels(data.channels());
+      setInvocations(data.invocations());
       setDraft(agentRows[0] || { ...EMPTY_AGENT, store_id: selectedStoreId });
     } catch (error) {
       toast.error((error as Error)?.message || 'Falha ao carregar agentes IA.');
@@ -186,22 +144,12 @@ const AISettingsPage: React.FC = () => {
 
     setSaving(true);
     try {
-      const payload = {
-        store_id: selectedStoreId,
-        name: draft.name.trim(),
-        model: draft.model.trim() || 'gpt-4.1-mini',
-        system_prompt: draft.system_prompt?.trim() || null,
-        is_active: Boolean(draft.is_active),
-        behavior_modes: draft.behavior_modes || [],
-        auto_send_response: Boolean(draft.auto_send_response),
-        channel_ids: draft.channel_ids || [],
-      };
+      const payload = buildAgentConfigPayload(selectedStoreId, draft);
 
       if (draft.id) {
-        assertNoError(await supabase.from('crm_ai_agent_configs').update(payload).eq('id', draft.id));
+        await updateAgentConfig(draft.id, payload);
       } else {
-        const created = assertNoError(await supabase.from('crm_ai_agent_configs').insert(payload).select('*').single()) as AgentConfig;
-        setDraft(created);
+        setDraft(await createAgentConfig(payload));
       }
       toast.success('Agente IA salvo.');
       await loadData();
@@ -221,7 +169,7 @@ const AISettingsPage: React.FC = () => {
       variant: 'danger',
     });
     if (!confirmed) return;
-    assertNoError(await supabase.from('crm_ai_agent_configs').delete().eq('id', draft.id));
+    await deleteAgentConfig(draft.id);
     toast.success('Agente IA excluído.');
     await loadData();
   };
