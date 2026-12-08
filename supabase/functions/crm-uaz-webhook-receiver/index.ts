@@ -56,6 +56,7 @@ import {
   compactNotificationText,
   sendCrmPushNotification,
 } from "../_shared/crm_push.ts";
+import { resolveChannel } from "./channel_lookup.ts";
 import { persistProviderMediaToCrmStorage } from "../_shared/crm_media_storage.ts";
 import { extractAdContext } from "../_shared/crm_ad_context.ts";
 import {
@@ -497,79 +498,13 @@ export const handler = async (req: Request) => {
     url.searchParams.get("webhook_secret"),
   );
 
-  let channel: Record<string, unknown> | null = null;
-
-  if (channelId) {
-    const { data, error } = await supabase
-      .from("crm_channels")
-      .select(
-        "id, store_id, provider, is_active, webhook_secret, api_endpoint, uaz_subdomain, uaz_instance_name, uaz_instance_token, api_key, is_admin_console",
-      )
-      .eq("id", channelId)
-      .maybeSingle();
-    if (error) return jsonResponse({ error: error.message }, 500);
-    channel = (data as Record<string, unknown> | null) || null;
-  }
-
-  if (!channel && instanceName) {
-    const { data, error } = await supabase
-      .from("crm_channels")
-      .select(
-        "id, store_id, provider, is_active, webhook_secret, api_endpoint, uaz_subdomain, uaz_instance_name, uaz_instance_token, api_key, is_admin_console",
-      )
-      .eq("provider", "uazapi")
-      .eq("uaz_instance_name", instanceName)
-      .eq("is_active", true)
-      .limit(1)
-      .maybeSingle();
-    if (error) return jsonResponse({ error: error.message }, 500);
-    channel = (data as Record<string, unknown> | null) || null;
-  }
-
-  if (!channel && payloadToken) {
-    const { data, error } = await supabase
-      .from("crm_channels")
-      .select(
-        "id, store_id, provider, is_active, webhook_secret, api_endpoint, uaz_subdomain, uaz_instance_name, uaz_instance_token, api_key, is_admin_console",
-      )
-      .eq("provider", "uazapi")
-      .eq("uaz_instance_token", payloadToken)
-      .eq("is_active", true)
-      .limit(1)
-      .maybeSingle();
-    if (error) return jsonResponse({ error: error.message }, 500);
-    channel = (data as Record<string, unknown> | null) || null;
-  }
-
-  if (!channel && payloadToken) {
-    const { data, error } = await supabase
-      .from("crm_channels")
-      .select(
-        "id, store_id, provider, is_active, webhook_secret, api_endpoint, uaz_subdomain, uaz_instance_name, uaz_instance_token, api_key, is_admin_console",
-      )
-      .eq("provider", "uazapi")
-      .eq("api_key", payloadToken)
-      .eq("is_active", true)
-      .limit(1)
-      .maybeSingle();
-    if (error) return jsonResponse({ error: error.message }, 500);
-    channel = (data as Record<string, unknown> | null) || null;
-  }
-
-  if (!channel && storeIdFromPayload) {
-    const { data, error } = await supabase
-      .from("crm_channels")
-      .select(
-        "id, store_id, provider, is_active, webhook_secret, api_endpoint, uaz_subdomain, uaz_instance_name, uaz_instance_token, api_key, is_admin_console",
-      )
-      .eq("store_id", storeIdFromPayload)
-      .eq("provider", "uazapi")
-      .eq("is_active", true)
-      .limit(1)
-      .maybeSingle();
-    if (error) return jsonResponse({ error: error.message }, 500);
-    channel = (data as Record<string, unknown> | null) || null;
-  }
+  const channel = await resolveChannel(supabase, {
+    channelId,
+    instanceName,
+    payloadToken,
+    storeId: storeIdFromPayload,
+  });
+  if (channel instanceof Response) return channel;
 
   if (!channel) {
     return jsonResponse({
