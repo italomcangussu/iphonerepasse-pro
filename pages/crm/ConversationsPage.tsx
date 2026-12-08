@@ -24,8 +24,7 @@ import {
   Video,
   X,
 } from "lucide-react";
-import { supabase } from "../../services/supabase";
-import { assertNoError } from "../../utils/supabase";
+import * as conversationsApi from "../../services/crm/conversationsApi";
 import { useToast } from "../../components/ui/ToastProvider";
 import CRMPageFrame from "../../components/crm/CRMPageFrame";
 import Modal from "../../components/ui/Modal";
@@ -456,7 +455,7 @@ const ConversationsPage: React.FC = () => {
   // ── data loaders
   const loadChannels = useCallback(async (silent = false) => {
     try {
-      const { data, error } = await supabase.from("crm_channels").select("id,store_id,name,provider,is_active").order("name", { ascending: true });
+      const { data, error } = await conversationsApi.listChannels();
       if (error) throw error;
       setChannels((data || []) as CRMChannelRow[]);
     } catch (error: unknown) {
@@ -475,11 +474,7 @@ const ConversationsPage: React.FC = () => {
     if (!user?.id) return undefined;
 
     void (async () => {
-      const { data } = await supabase
-        .from("user_access_roles")
-        .select("display_name,email")
-        .eq("user_id", user.id)
-        .maybeSingle();
+      const { data } = await conversationsApi.fetchUserAccessName(user.id);
       if (!mounted) return;
       const displayName = String(data?.display_name || "").trim();
       const emailName = String(data?.email || user.email || "").split("@")[0].trim();
@@ -511,11 +506,7 @@ const ConversationsPage: React.FC = () => {
     if (showLoader) setLoadingConversations(true);
     setConversationLoadError(null);
     try {
-      const { data, error } = await supabase
-        .from("crm_conversations")
-        .select("id,lead_id,channel_id,status,ai_enabled,unread_count,message_count,last_message_at,store_id,is_group,group_name,group_avatar_url,crm_leads(id,name,phone,avatar_url,conversation_status,attendance_owner,human_started_at,last_agent_type),crm_channels(id,name,provider,ai_resume_webhook_url)")
-        .order("last_message_at", { ascending: false, nullsFirst: false })
-        .limit(160);
+      const { data, error } = await conversationsApi.listConversations();
       if (error) throw error;
 
       const rows: ConversationRow[] = ((data || []) as ConversationRawRow[]).map((row) => ({
@@ -527,12 +518,7 @@ const ConversationsPage: React.FC = () => {
 
       const ids = rows.map((r) => r.id);
       if (ids.length > 0) {
-        const { data: lastMessages } = await supabase
-          .from("crm_messages")
-          .select("conversation_id,content,created_at,sent_at,direction,media_url,media_type,status")
-          .in("conversation_id", ids)
-          .order("created_at", { ascending: false })
-          .limit(ids.length * 3);
+        const { data: lastMessages } = await conversationsApi.listLastMessagePreviews(ids);
         const previewMap = new Map<string, MessagePreview>();
         // Keep the genuinely latest message per conversation by real send time
         // ("hora"), not DB insertion order — webhooks can persist out of order.
@@ -563,14 +549,7 @@ const ConversationsPage: React.FC = () => {
   }, [loadConversations]);
 
   const markSelectedAsRead = useCallback(async (conversationId: string, options: { silent?: boolean } = {}) => {
-    const unreadResult = await supabase
-      .from("crm_messages")
-      .select("id, provider_message_id, channel_id")
-      .eq("conversation_id", conversationId)
-      .eq("direction", "inbound")
-      .is("read_at", null);
-    assertNoError(unreadResult);
-    const unreadMessages = unreadResult.data;
+    const unreadMessages = await conversationsApi.listUnreadInboundMessages(conversationId);
 
     const providerIds = Array.from(new Set(
       ((unreadMessages || []) as Array<{ provider_message_id?: string | null }>)
@@ -578,26 +557,18 @@ const ConversationsPage: React.FC = () => {
         .filter(Boolean),
     ));
 
-    const readAt = new Date().toISOString();
-    const [conversationUpdate, messagesUpdate] = await Promise.all([
-      supabase.from("crm_conversations").update({ unread_count: 0, updated_at: readAt }).eq("id", conversationId).gt("unread_count", 0),
-      supabase.from("crm_messages").update({ status: "read", read_at: readAt }).eq("conversation_id", conversationId).eq("direction", "inbound").is("read_at", null),
-    ]);
-    assertNoError(conversationUpdate);
-    assertNoError(messagesUpdate);
+    await conversationsApi.markConversationMessagesRead(conversationId, new Date().toISOString());
 
     const conversation = conversations.find((c) => c.id === conversationId);
     const channelId = conversation?.channel_id || ((unreadMessages || []) as Array<{ channel_id?: string | null }>).find((message) => message.channel_id)?.channel_id;
     if (channelId && providerIds.length > 0) {
       try {
-        const { data, error } = await supabase.functions.invoke("crm-uaz-message-action", {
-          body: {
-            action: "mark_read",
-            conversationId,
-            channelId,
-            messageId: providerIds[0],
-            payload: { ids: providerIds },
-          },
+        const { data, error } = await conversationsApi.invokeUazMessageAction({
+          action: "mark_read",
+          conversationId,
+          channelId,
+          messageId: providerIds[0],
+          payload: { ids: providerIds },
         });
         if (error || data?.error) throw error || new Error(String(data.error));
       } catch (error) {
@@ -625,13 +596,11 @@ const ConversationsPage: React.FC = () => {
     if (presence !== "paused" && last?.key === key && now - last.at < 7000) return;
     presenceLastSentRef.current = { key, at: now };
 
-    void supabase.functions.invoke("crm-uaz-message-action", {
-      body: {
-        action: "presence",
-        conversationId: selectedConversation.id,
-        channelId: selectedConversation.channel_id,
-        payload: { presence },
-      },
+    void conversationsApi.invokeUazMessageAction({
+      action: "presence",
+      conversationId: selectedConversation.id,
+      channelId: selectedConversation.channel_id,
+      payload: { presence },
     }).then(({ data, error }) => {
       if (error || data?.error) console.warn("Falha ao enviar presença UAZAPI", error || data.error);
     });
@@ -640,20 +609,7 @@ const ConversationsPage: React.FC = () => {
   const loadCommerceSnapshot = useCallback(async (leadId: string, conversationId: string) => {
     setLoadingCommerceSnapshot(true);
     try {
-      const [stateResult, eventResult] = await Promise.all([
-        supabase
-          .from("lead_state")
-          .select("commerce_state,tradein_assessment,quote_versions,state_version")
-          .eq("lead_id", leadId)
-          .maybeSingle(),
-        supabase
-          .from("ai_turn_events")
-          .select("action,outcome,created_at")
-          .eq("conversation_id", conversationId)
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle(),
-      ]);
+      const [stateResult, eventResult] = await conversationsApi.fetchCommerceState(leadId, conversationId);
       if (stateResult.error) throw stateResult.error;
       if (eventResult.error) throw eventResult.error;
       setCommerceSnapshot(normalizeAICommerceSnapshot(
@@ -708,9 +664,7 @@ const ConversationsPage: React.FC = () => {
     try {
       const removedId = selectedConversation.id;
       const removedLeadId = selectedConversation.lead_id;
-      assertNoError(await supabase.functions.invoke("crm-delete-conversation", {
-        body: { conversationId: removedId },
-      }));
+      await conversationsApi.deleteConversation(removedId);
       const nextConversations = conversations.filter((conversation) => conversation.lead_id !== removedLeadId);
       setPendingMessages((prev) => prev.filter((message) => message.conversation_id !== removedId));
       setConversations(nextConversations);
@@ -735,7 +689,7 @@ const ConversationsPage: React.FC = () => {
   // ── saved views CRUD
   const loadFilterViews = useCallback(async () => {
     try {
-      const { data } = await supabase.from("crm_filter_views").select("id,user_id,name,filters_json,is_shared,created_at").order("created_at", { ascending: false });
+      const { data } = await conversationsApi.listFilterViews();
       setFilterViews((data || []) as FilterView[]);
     } catch { /* silent */ }
   }, []);
@@ -752,10 +706,10 @@ const ConversationsPage: React.FC = () => {
     if (!saveViewName.trim()) return;
     setSavingView(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await conversationsApi.getAuthUser();
       if (!user) { toast.error("Usuário não autenticado."); return; }
       const snapshot: FilterSnapshot = { statusFilter, providerFilter, channelFilter, showOnlyUnread };
-      assertNoError(await supabase.from("crm_filter_views").insert({ user_id: user.id, name: saveViewName.trim(), filters_json: snapshot, is_shared: saveViewShared }));
+      await conversationsApi.insertFilterView({ user_id: user.id, name: saveViewName.trim(), filters_json: snapshot, is_shared: saveViewShared });
       closeSaveView();
       setSaveViewName("");
       setSaveViewShared(false);
@@ -770,7 +724,7 @@ const ConversationsPage: React.FC = () => {
 
   const deleteFilterView = useCallback(async (viewId: string) => {
     try {
-      assertNoError(await supabase.from("crm_filter_views").delete().eq("id", viewId));
+      await conversationsApi.deleteFilterView(viewId);
       setFilterViews((prev) => prev.filter((v) => v.id !== viewId));
     } catch (e: unknown) {
       toast.error((e as Error)?.message || "Falha ao excluir view.");
@@ -842,9 +796,9 @@ const ConversationsPage: React.FC = () => {
   const uploadAttachment = useCallback(async (conversationId: string, att: ComposerAttachment) => {
     const fileExt = getFileExtension(att.file);
     const path = `${conversationId}/${Date.now()}_${Math.random().toString(36).slice(2, 10)}.${fileExt}`;
-    const { data, error } = await supabase.storage.from("crm-media").upload(path, att.file, { cacheControl: "3600", upsert: false, contentType: att.file.type || undefined });
+    const { data, error } = await conversationsApi.uploadCrmMedia(path, att.file, att.file.type || undefined);
     if (error) throw new Error(error.message || "Falha ao enviar anexo.");
-    const { data: urlData } = supabase.storage.from("crm-media").getPublicUrl(data.path);
+    const { data: urlData } = conversationsApi.getCrmMediaPublicUrl(data.path);
     if (!urlData.publicUrl) throw new Error("URL pública não gerada.");
     await ensurePublicMediaUrlReady(urlData.publicUrl);
     return urlData.publicUrl;
@@ -959,7 +913,7 @@ const ConversationsPage: React.FC = () => {
           body.replyToProviderMessageId = replyTarget.provider_message_id;
           body.replyPreviewText = String(replyTarget.content || "").slice(0, 120) || "[mídia]";
         }
-        const { data, error } = await supabase.functions.invoke("crm-send-message", { body });
+        const { data, error } = await conversationsApi.invokeSendMessage(body);
         if (error) throw error;
         if (data?.error) throw new Error(String(data.error));
       } else {
@@ -970,9 +924,9 @@ const ConversationsPage: React.FC = () => {
         }
         const batchPayloads = buildBatchMessagePayloads(uploadedPayloads, content);
         for (const payload of batchPayloads) {
-          const { data, error } = await supabase.functions.invoke("crm-send-message", {
-            body: { conversationId: selectedConversation.id, leadId: selectedConversation.lead_id, channelId: selectedConversation.channel_id, content: payload.content, mediaUrl: payload.mediaUrl, mediaType: payload.mediaType, mediaFilename: payload.mediaFilename },
-          });
+          const { data, error } = await conversationsApi.invokeSendMessage(
+            { conversationId: selectedConversation.id, leadId: selectedConversation.lead_id, channelId: selectedConversation.channel_id, content: payload.content, mediaUrl: payload.mediaUrl, mediaType: payload.mediaType, mediaFilename: payload.mediaFilename },
+          );
           if (error) throw error;
           if (data?.error) throw new Error(String(data.error));
         }
@@ -1014,17 +968,15 @@ const ConversationsPage: React.FC = () => {
     setComposerError(null);
 
     try {
-      const { data, error } = await supabase.functions.invoke("crm-send-message", {
-        body: {
-          conversationId: selectedConversation.id,
-          leadId: selectedConversation.lead_id,
-          channelId: selectedConversation.channel_id,
-          content: String(message.content || ""),
-          ...(message.reply_to_provider_message_id ? {
-            replyToProviderMessageId: message.reply_to_provider_message_id,
-            replyPreviewText: message.reply_preview_text,
-          } : {}),
-        },
+      const { data, error } = await conversationsApi.invokeSendMessage({
+        conversationId: selectedConversation.id,
+        leadId: selectedConversation.lead_id,
+        channelId: selectedConversation.channel_id,
+        content: String(message.content || ""),
+        ...(message.reply_to_provider_message_id ? {
+          replyToProviderMessageId: message.reply_to_provider_message_id,
+          replyPreviewText: message.reply_preview_text,
+        } : {}),
       });
       if (error) throw error;
       if (data?.error) throw new Error(String(data.error));
@@ -1084,25 +1036,22 @@ const ConversationsPage: React.FC = () => {
     try {
       const file = new File([blob], `audio-${Date.now()}.${resolved.ext}`, { type: resolved.contentType });
       const path = `${selectedConversation.id}/${Date.now()}_${Math.random().toString(36).slice(2, 10)}.${resolved.ext}`;
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from("crm-media")
-        .upload(path, file, { cacheControl: "3600", upsert: false, contentType: resolved.contentType });
+      const { data: uploadData, error: uploadError } = await conversationsApi.uploadCrmMedia(path, file, resolved.contentType);
       if (uploadError) throw new Error(uploadError.message || "Falha ao enviar áudio.");
-      const { data: urlData } = supabase.storage.from("crm-media").getPublicUrl(uploadData.path);
+      const { data: urlData } = conversationsApi.getCrmMediaPublicUrl(uploadData.path);
       if (!urlData.publicUrl) throw new Error("URL pública não gerada.");
       await ensurePublicMediaUrlReady(urlData.publicUrl);
 
-      const data = assertNoError(await supabase.functions.invoke("crm-send-message", {
-        body: {
-          conversationId: selectedConversation.id,
-          leadId: selectedConversation.lead_id,
-          channelId: selectedConversation.channel_id,
-          mediaUrl: urlData.publicUrl,
-          mediaType: resolved.mediaType,
-          mediaFilename: file.name,
-          voiceNote: true,
-        },
-      }));
+      const { data, error } = await conversationsApi.invokeSendMessage({
+        conversationId: selectedConversation.id,
+        leadId: selectedConversation.lead_id,
+        channelId: selectedConversation.channel_id,
+        mediaUrl: urlData.publicUrl,
+        mediaType: resolved.mediaType,
+        mediaFilename: file.name,
+        voiceNote: true,
+      });
+      if (error) throw error;
       if (data?.error) throw new Error(String(data.error));
 
       setIsRecording(false);
@@ -1138,15 +1087,14 @@ const ConversationsPage: React.FC = () => {
       return null;
     }
 
-    const data = assertNoError(await supabase.functions.invoke("crm-uaz-message-action", {
-      body: {
-        action,
-        conversationId,
-        channelId: conversation.channel_id,
-        messageId: providerMessageId,
-        payload,
-      },
-    }));
+    const { data, error } = await conversationsApi.invokeUazMessageAction({
+      action,
+      conversationId,
+      channelId: conversation.channel_id,
+      messageId: providerMessageId,
+      payload,
+    });
+    if (error) throw error;
     if (data?.error) throw new Error(String(data.error));
     return data;
   }, [conversations, selectedConversation, selectedConversationId, toast]);
@@ -1178,7 +1126,7 @@ const ConversationsPage: React.FC = () => {
     setRunningMessageAction(true);
     try {
       await runUazMessageAction("edit", editingMessage, { text });
-      await supabase.from("crm_messages").update({ content: text, updated_at: new Date().toISOString() }).eq("id", editingMessage.id);
+      await conversationsApi.updateMessage(editingMessage.id, { content: text, updated_at: new Date().toISOString() });
       setEditingMessage(null);
       setEditingMessageText("");
       await Promise.all([reloadMessages(true), loadConversations({ showLoader: false, silent: true })]);
@@ -1203,10 +1151,7 @@ const ConversationsPage: React.FC = () => {
     setRunningMessageAction(true);
     try {
       await runUazMessageAction("delete", message);
-      await supabase
-        .from("crm_messages")
-        .update({ content: "[Mensagem apagada para todos]", media_url: null, media_type: null, updated_at: new Date().toISOString() })
-        .eq("id", message.id);
+      await conversationsApi.updateMessage(message.id, { content: "[Mensagem apagada para todos]", media_url: null, media_type: null, updated_at: new Date().toISOString() });
       await Promise.all([reloadMessages(true), loadConversations({ showLoader: false, silent: true })]);
       toast.success("Mensagem apagada.");
     } catch (error: unknown) {
@@ -1238,16 +1183,15 @@ const ConversationsPage: React.FC = () => {
 
     setRunningMessageAction(true);
     try {
-      const data = assertNoError(await supabase.functions.invoke("crm-send-message", {
-        body: {
-          conversationId: target.id,
-          leadId: target.lead_id,
-          channelId: target.channel_id,
-          content,
-          mediaUrl: mediaUrl || undefined,
-          mediaType: forwardingMessage.media_type || undefined,
-        },
-      }));
+      const { data, error } = await conversationsApi.invokeSendMessage({
+        conversationId: target.id,
+        leadId: target.lead_id,
+        channelId: target.channel_id,
+        content,
+        mediaUrl: mediaUrl || undefined,
+        mediaType: forwardingMessage.media_type || undefined,
+      });
+      if (error) throw error;
       if (data?.error) throw new Error(String(data.error));
 
       setForwardingMessage(null);
@@ -1276,24 +1220,26 @@ const ConversationsPage: React.FC = () => {
     if (!normalizedPhone) { toast.error("Informe um telefone válido."); return; }
     setIsCreatingConversation(true);
     try {
-      const leadId = assertNoError(await supabase.rpc("upsert_crm_lead", {
-        p_store_id: channel.store_id, p_phone: normalizedPhone, p_name: newConversationForm.name.trim() || normalizedPhone,
-        p_contact_id: null, p_entity_id: null, p_channel_id: channel.id, p_email: newConversationForm.email.trim() || null,
-        p_utm_source: "manual_conversation", p_utm_campaign: null, p_utm_medium: null, p_utm_content: null, p_utm_term: null, p_first_message: null, p_intent: null,
-      }));
+      const leadId = await conversationsApi.upsertManualLead({
+        storeId: channel.store_id,
+        phone: normalizedPhone,
+        name: newConversationForm.name.trim() || normalizedPhone,
+        channelId: channel.id,
+        email: newConversationForm.email.trim() || null,
+      });
       const resolvedLeadId = String(leadId || "").trim();
       if (!resolvedLeadId) throw new Error("Falha ao resolver o lead.");
 
-      const existing = assertNoError(await supabase.from("crm_conversations").select("id,store_id,lead_id,channel_id").eq("store_id", channel.store_id).eq("lead_id", resolvedLeadId).maybeSingle());
+      const existing = await conversationsApi.findConversationByLead(channel.store_id, resolvedLeadId);
 
       let conversationId = String(existing?.id || "");
       if (!conversationId) {
-        const created = assertNoError(await supabase.from("crm_conversations").insert({ store_id: channel.store_id, lead_id: resolvedLeadId, channel_id: channel.id, talk_id: toUazTalkId(normalizedPhone, channel.provider), status: "open", ai_enabled: true }).select("id,store_id,lead_id,channel_id").single());
+        const created = await conversationsApi.insertConversation({ store_id: channel.store_id, lead_id: resolvedLeadId, channel_id: channel.id, talk_id: toUazTalkId(normalizedPhone, channel.provider), status: "open", ai_enabled: true });
         conversationId = String(created?.id || "");
       }
       if (!conversationId) throw new Error("Falha ao criar a conversa.");
 
-      await supabase.rpc("crm_apply_channel_to_conversation", { p_conversation_id: conversationId, p_channel_id: channel.id, p_changed_by: null, p_reason: "manual_conversation" });
+      await conversationsApi.applyChannelToConversation(conversationId, channel.id);
       closeNewConversation();
       setNewConversationForm({ name: "", phone: "", email: "", channelId: "" });
       await loadConversations({ showLoader: false, silent: true });
@@ -1394,25 +1340,18 @@ const ConversationsPage: React.FC = () => {
 
   useEffect(() => {
     if (!realtimeStoreFilter) return undefined;
-    const channel = supabase
-      .channel('crm-conversations-list')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'crm_conversations', filter: realtimeStoreFilter }, () => {
+    return conversationsApi.subscribeConversationList(realtimeStoreFilter, {
+      onConversationChange: () => {
         void loadConversations({ showLoader: false, silent: true });
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'crm_messages', filter: realtimeStoreFilter }, () => {
+      },
+      onMessageChange: () => {
         void loadConversations({ showLoader: false, silent: true });
         void reloadMessages(true);
-      })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'crm_leads', filter: realtimeStoreFilter }, (payload) => {
-        const lead = payload.new as { id?: string; avatar_url?: string | null };
-        if (!lead.id || !Object.prototype.hasOwnProperty.call(lead, 'avatar_url')) return;
-        setConversations((current) => applyLeadAvatarUpdate(current, {
-          id: lead.id as string,
-          avatar_url: lead.avatar_url ?? null,
-        }));
-      })
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
+      },
+      onLeadAvatarChange: (lead) => {
+        setConversations((current) => applyLeadAvatarUpdate(current, lead));
+      },
+    });
   }, [loadConversations, realtimeStoreFilter, reloadMessages]);
 
   // Debounced full-text search
@@ -1423,13 +1362,13 @@ const ConversationsPage: React.FC = () => {
     searchTimerRef.current = setTimeout(async () => {
       setSearchingMessages(true);
       try {
-        const storeIds = Array.from(new Set(conversations.map((conversation) => String(conversation.store_id || "").trim()).filter(Boolean)));
+        const storeIds = Array.from(new Set<string>(conversations.map((conversation) => String(conversation.store_id || "").trim()).filter(Boolean)));
         if (storeIds.length === 0) {
           setMessageSearchResults([]);
           return;
         }
         const results = await Promise.all(storeIds.map((storeId) =>
-          supabase.rpc("search_crm_messages", { p_store_id: storeId, p_query: search.trim(), p_limit: 20 })
+          conversationsApi.searchStoreMessages(storeId, search.trim())
         ));
         const rows = results.flatMap(({ data }) => (data || []) as Array<{ conversation_id: string; message_id: string; snippet: string; rank: number }>);
         const unique = new Map<string, { conversation_id: string; message_id: string; snippet: string; rank: number }>();
@@ -1603,21 +1542,10 @@ const ConversationsPage: React.FC = () => {
     if (!selectedConversation) return;
     setHandoffLoading("assume");
     try {
-      const now = new Date().toISOString();
-      assertNoError(await supabase
-        .from("crm_conversations")
-        .update({ status: "human_handling", ai_enabled: false, updated_at: now })
-        .eq("id", selectedConversation.id));
-      assertNoError(await supabase
-        .from("crm_leads")
-        .update({
-          conversation_status: "em_atendimento_humano",
-          attendance_owner: "humano_loja",
-          human_started_at: now,
-          last_agent_type: "humano",
-          updated_at: now,
-        })
-        .eq("id", selectedConversation.lead_id));
+      await conversationsApi.assumeConversationAsHuman(
+        { conversationId: selectedConversation.id, leadId: selectedConversation.lead_id },
+        new Date().toISOString(),
+      );
       await loadConversations({ showLoader: false, silent: true });
       toast.success("Atendimento assumido.");
     } catch (error) {
@@ -1635,13 +1563,7 @@ const ConversationsPage: React.FC = () => {
     }
     setHandoffLoading("ai");
     try {
-      const { data, error } = await supabase.functions.invoke("crm-conversation-handoff", {
-        body: {
-          conversation_id: selectedConversation.id,
-          target: "ai",
-          reason: "manual_handoff_to_ai",
-        },
-      });
+      const { data, error } = await conversationsApi.invokeConversationHandoffToAI(selectedConversation.id);
       if (error) throw error;
       if (data?.error) throw new Error(String(data.error));
       await loadConversations({ showLoader: false, silent: true });
