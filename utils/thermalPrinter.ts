@@ -6,7 +6,9 @@
 
 import { useState, useRef, useCallback } from 'react';
 import { EscPosBuilder, CHARS_PER_LINE } from './escpos';
-import { getReceiptCustomerFields } from './receiptData';
+import { getReceiptCustomerFields, type ThermalReceiptData } from './receiptData';
+
+export type { ThermalReceiptData };
 
 // ── Minimal Web Serial API type declarations ──────────────────────────────────
 // The standard DOM lib does not bundle these; we declare only what we need.
@@ -48,57 +50,6 @@ function getSerial(): Serial | undefined {
 
 export function isWebSerialSupported(): boolean {
   return typeof navigator !== 'undefined' && Boolean(getSerial());
-}
-
-// ── Receipt data interface ────────────────────────────────────────────────────
-
-export interface ThermalReceiptData {
-  saleId: string;
-  saleNumber?: number;
-  saleDate: string;
-  businessName: string;
-  businessAddress?: string;
-  businessCnpj?: string;
-  businessPhone?: string;
-  customerName: string;
-  customerCpf?: string;
-  customerPhone?: string;
-  customerAlternativePhone?: string;
-  customerEmail?: string;
-  sellerName: string;
-  items: Array<{
-    model: string;
-    capacity?: string | null;
-    color?: string | null;
-    imei?: string | null;
-    sellPrice: number;
-    condition?: string | null;
-    batteryHealth?: number | null;
-    warrantyExpiresAt?: string | null;
-  }>;
-  tradeIns: Array<{
-    model: string;
-    capacity?: string | null;
-    color?: string | null;
-    imei?: string | null;
-    receivedValue: number;
-  }>;
-  tradeInSubtotal: number;
-  payments: Array<{
-    label: string;
-    customerAmount: number;
-    storeAmount: number;
-    /** Pagamento do tipo "Devedor": vira saldo em aberto no comprovante. */
-    isPending?: boolean;
-  }>;
-  negotiatedSubtotal: number;
-  discountAmount: number;
-  discountLabel: string;
-  saleGrossTotal: number;
-  cardFeeTotal: number;
-  totalCustomerWithTradeIn: number;
-  saleNetTotal: number;
-  warrantyLine: string | null;
 }
 
 // ── Receipt builder ───────────────────────────────────────────────────────────
