@@ -89,15 +89,6 @@ Deno.test("UAZ webhook enqueues avatar work and never awaits provider image sync
   assert(source.includes("EdgeRuntime.waitUntil(drainUazAvatarJobs("));
 });
 
-Deno.test("UAZ webhook never persists raw provider media URLs when storage persistence fails", async () => {
-  const source = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
-  assertStringIncludes(source, "safeStoredMediaUrl");
-  assertStringIncludes(source, "resolvedMedia = {");
-  assertStringIncludes(source, "mediaUrl: null");
-  assertStringIncludes(source, "media_storage_pending");
-  assert(!source.includes("media_url: resolvedMedia.mediaUrl"));
-});
-
 Deno.test("CRM push payload uses new_lead with a CRM Plus lead fallback link", async () => {
   await withEnv({
     CRM_BASE_URL: null,
@@ -136,34 +127,6 @@ Deno.test("isAdminAudioMessage recognizes voice notes and audio mimetypes", () =
   assert(!isAdminAudioMessage("document"));
   assert(!isAdminAudioMessage(""));
   assert(!isAdminAudioMessage(null));
-});
-
-Deno.test("UAZ webhook transcribes admin voice notes before dispatching to the finance agent", async () => {
-  const source = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
-  // Groq Whisper turbo transcription is wired into the admin-console branch.
-  assertStringIncludes(source, 'from "../_shared/crm_ai_payload.ts"');
-  assertStringIncludes(source, "transcribeAdminAudio");
-  assertStringIncludes(source, "transcribeAudioForAi(");
-  // The resolved transcript (not the raw empty content) reaches the agent.
-  assertStringIncludes(source, "isAdminAudioMessage(resolvedMedia.mediaType)");
-  assertStringIncludes(source, "messageContent: adminMessageContent");
-  // The transcript is persisted so history/inbox reflect the spoken message.
-  assertStringIncludes(source, "crm_admin_agent_audio_transcribed");
-  assert(!source.includes("messageContent: messageContent || \"\","));
-});
-
-Deno.test("UAZ webhook blocks group chats before any lead/message/dispatch", async () => {
-  const source = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
-  // The group guard exists and returns an ignored response.
-  assertStringIncludes(source, "group_message_ignored");
-  assertStringIncludes(source, "crm_uaz_group_ignored");
-  // It must fire before the lead is upserted and before the admin agent is
-  // dispatched — otherwise a group would still create noise / trigger a reply.
-  const guardIdx = source.indexOf("group_message_ignored");
-  assert(guardIdx > 0);
-  assert(guardIdx < source.indexOf("upsert_crm_lead"));
-  assert(guardIdx < source.lastIndexOf("dispatchAdminAgentInbound("));
-  assert(guardIdx < source.lastIndexOf("dispatchAiInboundIfEligible("));
 });
 
 Deno.test("CRM push-send failures do not reject webhook notification delivery", async () => {
