@@ -2,10 +2,16 @@ import { plural } from '../utils/plural';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, CheckCircle2, Eye, RefreshCw, Search, UserRound, UserRoundCheck } from 'lucide-react';
 import { useData } from '../services/dataContext';
-import { supabase } from '../services/supabase';
+import {
+  fetchLeadFullData,
+  fetchSalesStageIds,
+  markLeadAsCustomer,
+  moveLeadToStage,
+  searchStoreLeads,
+  type LeadCustomerFilter,
+} from '../services/crm/leadsAdminApi';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAsyncHandler } from '../hooks/useAsyncHandler';
-import { assertNoError } from '../utils/supabase';
 import type { CRMLead } from '../types';
 import CRMPageFrame from '../components/crm/CRMPageFrame';
 import { formatDateTimeBRL as formatDateTime } from '../utils/inputMasks';
@@ -132,7 +138,7 @@ const CRMLeads: React.FC<CRMLeadsProps> = ({ initialLeadId = '' }) => {
   const [selectedStore, setSelectedStore] = useState('');
   const [search, setSearch] = useState('');
   const [funnelStage, setFunnelStage] = useState('');
-  const [customerFilter, setCustomerFilter] = useState<'all' | 'customer' | 'lead'>('all');
+  const [customerFilter, setCustomerFilter] = useState<LeadCustomerFilter>('all');
 
   const [stageOptions, setStageOptions] = useState<string[]>([]);
 
@@ -158,13 +164,7 @@ const CRMLeads: React.FC<CRMLeadsProps> = ({ initialLeadId = '' }) => {
 
   const loadStageOptions = async () => {
     await run(async () => {
-      const data = assertNoError(await supabase
-        .from('crm_funnel_stages')
-        .select('id')
-        .eq('funnel_type', 'sales')
-        .eq('is_active', true)
-        .order('order', { ascending: true }));
-      setStageOptions((data || []).map((item: any) => String(item.id)));
+      setStageOptions(await fetchSalesStageIds());
     }, 'Falha ao carregar etapas do funil.');
   };
 
@@ -176,27 +176,7 @@ const CRMLeads: React.FC<CRMLeadsProps> = ({ initialLeadId = '' }) => {
     if (showLoader) setIsLoading(true);
 
     try {
-      const filters: Record<string, unknown> = {};
-      if (search.trim()) filters.search = search.trim();
-      if (funnelStage.trim()) filters.funnel_stage = funnelStage.trim();
-      if (customerFilter === 'customer') filters.is_customer = true;
-      if (customerFilter === 'lead') filters.is_customer = false;
-
-      const { data, error } = await supabase.rpc('search_leads', {
-        p_store_id: selectedStore,
-        p_filters: filters,
-        p_limit: 100,
-        p_offset: 0,
-      });
-
-      if (error) throw error;
-
-      const rows = Array.isArray((data as any)?.items)
-        ? (data as any).items
-        : Array.isArray(data)
-          ? data
-          : [];
-
+      const rows = await searchStoreLeads(selectedStore, { search, funnelStage, customerFilter });
       const mapped = rows.map(mapLeadRow);
       setLeads(mapped);
 
@@ -223,12 +203,7 @@ const CRMLeads: React.FC<CRMLeadsProps> = ({ initialLeadId = '' }) => {
     const silent = options?.silent ?? false;
     setIsDetailLoading(true);
     try {
-      const { data, error } = await supabase.rpc('get_lead_full_data', {
-        p_lead_id: leadId,
-      });
-
-      if (error) throw error;
-      setDetail((data || null) as LeadDetailResponse | null);
+      setDetail(await fetchLeadFullData(leadId) as LeadDetailResponse | null);
     } catch (error: any) {
       if (!silent) {
         toast.error(error?.message || 'Falha ao carregar detalhe do lead.');
@@ -309,13 +284,10 @@ const CRMLeads: React.FC<CRMLeadsProps> = ({ initialLeadId = '' }) => {
     if (!selectedLeadId) return;
 
     await run(async () => {
-      const data = assertNoError(await supabase.rpc('mark_lead_as_customer', {
-        p_lead_id: selectedLeadId,
-        p_customer_id: null,
-      }));
-      const success = Boolean((data as any)?.success ?? true);
+      const data = await markLeadAsCustomer(selectedLeadId);
+      const success = Boolean(data?.success ?? true);
       if (!success) {
-        toast.error((data as any)?.error || 'Não foi possível marcar como cliente.');
+        toast.error(data?.error || 'Não foi possível marcar como cliente.');
         return;
       }
 
@@ -329,13 +301,7 @@ const CRMLeads: React.FC<CRMLeadsProps> = ({ initialLeadId = '' }) => {
     if (!selectedLeadId || !toStage) return;
 
     await run(async () => {
-      assertNoError(await supabase.rpc('move_crm_lead_stage', {
-        p_lead_id: selectedLeadId,
-        p_to_stage: toStage,
-        p_to_funnel_id: null,
-        p_changed_by: null,
-        p_notes: 'crm_leads_ui',
-      }));
+      await moveLeadToStage(selectedLeadId, toStage);
       toast.success(`Lead movido para etapa: ${toStage}.`);
       await loadLeads({ showLoader: false });
       await loadLeadDetail(selectedLeadId, { silent: true });
@@ -429,7 +395,7 @@ const CRMLeads: React.FC<CRMLeadsProps> = ({ initialLeadId = '' }) => {
 
                   <label className="space-y-1 block">
                     <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Tipo</span>
-                    <select className="crm-input" value={customerFilter} onChange={(event) => setCustomerFilter(event.target.value as 'all' | 'customer' | 'lead')}>
+                    <select className="crm-input" value={customerFilter} onChange={(event) => setCustomerFilter(event.target.value as LeadCustomerFilter)}>
                       <option value="all">Todos</option>
                       <option value="customer">Clientes</option>
                       <option value="lead">Leads</option>
