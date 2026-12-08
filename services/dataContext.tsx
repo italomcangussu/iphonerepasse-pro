@@ -53,6 +53,7 @@ import { createSimulatorActions } from './data/actions/simulatorActions';
 import { createRegistryActions } from './data/actions/registryActions';
 import { createPartsActions } from './data/actions/partsActions';
 import { createPayablesActions } from './data/actions/payablesActions';
+import { createFinancialCategoryActions } from './data/actions/financialCategoryActions';
 import {
   mapCostHistory,
   mapCreditor,
@@ -2587,33 +2588,10 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .sort((a, b) => new Date(b.paidAt).getTime() - new Date(a.paidAt).getTime()),
   [payableDebtPayments]);
 
-  const addFinancialCategory = useCallback(async (category: Omit<FinancialCategory, 'id' | 'createdAt'>) => {
-    const id = newId('fcat');
-    const { data, error } = await supabase.from('finance_categories').insert({
-      id,
-      name: category.name,
-      type: category.type,
-      is_default: category.isDefault
-    }).select().single();
-    if (error) throw error;
-    if (data) setFinancialCategories(prev => [...prev, mapFinancialCategory(data)]);
-  }, []);
-
-  const updateFinancialCategory = useCallback(async (id: string, updates: Partial<FinancialCategory>) => {
-    const dbUpdates: Record<string, unknown> = {};
-    if (updates.name !== undefined) dbUpdates.name = updates.name;
-    if (updates.type !== undefined) dbUpdates.type = updates.type;
-    if (updates.isDefault !== undefined) dbUpdates.is_default = updates.isDefault;
-    const { error } = await supabase.from('finance_categories').update(dbUpdates).eq('id', id);
-    if (error) throw error;
-    setFinancialCategories(prev => prev.map(c => c.id === id ? { ...c, ...updates } : c));
-  }, []);
-
-  const removeFinancialCategory = useCallback(async (id: string) => {
-    const { error } = await supabase.from('finance_categories').delete().eq('id', id);
-    if (error) throw error;
-    setFinancialCategories(prev => prev.filter(c => c.id !== id));
-  }, []);
+  const { addFinancialCategory, updateFinancialCategory, removeFinancialCategory } = useMemo(
+    () => createFinancialCategoryActions({ client: supabase, setFinancialCategories }),
+    []
+  );
 
   // Memoize the context value so consumers only re-render when the relevant
   // slice of state they depend on actually changed — not on every provider render.
