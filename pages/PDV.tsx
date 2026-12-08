@@ -17,7 +17,6 @@ import { ACCOUNT_BANK } from '../utils/financialAccounts';
 import { roundCurrency, type DiscountInputType } from '../utils/pdvPricing';
 import { formatDecimalBRL, maskDecimalInput, parseDecimalBRL } from '../utils/inputMasks';
 import {
-  isReservationTradeInIncomplete,
   keepActiveReservationTradeIns,
   tradeInFormPrefill,
   upsertTradeIn,
@@ -33,14 +32,14 @@ import {
 import {
   clearPdvDraft,
   readPdvDraft,
-  sanitizeReservationDepositPayments,
   writePdvDraft,
   type PdvDraft,
   type ProductConditionFilter
 } from './pdv/pdvDraft';
-import { formatCurrency } from './pdv/pdvFormat';
 import { SaleSuccessScreen } from './pdv/success/SaleSuccessScreen';
 import { useSaleReceiptDelivery } from './pdv/success/useSaleReceiptDelivery';
+import { validateStepAdvance, type FieldErrors } from './pdv/stepValidation';
+import { finishSaleSuccessMessage, validateFinishSale, type FinishSaleIssue } from './pdv/finishSaleValidation';
 import { buildProductOptions } from './pdv/cart/productOptions';
 import { PdvStepNav } from './pdv/steps/PdvStepNav';
 import { PdvNotices } from './pdv/steps/PdvNotices';
@@ -80,14 +79,6 @@ import {
 } from './pdv/payment/paymentForms';
 
 
-type FieldErrors = {
-  store?: string;
-  seller?: string;
-  client?: string;
-  product?: string;
-  payment?: string;
-  pricing?: string;
-};
 
 const toCurrencyInput = (value: number): string => formatDecimalBRL(roundCurrency(value), 2);
 const isPositivePriceInput = (input: string): boolean => {
@@ -586,30 +577,10 @@ const PDV: React.FC = () => {
   };
 
   const goToStep = (nextStep: 1 | 2 | 3) => {
-    if (nextStep === 2 && (!selectedStore || !selectedSeller)) {
-      setFieldErrors((prev) => ({
-        ...prev,
-        store: !selectedStore ? 'Selecione uma loja.' : undefined,
-        seller: !selectedSeller ? 'Selecione um vendedor.' : undefined,
-        client: undefined
-      }));
-      toast.error(!selectedStore ? 'Selecione uma loja antes de avançar.' : 'Selecione um vendedor antes de avançar.');
-      return;
-    }
-
-    if (nextStep === 3 && (!selectedClient || cartItems.length === 0)) {
-      setFieldErrors((prev) => ({
-        ...prev,
-        product: cartItems.length === 0 ? 'Adicione ao menos um aparelho ao carrinho.' : undefined,
-        client: !selectedClient ? 'Selecione um cliente para continuar.' : undefined,
-      }));
-      if (!selectedClient && cartItems.length === 0) {
-        toast.error('Selecione um cliente e adicione ao menos um aparelho ao carrinho.');
-      } else if (!selectedClient) {
-        toast.error('Selecione um cliente antes de avançar para o pagamento.');
-      } else {
-        toast.error('Adicione ao menos um aparelho ao carrinho antes de avançar.');
-      }
+    const issue = validateStepAdvance(nextStep, { selectedStore, selectedSeller, selectedClient, cartCount: cartItems.length });
+    if (issue) {
+      setFieldErrors((prev) => ({ ...prev, ...issue.fieldErrors }));
+      toast.error(issue.toast);
       return;
     }
 
@@ -803,86 +774,38 @@ const PDV: React.FC = () => {
     closeDebitCardPaymentModal();
   };
 
+  /** Mostra a pendência e aplica a correção que ela pede (sinal/troca inválidos, troca incompleta). */
+  const applyFinishSaleIssue = ({ fieldErrors: issueErrors, toast: message, correction }: FinishSaleIssue) => {
+    if (correction?.kind === 'removePayments') {
+      setPayments((currentPayments) => currentPayments.filter((payment) => !correction.payments.includes(payment)));
+    }
+    if (correction?.kind === 'replaceTradeIns') setTradeInItems(correction.tradeIns);
+    if (correction?.kind === 'backToCart') setStep(2);
+    if (issueErrors) setFieldErrors((prev) => ({ ...prev, ...issueErrors }));
+    if (message) toast.error(message);
+  };
+
   const handleFinishSale = async () => {
     if (isFinishingSale || finishSaleInFlightRef.current) return;
 
-    if (step !== 3) {
-      toast.error('Conclua as etapas antes de finalizar a venda.');
-      return;
-    }
-    if (!selectedSeller) {
-      setFieldErrors((prev) => ({ ...prev, seller: 'Selecione um vendedor.' }));
-      toast.error('Selecione um vendedor.');
-      return;
-    }
-    if (!selectedStore) {
-      setFieldErrors((prev) => ({ ...prev, store: 'Selecione uma loja.' }));
-      toast.error('Selecione uma loja.');
-      return;
-    }
-    if (!selectedClient) {
-      setFieldErrors((prev) => ({ ...prev, client: 'Selecione um cliente.' }));
-      toast.error('Selecione um cliente.');
-      return;
-    }
-    if (cartItems.length === 0) {
-      setFieldErrors((prev) => ({ ...prev, product: 'Selecione um produto.' }));
-      toast.error('Selecione ao menos um produto.');
-      return;
-    }
-    const missingReservationDeposit = liveCartItems.find((item) => {
-      const reservation = item.reservation;
-      return reservation?.status === 'active' &&
-        (reservation.depositAmount || 0) > 0 &&
-        !!reservation.depositTransactionId &&
-        !payments.some((payment) => (
-          payment.source === 'reservation_deposit' &&
-          payment.reservationId === reservation.id &&
-          payment.reservationDepositTransactionId === reservation.depositTransactionId
-        ));
+    const issue = validateFinishSale({
+      step,
+      selectedSeller,
+      selectedStore,
+      selectedClient,
+      cartItems,
+      liveCartItems,
+      payments,
+      tradeInItems,
+      negotiatedSubtotal,
+      clientOwedAmount,
+      clientPaymentMode,
+      clientPaymentAccount,
+      hasPaymentPending,
+      hasPaymentOverage
     });
-    if (missingReservationDeposit) {
-      setFieldErrors((prev) => ({ ...prev, payment: 'Inclua o sinal já pago da reserva.' }));
-      toast.error('Inclua o sinal já pago da reserva antes de finalizar a venda.');
-      return;
-    }
-    // Guarda simétrica: o sinal pode ter sido estornado/retido (reserva liberada)
-    // depois que ele entrou na venda — lançá-lo criaria um pagamento fantasma.
-    const { removed: staleReservationDeposits } = sanitizeReservationDepositPayments(payments, liveCartItems);
-    if (staleReservationDeposits.length > 0) {
-      setPayments((currentPayments) => currentPayments.filter(
-        (payment) => !staleReservationDeposits.includes(payment)
-      ));
-      setFieldErrors((prev) => ({ ...prev, payment: 'O sinal da reserva não é mais válido.' }));
-      toast.error('O sinal desta reserva foi estornado ou retido. Ele foi removido — refaça o pagamento.');
-      return;
-    }
-    const validTradeIns = keepActiveReservationTradeIns(tradeInItems, liveCartItems);
-    if (validTradeIns.length < tradeInItems.length) {
-      setTradeInItems(validTradeIns);
-      toast.error('A reserva desta troca foi cancelada. A troca foi removida — refaça o pagamento.');
-      return;
-    }
-    const incompleteTradeIn = tradeInItems.find(isReservationTradeInIncomplete);
-    if (incompleteTradeIn) {
-      setStep(2);
-      toast.error(`Complete os dados da troca ${incompleteTradeIn.model} antes de finalizar a venda.`);
-      return;
-    }
-    if (negotiatedSubtotal <= 0) {
-      setFieldErrors((prev) => ({ ...prev, pricing: 'Informe um valor negociado maior que zero.' }));
-      return;
-    }
-    if (clientOwedAmount > 0 && clientPaymentMode === 'immediate' && !clientPaymentAccount) {
-      toast.error('Selecione a conta/cofre de origem do pagamento ao cliente.');
-      return;
-    }
-    if (hasPaymentPending) {
-      setFieldErrors((prev) => ({ ...prev, payment: 'Existe pagamento pendente.' }));
-      return;
-    }
-    if (hasPaymentOverage) {
-      setFieldErrors((prev) => ({ ...prev, payment: 'Pagamento excede o total da venda. Ajuste ou remova pagamentos.' }));
+    if (issue) {
+      applyFinishSaleIssue(issue);
       return;
     }
 
@@ -947,15 +870,7 @@ const PDV: React.FC = () => {
           },
           ts: new Date().toISOString()
         });
-        if (clientOwedAmount > 0) {
-          if (clientPaymentMode === 'immediate') {
-            toast.success(`Venda finalizada — R$ ${formatCurrency(clientOwedAmount)} pago ao cliente via ${clientPaymentMethod}.`);
-          } else {
-            toast.success(`Venda finalizada — R$ ${formatCurrency(clientOwedAmount)} adicionado às dívidas ativas.`);
-          }
-        } else {
-          toast.success('Venda registrada.');
-        }
+        toast.success(finishSaleSuccessMessage(clientOwedAmount, clientPaymentMode, clientPaymentMethod));
       }, { errorMsg: 'Não foi possível concluir a venda.', setLoading: setIsFinishingSale });
     } finally {
       finishSaleInFlightRef.current = false;
