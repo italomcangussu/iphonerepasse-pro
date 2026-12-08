@@ -7,10 +7,8 @@ import {
   isAIHandlingConversation,
   isTransferPendingConversation,
   type ConversationRow,
-  type ConversationStatus,
   type FilterSnapshot,
   type MessagePreview,
-  type ProviderFilter,
 } from "../../../components/crm/conversationUi";
 import { messageTimeMs } from "./messageRules";
 
@@ -98,14 +96,6 @@ export const countActiveFilters = (filters: FilterSnapshot): number =>
   Number(filters.providerFilter !== "all") +
   Number(filters.channelFilter !== "all") +
   Number(filters.showOnlyUnread);
-
-/** Aplica uma view salva: só os campos presentes nela mudam. */
-export const applyFilterSnapshot = (current: FilterSnapshot, saved: Partial<FilterSnapshot>): FilterSnapshot => ({
-  statusFilter: saved.statusFilter ? (saved.statusFilter as ConversationStatus) : current.statusFilter,
-  providerFilter: saved.providerFilter ? (saved.providerFilter as ProviderFilter) : current.providerFilter,
-  channelFilter: saved.channelFilter ? saved.channelFilter : current.channelFilter,
-  showOnlyUnread: typeof saved.showOnlyUnread === "boolean" ? saved.showOnlyUnread : current.showOnlyUnread,
-});
 
 /**
  * Conversa selecionada depois de recarregar a lista: a da rota (notificação),

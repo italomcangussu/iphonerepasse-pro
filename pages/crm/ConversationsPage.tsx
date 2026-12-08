@@ -5,7 +5,6 @@ import { m } from "framer-motion";
 import {
   AlertCircle,
   ArrowLeft,
-  Bookmark,
   Bot,
   CheckCheck,
   FileText,
@@ -54,16 +53,10 @@ import {
   getProviderShortLabel,
   getStatusMeta,
   isGroupConversation,
-  PROVIDER_OPTIONS,
   resolveMediaKind,
-  STATUS_OPTIONS,
   type ConversationRow,
-  type ConversationStatus,
   type CRMChannelRow,
-  type FilterSnapshot,
-  type FilterView,
   type MessagePreview,
-  type ProviderFilter,
 } from "../../components/crm/conversationUi";
 import {
   MAX_MEDIA_BATCH_ITEMS,
@@ -74,7 +67,6 @@ import {
 } from "./conversationMediaBatch";
 import {
   composerPlaceholder,
-  countActiveFilters,
   countUnread,
   deriveHandoffState,
   filterAndSortConversations,
@@ -99,6 +91,8 @@ import LeadOptionsMenu from "./conversations/LeadOptionsMenu";
 import AttachSheet from "./conversations/AttachSheet";
 import ThreadEmptyState from "./conversations/ThreadEmptyState";
 import { useMessageSearch } from "./conversations/useMessageSearch";
+import { useConversationFilters } from "./conversations/useConversationFilters";
+import SaveViewModal from "./conversations/SaveViewModal";
 
 type ComposerAttachment = { id: string; file: File; previewUrl: string | null };
 
@@ -123,7 +117,6 @@ const NEAR_BOTTOM_THRESHOLD = 140;
 // boundary (the old 1023/1024/1025 split produced a broken hybrid at 1024px).
 const MOBILE_MEDIA_QUERY = "(max-width: 767px)";
 const MESSAGE_FILE_ACCEPT_ALL = "image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv";
-const FILTERS_COLLAPSED_KEY = "crmplus.filters.collapsed";
 
 const ConversationsPage: React.FC = () => {
   const toast = useToast();
@@ -141,10 +134,6 @@ const ConversationsPage: React.FC = () => {
   const [isLeadOptionsOpen, setIsLeadOptionsOpen] = useState(false);
   const [isDeletingLead, setIsDeletingLead] = useState(false);
   const [isMobileViewport, setIsMobileViewport] = useState(() => typeof window !== "undefined" && window.matchMedia(MOBILE_MEDIA_QUERY).matches);
-  const [filtersCollapsed, setFiltersCollapsed] = useState(() => {
-    try { return localStorage.getItem(FILTERS_COLLAPSED_KEY) === "true"; } catch { return false; }
-  });
-  const { isOpen: isMobileFiltersOpen, open: openMobileFilters, close: closeMobileFilters } = useDisclosure();
 
   // ── data
   const [channels, setChannels] = useState<CRMChannelRow[]>([]);
@@ -179,22 +168,26 @@ const ConversationsPage: React.FC = () => {
   const pendingFilePickerModeRef = useRef<AttachmentPickerMode>("single");
   const micPermission = usePermissionState('microphone');
 
-  // ── filters
-  const [search, setSearch] = useState("");
-  const [showOnlyUnread, setShowOnlyUnread] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<ConversationStatus>("all");
-  const [providerFilter, setProviderFilter] = useState<ProviderFilter>("all");
-  const [channelFilter, setChannelFilter] = useState("all");
+  // ── filters & saved views (US-008)
+  const {
+    search, setSearch,
+    showOnlyUnread, setShowOnlyUnread,
+    statusFilter, setStatusFilter,
+    providerFilter, setProviderFilter,
+    channelFilter, setChannelFilter,
+    activeFiltersCount,
+    clearConversationFilters,
+    filtersCollapsed, toggleFiltersCollapsed,
+    isMobileFiltersOpen, openMobileFilters, closeMobileFilters,
+    filterViews, applyFilterView, deleteFilterView,
+    isSaveViewOpen, openSaveView, closeSaveView,
+    saveViewName, setSaveViewName,
+    saveViewShared, setSaveViewShared,
+    savingView, saveFilterView,
+  } = useConversationFilters(toast);
 
   // ── full-text search (US-010)
   const { searchMode, setSearchMode, messageSearchResults, setMessageSearchResults, searchingMessages } = useMessageSearch(conversations, search);
-
-  // ── saved views (US-008)
-  const [filterViews, setFilterViews] = useState<FilterView[]>([]);
-  const { isOpen: isSaveViewOpen, open: openSaveView, close: closeSaveView } = useDisclosure();
-  const [saveViewName, setSaveViewName] = useState("");
-  const [saveViewShared, setSaveViewShared] = useState(false);
-  const [savingView, setSavingView] = useState(false);
 
   // ── new conversation form
   const [newConversationForm, setNewConversationForm] = useState<NewConversationForm>({ name: "", phone: "", email: "", channelId: "" });
@@ -499,51 +492,6 @@ const ConversationsPage: React.FC = () => {
     setSearch("");
     setMessageSearchResults([]);
   }, []);
-
-  // ── saved views CRUD
-  const loadFilterViews = useCallback(async () => {
-    try {
-      const { data } = await conversationsApi.listFilterViews();
-      setFilterViews((data || []) as FilterView[]);
-    } catch { /* silent */ }
-  }, []);
-
-  const applyFilterView = useCallback((view: FilterView) => {
-    const f = view.filters_json as Partial<FilterSnapshot>;
-    if (f.statusFilter) setStatusFilter(f.statusFilter as ConversationStatus);
-    if (f.providerFilter) setProviderFilter(f.providerFilter as ProviderFilter);
-    if (f.channelFilter) setChannelFilter(f.channelFilter as string);
-    if (typeof f.showOnlyUnread === "boolean") setShowOnlyUnread(f.showOnlyUnread);
-  }, []);
-
-  const saveFilterView = useCallback(async () => {
-    if (!saveViewName.trim()) return;
-    setSavingView(true);
-    try {
-      const { data: { user } } = await conversationsApi.getAuthUser();
-      if (!user) { toast.error("Usuário não autenticado."); return; }
-      const snapshot: FilterSnapshot = { statusFilter, providerFilter, channelFilter, showOnlyUnread };
-      await conversationsApi.insertFilterView({ user_id: user.id, name: saveViewName.trim(), filters_json: snapshot, is_shared: saveViewShared });
-      closeSaveView();
-      setSaveViewName("");
-      setSaveViewShared(false);
-      await loadFilterViews();
-      toast.success("View salva.");
-    } catch (e: unknown) {
-      toast.error((e as Error)?.message || "Falha ao salvar view.");
-    } finally {
-      setSavingView(false);
-    }
-  }, [channelFilter, loadFilterViews, providerFilter, saveViewName, saveViewShared, showOnlyUnread, statusFilter, toast]);
-
-  const deleteFilterView = useCallback(async (viewId: string) => {
-    try {
-      await conversationsApi.deleteFilterView(viewId);
-      setFilterViews((prev) => prev.filter((v) => v.id !== viewId));
-    } catch (e: unknown) {
-      toast.error((e as Error)?.message || "Falha ao excluir view.");
-    }
-  }, [toast]);
 
   // ── attachment helpers
   const revokeAttachmentPreview = useCallback((att: ComposerAttachment) => {
@@ -1045,22 +993,6 @@ const ConversationsPage: React.FC = () => {
     }
   }, [channels, loadConversations, newConversationForm, toast]);
 
-  // ── filters collapse persist
-  const toggleFiltersCollapsed = useCallback(() => {
-    setFiltersCollapsed((prev) => {
-      const next = !prev;
-      try { localStorage.setItem(FILTERS_COLLAPSED_KEY, String(next)); } catch { /* ignore */ }
-      return next;
-    });
-  }, []);
-
-  const clearConversationFilters = useCallback(() => {
-    setStatusFilter("all");
-    setProviderFilter("all");
-    setChannelFilter("all");
-    setShowOnlyUnread(false);
-  }, []);
-
   // ── effects
   useEffect(() => { isMobileViewportRef.current = isMobileViewport; }, [isMobileViewport]);
 
@@ -1122,7 +1054,6 @@ const ConversationsPage: React.FC = () => {
 
   useEffect(() => { void loadChannels(true); }, [loadChannels]);
   useEffect(() => { void loadConversations(); }, [loadConversations]);
-  useEffect(() => { void loadFilterViews(); }, [loadFilterViews]);
   useEffect(() => {
     if (!selectedConversation) {
       setCommerceSnapshot(null);
@@ -1267,7 +1198,6 @@ const ConversationsPage: React.FC = () => {
 
   const listVisible = !isMobileViewport || !selectedConversationId;
   const threadVisible = !isMobileViewport || Boolean(selectedConversationId);
-  const activeFiltersCount = countActiveFilters({ statusFilter, providerFilter, channelFilter, showOnlyUnread });
   const hasActiveFilters = activeFiltersCount > 0;
   const selectedStatusMeta = getStatusMeta(selectedConversation?.status);
   const selectedLeadName = selectedConversation ? getLeadDisplay(selectedConversation) : "";
@@ -1816,42 +1746,18 @@ const ConversationsPage: React.FC = () => {
         onDeny={() => closePhotosPermSheet()}
       />
 
-      {/* Save view modal */}
-      <Modal
+      <SaveViewModal
         open={isSaveViewOpen}
         onClose={() => closeSaveView()}
-        title="Salvar view de filtros"
-        size="sm"
-        footer={
-          <div className="flex justify-end gap-2">
-            <button type="button" className="crm-btn crm-btn-secondary" onClick={() => closeSaveView()} disabled={savingView}>Cancelar</button>
-            <button type="button" className="crm-btn crm-btn-primary" onClick={() => void saveFilterView()} disabled={savingView || !saveViewName.trim()}>
-              <Bookmark size={14} />
-              {savingView ? "Salvando..." : "Salvar"}
-            </button>
-          </div>
-        }
-      >
-        <div className="space-y-4">
-          <label className="block">
-            <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">Nome da view</span>
-            <input className="crm-input w-full" value={saveViewName} onChange={(e) => setSaveViewName(e.target.value)} placeholder="Ex: Meta hoje não respondidas" autoFocus />
-          </label>
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-            <input type="checkbox" checked={saveViewShared} onChange={(e) => setSaveViewShared(e.target.checked)} className="h-4 w-4 rounded border-slate-300 accent-brand-600" />
-            Compartilhar com toda a equipe
-          </label>
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-400">
-            <p className="font-semibold text-slate-700 dark:text-slate-200 mb-1">Filtros que serão salvos:</p>
-            <ul className="space-y-0.5">
-              <li>Status: {STATUS_OPTIONS.find((o) => o.value === statusFilter)?.label}</li>
-              <li>Provider: {PROVIDER_OPTIONS.find((o) => o.value === providerFilter)?.label}</li>
-              <li>Canal: {channelFilter === "all" ? "Todos" : channels.find((c) => c.id === channelFilter)?.name || channelFilter}</li>
-              <li>Somente não lidas: {showOnlyUnread ? "Sim" : "Não"}</li>
-            </ul>
-          </div>
-        </div>
-      </Modal>
+        onSave={() => void saveFilterView()}
+        saving={savingView}
+        name={saveViewName}
+        onNameChange={setSaveViewName}
+        shared={saveViewShared}
+        onSharedChange={setSaveViewShared}
+        filters={{ statusFilter, providerFilter, channelFilter, showOnlyUnread }}
+        channels={channels}
+      />
     </CRMPageFrame>
   );
 };

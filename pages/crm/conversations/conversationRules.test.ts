@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ConversationRow, MessagePreview } from "../../../components/crm/conversationUi";
 import {
-  applyFilterSnapshot,
   composerPlaceholder,
   conversationRecencyMs,
   countActiveFilters,
@@ -120,13 +119,6 @@ describe("filter counters", () => {
     expect(countUnread([row("a", { unread_count: 2 }), row("b", { unread_count: 0 }), row("c", { unread_count: 5 })])).toBe(7);
     expect(countActiveFilters(EMPTY_FILTERS)).toBe(0);
     expect(countActiveFilters({ statusFilter: "open", providerFilter: "uazapi", channelFilter: "c", showOnlyUnread: true })).toBe(4);
-  });
-
-  it("applies only the fields present in a saved view", () => {
-    const current = { statusFilter: "open" as const, providerFilter: "uazapi" as const, channelFilter: "c1", showOnlyUnread: true };
-    expect(applyFilterSnapshot(current, { statusFilter: "closed" })).toEqual({ ...current, statusFilter: "closed" });
-    expect(applyFilterSnapshot(current, { showOnlyUnread: false, channelFilter: "c2" })).toEqual({ ...current, showOnlyUnread: false, channelFilter: "c2" });
-    expect(applyFilterSnapshot(current, {})).toEqual(current);
   });
 });
 
