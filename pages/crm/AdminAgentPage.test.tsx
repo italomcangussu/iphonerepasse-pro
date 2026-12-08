@@ -69,6 +69,15 @@ describe("AdminAgentPage", () => {
     expect(screen.queryByRole("option", { name: /Vendedor/ })).not.toBeInTheDocument();
   });
 
+  it("CURRENT BEHAVIOR: falha nos perfis ainda mostra os números já lidos e avisa o erro padrão", async () => {
+    db.setResolver((call) => call.table === "user_profiles" ? { data: null, error: { message: "rls" } } : readOnly(call));
+
+    render(<AdminAgentPage />);
+
+    await waitFor(() => expect(toastErrorMock).toHaveBeenCalledWith("Falha ao carregar dados do assistente."));
+    expect(screen.getByText("+5588999998888")).toBeInTheDocument();
+  });
+
   it("autoriza número normalizando o telefone e usando o nome do admin como apelido", async () => {
     render(<AdminAgentPage />);
     await waitFor(() => expect(screen.getByRole("option", { name: /Ítalo/ })).toBeInTheDocument());
