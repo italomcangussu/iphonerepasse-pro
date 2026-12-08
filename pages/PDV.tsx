@@ -1,26 +1,24 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useDisclosure } from '../hooks/useDisclosure';
-import { AnimatePresence, LayoutGroup, m, useReducedMotion } from 'framer-motion';
+import { LayoutGroup, m, useReducedMotion } from 'framer-motion';
 import { useData } from '../services/dataContext';
 import { StockStatus, StockItem, PaymentMethod, Condition, FinancialAccount } from '../types';
-import { User, Smartphone, Check, AlertCircle, ShieldCheck, Trash2, Battery, CreditCard, UserPlus } from 'lucide-react';
+import { User, Trash2, Battery, CreditCard, UserPlus } from 'lucide-react';
 import { Combobox } from '../components/ui/Combobox';
 import { AddCustomerModal } from '../components/AddCustomerModal';
 import { AddSellerModal } from '../components/AddSellerModal';
 import { StockFormModal } from '../components/StockFormModal';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAsyncHandler } from '../hooks/useAsyncHandler';
-import { iosSnappySpring, iosSpring } from '../components/motion/transitions';
+import { iosSnappySpring } from '../components/motion/transitions';
 import { newId } from '../utils/id';
 import { useAuth } from '../contexts/AuthContext';
 import { usePermissions } from '../contexts/PermissionsContext';
 import { trackUxEvent } from '../services/telemetry';
-import { Link } from 'react-router-dom';
 import { calculateCardCharge, getCardRate } from '../utils/cardFees';
 import { ACCOUNT_BANK } from '../utils/financialAccounts';
 import { ObservationsList } from '../components/ObservationsList';
 import { roundCurrency, type DiscountInputType } from '../utils/pdvPricing';
-import { filterProductSearchOptions } from '../utils/productSearch';
 import { supportsDeviceRam } from '../components/stock-form/stockDeviceOptions';
 import { formatDateTimeBRL, formatDecimalBRL, getCpfOrCnpjLabel, maskDecimalInput, parseDecimalBRL } from '../utils/inputMasks';
 import {
@@ -48,6 +46,10 @@ import {
 import { formatCurrency } from './pdv/pdvFormat';
 import { SaleSuccessScreen } from './pdv/success/SaleSuccessScreen';
 import { useSaleReceiptDelivery } from './pdv/success/useSaleReceiptDelivery';
+import { ProductCartCard } from './pdv/cart/ProductCartCard';
+import { StoreWarrantyCard } from './pdv/cart/StoreWarrantyCard';
+import { TradeInCard } from './pdv/cart/TradeInCard';
+import { CompletionChecklist } from './pdv/summary/CompletionChecklist';
 import {
   applyDraftRestoreValues,
   hasUserEditedBeforeDraftRestore,
@@ -1224,297 +1226,52 @@ const PDV: React.FC = () => {
         <div className="space-y-3 md:space-y-4">
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 md:gap-4">
             <div className="space-y-3 md:space-y-4">
-              <div className="ios-card p-4 md:p-5 lg:p-4">
-                <h3 className="text-ios-headline md:text-ios-title-3 font-bold app-text-primary mb-3 lg:mb-2 flex items-center gap-2">
-                  <Smartphone size={20} className="text-brand-500" />
-                  Produto
-                </h3>
+              <ProductCartCard
+                picker={{
+                  conditionFilter: productConditionFilter,
+                  onConditionChange: handleProductConditionFilterChange,
+                  storeName: selectedStore ? (stores.find((store) => store.id === selectedStore)?.name || 'loja selecionada') : null,
+                  availableCount: availableStock.length,
+                  filteredCount: filteredProductStock.length,
+                  selectedProductId: selectedProduct?.id || '',
+                  onSelectProduct: handleSelectProduct,
+                  productOptions,
+                  productError: fieldErrors.product,
+                  onAddToCart: handleAddSelectedProductToCart
+                }}
+                cart={{ cartItems, originalSubtotal, onRemoveCartItem: handleRemoveCartItem }}
+              />
 
-                <div className="mb-3">
-                  <label className="ios-label">Condição</label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {[Condition.NEW, Condition.USED].map((condition) => {
-                      const isSelected = productConditionFilter === condition;
-                      return (
-                        <button
-                          key={condition}
-                          type="button"
-                          onClick={() => handleProductConditionFilterChange(condition)}
-                          className={`ios-button-secondary text-sm ${
-                            isSelected
-                              ? 'border-brand-500 bg-brand-50 text-brand-600 dark:bg-brand-900/20 dark:text-brand-300'
-                              : ''
-                          }`}
-                          aria-pressed={isSelected}
-                        >
-                          {condition}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  {selectedStore && (
-                    <p className="text-xs app-text-muted">
-                      Mostrando aparelhos {productConditionFilter.toLowerCase()}s disponíveis de {stores.find((store) => store.id === selectedStore)?.name || 'loja selecionada'}.
-                    </p>
-                  )}
-                  <div className="space-y-2">
-                    <Combobox
-                      label="Produto"
-                      placeholder="Buscar Produto..."
-                      searchPlaceholder="Ex.: 13 256 azul, ou o IMEI/Serial"
-                      value={selectedProduct?.id || ''}
-                      onChange={handleSelectProduct}
-                      options={productOptions}
-                      filterOptions={filterProductSearchOptions}
-                      minSearchChars={2}
-                      minSearchMessage="Digite ao menos 2 caracteres."
-                      errorMessage={fieldErrors.product}
-                      className="min-w-0"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleAddSelectedProductToCart}
-                      disabled={!selectedProduct}
-                      className="ios-button-primary w-full disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      Adicionar ao carrinho
-                    </button>
-                  </div>
-                  {!selectedStore && (
-                    <div className="text-center py-5 space-y-2">
-                      <p className="text-ios-body app-text-muted">Selecione uma loja na etapa 1 para carregar os aparelhos.</p>
-                    </div>
-                  )}
-                  {selectedStore && availableStock.length === 0 && (
-                    <div className="text-center py-5 space-y-2">
-                      <p className="text-ios-body app-text-muted">Sem estoque disponível nesta loja.</p>
-                      <Link to="/inventory" className="ios-button-tinted inline-flex">
-                        Ir para Estoque
-                      </Link>
-                    </div>
-                  )}
-                  {selectedStore && availableStock.length > 0 && filteredProductStock.length === 0 && (
-                    <div className="text-center py-5 space-y-2">
-                      <p className="text-ios-body app-text-muted">Sem aparelhos {productConditionFilter.toLowerCase()}s disponíveis nesta loja.</p>
-                    </div>
-                  )}
-                  <div className="pt-2 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <p className="ios-section-header px-0">Carrinho ({cartItems.length})</p>
-                      <span className="text-xs app-text-muted">Subtotal R$ {formatCurrency(originalSubtotal)}</span>
-                    </div>
-                    {cartItems.length === 0 ? (
-                      <p className="text-sm app-text-muted">Nenhum aparelho no carrinho.</p>
-                    ) : (
-                      <div className="space-y-2">
-                        {cartItems.map((item, index) => (
-                          <div key={item.id} className="ios-card p-3 border-2 border-brand-500 bg-brand-50 dark:bg-brand-900/20">
-                            <div className="flex justify-between items-start gap-3">
-                              <div className="min-w-0">
-                                <p className="font-bold app-text-primary text-base">{index + 1}. {item.model}</p>
-                                <p className="text-sm app-text-muted">{[supportsDeviceRam(item.type) && item.ram ? `${item.ram} RAM` : null, item.capacity || 'Sem capacidade', item.color || 'Sem cor'].filter(Boolean).join(' • ')}</p>
-                                <p className="text-xs app-text-muted mt-1">IMEI/Serial: {item.imei || '-'} • {item.condition}</p>
-                                <p className="text-xs app-text-muted mt-1">R$ {formatCurrency(item.sellPrice)}</p>
-                                <ObservationsList raw={item.observations} className="mt-1" />
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveCartItem(item.id)}
-                                className="w-11 h-11 hit-target-44 flex items-center justify-center text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full transition-colors"
-                                aria-label={`Remover ${item.model} do carrinho`}
-                              >
-                                <Trash2 size={16} />
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <AnimatePresence initial={false}>
-                {cartItems.some((item) => item.condition === Condition.USED) && (
-                  <m.div
-                    key="pdv-store-warranty"
-                    initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.98 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.98 }}
-                    transition={iosSpring}
-                    className="ios-card p-4 md:p-5 lg:p-4 border-green-200 dark:border-green-900/40 bg-green-50/70 dark:bg-green-900/10"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <h3 className="text-ios-headline md:text-ios-title-3 font-bold app-text-primary flex items-center gap-2">
-                          <ShieldCheck size={20} className="text-green-600" />
-                          Garantia
-                        </h3>
-                        <p className="text-sm app-text-secondary mt-1">
-                          Defina a garantia de loja para cada aparelho seminovo.
-                        </p>
-                      </div>
-                    </div>
-                    <div className="mt-4 space-y-3">
-                      {cartItems
-                        .filter((item) => item.condition === Condition.USED)
-                        .map((item) => (
-                          <div key={item.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-ios-lg bg-white/70 dark:bg-surface-dark-100/70 border border-green-200/70 dark:border-green-900/40 px-3 py-3">
-                            <div className="min-w-0">
-                              <p className="text-sm font-semibold app-text-primary truncate">
-                                {item.model}
-                                {item.capacity ? ` ${item.capacity}` : ''}
-                              </p>
-                              <p className="text-xs app-text-muted break-all">IMEI/Serial: {item.imei || '-'}</p>
-                            </div>
-                            <select
-                              className="ios-input w-full sm:w-36 shrink-0"
-                              value={itemWarrantyDays[item.id] || 90}
-                              onChange={(event) => {
-                                const value = Number(event.target.value) as StoreWarrantyDays;
-                                setItemWarrantyDays((prev) => ({ ...prev, [item.id]: value }));
-                              }}
-                            >
-                              <option value={90}>90 dias</option>
-                              <option value={180}>180 dias</option>
-                              <option value={365}>1 ano</option>
-                            </select>
-                          </div>
-                        ))}
-                    </div>
-                  </m.div>
-                )}
-              </AnimatePresence>
+              <StoreWarrantyCard
+                cartItems={cartItems}
+                itemWarrantyDays={itemWarrantyDays}
+                onWarrantyChange={(stockItemId, days) => setItemWarrantyDays((prev) => ({ ...prev, [stockItemId]: days }))}
+                reducedMotion={Boolean(reducedMotion)}
+              />
             </div>
 
-            <div className="ios-card p-4 md:p-5 lg:p-4">
-              <div className="flex justify-between items-center mb-3 lg:mb-2">
-                <h3 className="text-ios-headline md:text-ios-title-3 font-bold app-text-primary">Troca (Trade-In)</h3>
-                <button
-                  type="button"
-                  onClick={() => openTradeInForm()}
-                  className="-mr-2 inline-flex min-h-[44px] items-center rounded-ios px-2 text-brand-500 hover:text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/20 text-ios-subhead font-medium transition-colors"
-                >
-                  + Adicionar
-                </button>
-              </div>
-              {tradeInItems.length > 0 ? (
-                <div className="space-y-2">
-                  {tradeInItems.map((tradeInItem, index) => (
-                    <div key={`${tradeInItem.id}-${index}`} className="ios-card p-3 border-2 border-accent-500 bg-accent-50 dark:bg-accent-900/20">
-                      <div className="flex justify-between items-start">
-                        <div className="min-w-0 flex-1">
-                          <p className="font-bold app-text-primary text-base">{tradeInItem.model}</p>
-                          <p className="text-sm app-text-muted">
-                            {[tradeInItem.capacity, tradeInItem.color || 'N/A'].filter(Boolean).join(' · ')} · IMEI/Serial {tradeInItem.imei || '-'}
-                          </p>
-                          <div className="flex items-center gap-4 mt-2">
-                            {tradeInItem.reservationTradeIn && (
-                              <span className="text-ios-caption font-semibold text-accent-700 dark:text-accent-300">Da reserva</span>
-                            )}
-                            {tradeInItem.condition === Condition.USED && tradeInItem.batteryHealth && (
-                              <span className="flex items-center gap-1 text-ios-caption font-semibold" style={{ color: tradeInItem.batteryHealth > 89 ? '#34C759' : tradeInItem.batteryHealth > 79 ? '#FF9500' : '#FF3B30' }}>
-                                <Battery size={14} />
-                                {tradeInItem.batteryHealth}%
-                              </span>
-                            )}
-                            <span className="text-ios-caption app-text-muted">{tradeInItem.condition}</span>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-3 ml-3 shrink-0">
-                          <label className="flex flex-col items-end text-base font-bold text-accent-600 dark:text-accent-400">
-                            <span className="text-ios-caption uppercase tracking-wide app-text-muted font-medium">R$ {formatCurrency(tradeInItem.purchasePrice || 0)}</span>
-                            <input
-                              type="text"
-                              inputMode="decimal"
-                              aria-label={`Valor recebido da troca ${tradeInItem.model}`}
-                              value={tradeInItem.purchasePrice ? String(tradeInItem.purchasePrice).replace('.', ',') : ''}
-                              placeholder="0,00"
-                              onChange={(event) => {
-                                const masked = maskDecimalInput(event.target.value, { maxDecimals: 2 });
-                                const next = parseDecimalBRL(masked);
-                                setTradeInItems((prev) => prev.map((item) =>
-                                  item.id === tradeInItem.id
-                                    ? { ...item, purchasePrice: Number.isFinite(next) ? roundCurrency(Math.max(0, next)) : 0 }
-                                    : item
-                                ));
-                              }}
-                              className="w-24 min-h-[44px] text-right text-base bg-transparent border-b border-accent-300 dark:border-accent-700 focus:outline-none focus:border-accent-500 tabular-nums"
-                            />
-                          </label>
-                          <button
-                            onClick={() => setTradeInItems((prev) => prev.filter((item) => item.id !== tradeInItem.id))}
-                            className="w-11 h-11 hit-target-44 flex items-center justify-center text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full transition-colors"
-                            aria-label={`Remover troca ${tradeInItem.model}`}
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </div>
-                      </div>
-                      {tradeInItem.reservationTradeIn && (
-                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                          <p className="text-sm app-text-secondary">
-                            {isReservationTradeInIncomplete(tradeInItem)
-                              ? 'Falta informar IMEI/Serial, condição e bateria.'
-                              : 'Dados conferidos.'}
-                          </p>
-                          <button
-                            type="button"
-                            className="ios-button-secondary inline-flex min-h-[44px] items-center px-3 text-sm"
-                            onClick={() => openTradeInForm(tradeInFormPrefill(tradeInItem))}
-                          >
-                            {tradeInItem.reservationTradeIn.pending ? 'Completar dados' : 'Editar dados'}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                  <div className="pt-1 text-sm app-text-secondary flex justify-between">
-                    <span>Subtotal das entradas</span>
-                    <span className="font-semibold">R$ {tradeInValue.toLocaleString('pt-BR')}</span>
-                  </div>
-                </div>
-              ) : (
-                <p className="text-sm app-text-muted">
-                  Nenhum aparelho de troca adicionado.
-                </p>
-              )}
-            </div>
+            <TradeInCard
+              items={tradeInItems}
+              totalValue={tradeInValue}
+              onAdd={() => openTradeInForm()}
+              onEdit={(item) => openTradeInForm(tradeInFormPrefill(item))}
+              onPriceChange={(tradeInId, price) => setTradeInItems((prev) => prev.map((item) => (
+                item.id === tradeInId ? { ...item, purchasePrice: price } : item
+              )))}
+              onRemove={(tradeInId) => setTradeInItems((prev) => prev.filter((item) => item.id !== tradeInId))}
+            />
           </div>
         </div>
         )}
 
         {step === 3 && (
-          <div className="space-y-3 md:space-y-4">
-            <section className="ios-card p-3" aria-labelledby="pdv-checklist-title">
-              <h3 id="pdv-checklist-title" className="sr-only">Checklist de Conclusão</h3>
-              <ul className="flex flex-wrap gap-2">
-                {[
-                  { label: 'Vendedor', done: Boolean(selectedSeller) },
-                  { label: 'Loja', done: Boolean(selectedStore) },
-                  { label: 'Cliente', done: Boolean(selectedClient) },
-                  { label: `${cartItems.length} aparelho${cartItems.length !== 1 ? 's' : ''}`, done: cartItems.length > 0 },
-                  { label: 'Pagamento', done: isPaymentBalanced },
-                ].map((item) => (
-                  <li
-                    key={item.label}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
-                      item.done
-                        ? 'bg-green-50 text-green-700 dark:bg-green-900/25 dark:text-green-300'
-                        : 'bg-red-50 text-red-700 dark:bg-red-900/25 dark:text-red-300'
-                    }`}
-                  >
-                    {item.done ? <Check size={14} aria-hidden="true" /> : <AlertCircle size={14} aria-hidden="true" />}
-                    <span className="sr-only">{item.done ? 'OK:' : 'Pendente:'}</span>
-                    {item.label}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          </div>
+          <CompletionChecklist
+            hasSeller={Boolean(selectedSeller)}
+            hasStore={Boolean(selectedStore)}
+            hasClient={Boolean(selectedClient)}
+            cartCount={cartItems.length}
+            isPaymentBalanced={isPaymentBalanced}
+          />
         )}
 
         {/* No celular a barra fica presa acima da tab bar: avançar na zona do polegar. */}
