@@ -10,8 +10,7 @@ import {
 } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { DataProvider } from "../../services/dataContext";
-import { supabase } from "../../services/supabase";
-import { assertNoError } from "../../utils/supabase";
+import { consumeCrmHandoff } from "../../services/crmHandoff";
 import Login from "../../pages/Login";
 import ProtectedRoute from "../auth/ProtectedRoute";
 import PublicOnlyRoute from "../auth/PublicOnlyRoute";
@@ -72,18 +71,7 @@ const CRMHandoffBootstrap: React.FC = () => {
     const consumeHandoff = async () => {
       setProcessing(true);
       try {
-        const data = assertNoError(await supabase.functions.invoke("crm-auth-handoff", {
-          body: { action: "consume", code: handoffCode },
-        }));
-        if (!data?.success || !data?.session?.access_token || !data?.session?.refresh_token) {
-          throw new Error(data?.error || "handoff_invalid");
-        }
-
-        assertNoError(await supabase.auth.setSession({
-          access_token: String(data.session.access_token),
-          refresh_token: String(data.session.refresh_token),
-        }));
-
+        await consumeCrmHandoff(handoffCode);
         if (!cancelled) {
           const params = new URLSearchParams(location.search);
           params.delete("handoff");
