@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useDisclosure } from '../hooks/useDisclosure';
 import { AnimatePresence, m } from 'framer-motion';
 import {
-  Activity,
   Banknote,
   Building2,
   Bell,
@@ -18,7 +17,6 @@ import {
   Plus,
   RefreshCw,
   Save,
-  Settings2,
   Shield,
   ShieldUser,
   Smartphone,
@@ -55,167 +53,48 @@ import {
   requestUserDataExport,
   updateOwnAccount,
   updateOwnPassword,
-  type AccountUpdatePayload,
   type ActivityLogRow,
   type UserAccessRoleRow,
 } from '../services/settingsApi';
-
-type SettingsTab = 'menu' | 'accounts' | 'logs' | 'permissions' | 'finance' | 'privacy' | 'notifications' | 'about';
-type SettingsGroup = 'Geral' | 'Administração' | 'Sistema';
-type SettingsImpact = 'Rotina' | 'Sensível' | 'Crítico';
-
-type SettingsSectionMeta = {
-  id: SettingsTab;
-  label: string;
-  description: string;
-  group: SettingsGroup;
-  impact: SettingsImpact;
-  icon: React.ComponentType<{ size?: number; className?: string }>;
-  /** Aba só aparece para quem tem esta permissão visível. */
-  permissionKey?: PermissionKey;
-};
-
-type CreateUserForm = {
-  name: string;
-  email: string;
-  password: string;
-  role: AppRole;
-  storeId: string;
-  sellerId: string;
-};
-
-type EditUserForm = {
-  userId: string;
-  name: string;
-  email: string;
-  role: AppRole;
-  storeId: string;
-};
-
-const CATEGORY_OPTIONS = ['all', 'vendas', 'financeiro', 'cancelamentos', 'estoque', 'navegacao', 'outros'] as const;
-type LogCategory = (typeof CATEGORY_OPTIONS)[number];
-type BrowserPushPermission = NotificationPermission | 'unsupported';
-
-const SETTINGS_GROUPS: SettingsGroup[] = ['Geral', 'Administração', 'Sistema'];
-
-const SETTINGS_SECTIONS: SettingsSectionMeta[] = [
-  {
-    id: 'menu',
-    label: 'Central de controle',
-    description: 'Atalhos rápidos, perfil atual e preferências de rotina.',
-    group: 'Geral',
-    impact: 'Rotina',
-    icon: Settings2,
-  },
-  {
-    id: 'notifications',
-    label: 'Dispositivo e notificações',
-    description: 'Push, instalação PWA e permissões usadas neste aparelho.',
-    group: 'Geral',
-    impact: 'Sensível',
-    icon: Bell,
-  },
-  {
-    id: 'privacy',
-    label: 'Privacidade e dados',
-    description: 'LGPD, exportação, documentos legais e exclusão de conta.',
-    group: 'Geral',
-    impact: 'Crítico',
-    icon: Shield,
-  },
-  {
-    id: 'finance',
-    label: 'Financeiro',
-    description: 'Categorias, taxas e preferências financeiras da operação.',
-    group: 'Administração',
-    impact: 'Sensível',
-    icon: Banknote,
-    permissionKey: 'finance',
-  },
-  {
-    id: 'accounts',
-    label: 'Conta e acesso',
-    description: 'Senha, dados da conta e provisionamento de usuários.',
-    group: 'Administração',
-    impact: 'Crítico',
-    icon: KeyRound,
-    permissionKey: 'settings_accounts',
-  },
-  {
-    id: 'logs',
-    label: 'Auditoria',
-    description: 'Histórico cronológico de ações por usuário.',
-    group: 'Administração',
-    impact: 'Sensível',
-    icon: Activity,
-    permissionKey: 'user_logs',
-  },
-  {
-    id: 'permissions',
-    label: 'Permissões por função',
-    description: 'Controle de visibilidade, edição e exclusão por perfil.',
-    group: 'Administração',
-    impact: 'Crítico',
-    icon: ShieldUser,
-    permissionKey: 'permissions_privacy',
-  },
-  {
-    id: 'about',
-    label: 'Sobre',
-    description: 'Versão, atualização do app, suporte e documentos.',
-    group: 'Sistema',
-    impact: 'Rotina',
-    icon: Info,
-  },
-];
-
-const impactBadgeClass = (impact: SettingsImpact): string => {
-  if (impact === 'Crítico') return 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800/70 dark:bg-rose-900/20 dark:text-rose-300';
-  if (impact === 'Sensível') return 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800/70 dark:bg-amber-900/20 dark:text-amber-300';
-  return 'border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-800/60 dark:bg-brand-900/20 dark:text-brand-300';
-};
-
-const categoryLabel: Record<LogCategory, string> = {
-  all: 'Todos',
-  vendas: 'Vendas',
-  financeiro: 'Financeiro',
-  cancelamentos: 'Cancelamentos',
-  estoque: 'Estoque',
-  navegacao: 'Navegacao',
-  outros: 'Outros',
-};
-
-const categoryBadgeClass = (category: string): string => {
-  if (category === 'vendas') return 'bg-emerald-100 text-emerald-700';
-  if (category === 'financeiro') return 'bg-blue-100 text-blue-700';
-  if (category === 'cancelamentos') return 'bg-rose-100 text-rose-700';
-  if (category === 'estoque') return 'bg-amber-100 text-amber-700';
-  if (category === 'navegacao') return 'bg-slate-100 text-slate-700';
-  return 'bg-gray-100 text-gray-700';
-};
+import {
+  SETTINGS_GROUPS,
+  SETTINGS_SECTIONS,
+  impactBadgeClass,
+  visibleSettingsSections,
+  type SettingsTab,
+} from './settings/settingsSections';
+import {
+  EMPTY_CREATE_USER_FORM,
+  EMPTY_EDIT_USER_FORM,
+  LOG_CATEGORY_LABELS,
+  LOG_CATEGORY_OPTIONS,
+  accountDraftFromUser,
+  applySellerToNewUser,
+  buildAccountUpdate,
+  buildPermissionPatch,
+  editFormFromUser,
+  filterLogsByCategory,
+  logCategoryBadgeClass,
+  parsePreviousVisitedItem,
+  pushPermissionLabel,
+  sellersWithoutAccess,
+  toProvisionPayload,
+  toUpdateUserPayload,
+  validateNewUser,
+  validatePasswordChange,
+  validateUserEdit,
+  type BrowserPushPermission,
+  type CreateUserForm,
+  type EditUserForm,
+  type LogCategory,
+} from './settings/settingsRules';
+import { getPushPermissionState, isIOSDevice, isStandaloneDisplayMode } from './settings/device';
 
 const roleOptions: Array<{ value: AppRole; label: string }> = [
   { value: 'admin', label: 'Admin' },
   { value: 'manager', label: 'Gerente' },
   { value: 'seller', label: 'Vendedor' },
 ];
-
-const getPushPermissionState = (): BrowserPushPermission => {
-  if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
-  return window.Notification.permission;
-};
-
-const isIOSDevice = () => {
-  if (typeof navigator === 'undefined') return false;
-  const ua = navigator.userAgent.toLowerCase();
-  return /iphone|ipad|ipod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-};
-
-const isStandaloneDisplayMode = () => {
-  if (typeof window === 'undefined') return false;
-  const nav = window.navigator as Navigator & { standalone?: boolean };
-  return window.matchMedia('(display-mode: standalone)').matches || nav.standalone === true;
-};
 
 const normalizeModalUser = (user: UserAccessRoleRow | null): UserAccessRoleRow =>
   user || {
@@ -241,16 +120,8 @@ const Settings: React.FC = () => {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const raw = window.localStorage.getItem(PREVIOUS_VISITED_ITEM_KEY);
-    if (!raw) return;
-    try {
-      const parsed = JSON.parse(raw);
-      if (parsed?.path && parsed?.label && parsed.path !== '/settings') {
-        setPreviousVisitedItem({ path: parsed.path, label: parsed.label });
-      }
-    } catch {
-      // ignore
-    }
+    const item = parsePreviousVisitedItem(window.localStorage.getItem(PREVIOUS_VISITED_ITEM_KEY));
+    if (item) setPreviousVisitedItem(item);
   }, []);
 
   // Criar/editar usuários passa pela edge function admin-provision-user, que só aceita admin.
@@ -273,24 +144,11 @@ const Settings: React.FC = () => {
 
   const { isOpen: isCreateUserModalOpen, open: openCreateUserModal, close: closeCreateUserModal } = useDisclosure();
   const [isCreatingUser, setIsCreatingUser] = useState(false);
-  const [createUserForm, setCreateUserForm] = useState<CreateUserForm>({
-    name: '',
-    email: '',
-    password: '',
-    role: 'seller',
-    storeId: '',
-    sellerId: '',
-  });
+  const [createUserForm, setCreateUserForm] = useState<CreateUserForm>(EMPTY_CREATE_USER_FORM);
   const { isOpen: isEditUserModalOpen, open: openEditUserModal, close: closeEditUserModal } = useDisclosure();
   const [isUpdatingUser, setIsUpdatingUser] = useState(false);
   const [isRemovingUserId, setIsRemovingUserId] = useState<string | null>(null);
-  const [editUserForm, setEditUserForm] = useState<EditUserForm>({
-    userId: '',
-    name: '',
-    email: '',
-    role: 'seller',
-    storeId: '',
-  });
+  const [editUserForm, setEditUserForm] = useState<EditUserForm>(EMPTY_EDIT_USER_FORM);
 
   const [selectedLogUser, setSelectedLogUser] = useState<UserAccessRoleRow | null>(null);
   const { isOpen: isLogModalOpen, open: openLogModal, close: closeLogModal } = useDisclosure();
@@ -312,13 +170,14 @@ const Settings: React.FC = () => {
   const [newCategory, setNewCategory] = useState<{ name: string; type: 'IN' | 'OUT' }>({ name: '', type: 'OUT' });
 
   useEffect(() => {
-    setFullName((user?.user_metadata?.full_name as string) || (user?.user_metadata?.name as string) || '');
-    setPhone(formatPhone((user?.user_metadata?.phone as string) || ''));
-    setEmail(user?.email || '');
+    const draft = accountDraftFromUser(user);
+    setFullName(draft.fullName);
+    setPhone(draft.phone);
+    setEmail(draft.email);
   }, [user]);
 
   const tabs = useMemo(
-    () => SETTINGS_SECTIONS.filter((section) => !section.permissionKey || can(section.permissionKey, 'visible')),
+    () => visibleSettingsSections(can),
     [can]
   );
   const canOpenTab = useCallback((tab: SettingsTab) => tabs.some((section) => section.id === tab), [tabs]);
@@ -333,12 +192,7 @@ const Settings: React.FC = () => {
     () => tabs.find((tab) => tab.id === activeTab) || tabs[0] || SETTINGS_SECTIONS[0],
     [activeTab, tabs]
   );
-  const pushPermissionStatusLabel = useMemo(() => {
-    if (pushPermissionState === 'granted') return 'Ativado';
-    if (pushPermissionState === 'denied') return 'Bloqueado';
-    if (pushPermissionState === 'default') return 'Não decidido';
-    return 'Não suportado';
-  }, [pushPermissionState]);
+  const pushPermissionStatusLabel = pushPermissionLabel(pushPermissionState);
 
   useEffect(() => {
     const sync = () => setPushPermissionState(getPushPermissionState());
@@ -377,24 +231,7 @@ const Settings: React.FC = () => {
     }
 
     await run(async () => {
-      const nextName = fullName.trim();
-      const nextPhone = phone.trim();
-      const nextEmail = email.trim();
-      const emailChanged = nextEmail !== (user.email || '');
-
-      const payload: AccountUpdatePayload = {
-        data: {
-          ...(user.user_metadata || {}),
-          full_name: nextName,
-          phone: nextPhone,
-          name: nextName,
-        },
-      };
-
-      if (emailChanged) {
-        payload.email = nextEmail;
-      }
-
+      const { payload, emailChanged } = buildAccountUpdate(user, { fullName, phone, email });
       await updateOwnAccount(payload);
 
       toast.success(emailChanged ? 'Dados salvos. Confirme o novo email na sua caixa de entrada.' : 'Dados pessoais atualizados.');
@@ -402,16 +239,9 @@ const Settings: React.FC = () => {
   };
 
   const handleChangePassword = async () => {
-    if (!newPassword || !confirmPassword) {
-      toast.error('Preencha a nova senha e a confirmacao.');
-      return;
-    }
-    if (newPassword.length < 6) {
-      toast.error('A senha deve ter no minimo 6 caracteres.');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      toast.error('A confirmacao de senha nao confere.');
+    const passwordError = validatePasswordChange(newPassword, confirmPassword);
+    if (passwordError) {
+      toast.error(passwordError);
       return;
     }
 
@@ -425,99 +255,41 @@ const Settings: React.FC = () => {
   };
 
   const handleCreateUser = async () => {
-    const name = createUserForm.name.trim();
-    const userEmail = createUserForm.email.trim();
-
-    if (!name) {
-      toast.error('Informe o nome do usuario.');
-      return;
-    }
-
-    if (!userEmail) {
-      toast.error('Informe o email de acesso.');
-      return;
-    }
-
-    if (createUserForm.password.length < 6) {
-      toast.error('A senha deve ter no minimo 6 caracteres.');
+    const formError = validateNewUser(createUserForm);
+    if (formError) {
+      toast.error(formError);
       return;
     }
 
     await run(async () => {
-      await adminProvisionUser({
-        name,
-        email: userEmail,
-        password: createUserForm.password,
-        role: createUserForm.role,
-        storeId: createUserForm.role === 'admin' ? undefined : createUserForm.storeId || undefined,
-        sellerId: createUserForm.role !== 'admin' ? createUserForm.sellerId || undefined : undefined,
-      });
+      await adminProvisionUser(toProvisionPayload(createUserForm));
 
       await Promise.all([loadAccessUsers(), refreshData()]);
 
-      setCreateUserForm({
-        name: '',
-        email: '',
-        password: '',
-        role: 'seller',
-        storeId: '',
-        sellerId: '',
-      });
+      setCreateUserForm(EMPTY_CREATE_USER_FORM);
       closeCreateUserModal();
       toast.success('Usuario criado com sucesso.');
     }, { errorMsg: 'Nao foi possivel criar o usuario.', setLoading: setIsCreatingUser });
   };
 
   const resetEditUserForm = () => {
-    setEditUserForm({
-      userId: '',
-      name: '',
-      email: '',
-      role: 'seller',
-      storeId: '',
-    });
+    setEditUserForm(EMPTY_EDIT_USER_FORM);
   };
 
   const handleOpenEditUserModal = (entry: UserAccessRoleRow) => {
-    const seller = sellers.find((item) => item.authUserId === entry.user_id);
-    setEditUserForm({
-      userId: entry.user_id,
-      name: entry.display_name,
-      email: entry.email,
-      role: entry.app_role,
-      storeId: seller?.storeId || '',
-    });
+    setEditUserForm(editFormFromUser(entry, sellers));
     openEditUserModal();
   };
 
   const handleUpdateUser = async () => {
-    const userId = editUserForm.userId.trim();
-    const name = editUserForm.name.trim();
-    const userEmail = editUserForm.email.trim();
-
-    if (!userId) {
-      toast.error('Usuario invalido para edicao.');
-      return;
-    }
-
-    if (!name) {
-      toast.error('Informe o nome do usuario.');
-      return;
-    }
-
-    if (!userEmail) {
-      toast.error('Informe o email de acesso.');
+    const formError = validateUserEdit(editUserForm);
+    if (formError) {
+      toast.error(formError);
       return;
     }
 
     await run(async () => {
-      await adminUpdateUser({
-        userId,
-        name,
-        email: userEmail,
-        role: editUserForm.role,
-        storeId: editUserForm.role === 'admin' ? undefined : editUserForm.storeId || undefined,
-      });
+      await adminUpdateUser(toUpdateUserPayload(editUserForm));
 
       await Promise.all([loadAccessUsers(), refreshData()]);
       closeEditUserModal();
@@ -570,10 +342,7 @@ const Settings: React.FC = () => {
     }
   };
 
-  const filteredLogs = useMemo(() => {
-    if (logCategory === 'all') return activityLogs;
-    return activityLogs.filter((entry) => entry.category === logCategory);
-  }, [activityLogs, logCategory]);
+  const filteredLogs = useMemo(() => filterLogsByCategory(activityLogs, logCategory), [activityLogs, logCategory]);
 
   const handlePermissionChange = async (
     targetRole: AppRole,
@@ -584,22 +353,7 @@ const Settings: React.FC = () => {
     const opKey = `${targetRole}:${permissionKey}:${action}`;
     setUpdatingPermissionId(opKey);
     await run(async () => {
-      const current = matrix[targetRole][permissionKey];
-
-      if (action === 'visible' && !checked) {
-        await updatePermission(targetRole, permissionKey, {
-          visible: false,
-          editable: false,
-          deletable: false,
-        });
-      } else if (action === 'editable' && !checked && current.deletable) {
-        await updatePermission(targetRole, permissionKey, {
-          editable: false,
-          deletable: false,
-        });
-      } else {
-        await updatePermission(targetRole, permissionKey, { [action]: checked });
-      }
+      await updatePermission(targetRole, permissionKey, buildPermissionPatch(matrix[targetRole][permissionKey], action, checked));
     }, 'Nao foi possivel atualizar permissao.');
     setUpdatingPermissionId(null);
   };
@@ -1866,24 +1620,11 @@ const Settings: React.FC = () => {
                   className="ios-input font-medium text-brand-600"
                   value={createUserForm.sellerId}
                   onChange={(e) => {
-                    const selId = e.target.value;
-                    setCreateUserForm((prev) => ({ ...prev, sellerId: selId }));
-                    
-                    // If a seller is selected, auto-fill name if empty
-                    if (selId) {
-                      const sel = sellers.find(s => s.id === selId);
-                      if (sel && !createUserForm.name) {
-                        setCreateUserForm(prev => ({ ...prev, name: sel.name }));
-                      }
-                      if (sel && sel.storeId && !createUserForm.storeId) {
-                        setCreateUserForm(prev => ({ ...prev, storeId: sel.storeId }));
-                      }
-                    }
+                    setCreateUserForm(applySellerToNewUser(createUserForm, sellers, e.target.value));
                   }}
                 >
                   <option value="">-- Criar novo registro de vendedor --</option>
-                  {sellers
-                    .filter(s => !s.authUserId)
+                  {sellersWithoutAccess(sellers)
                     .map((seller) => (
                       <option key={seller.id} value={seller.id}>
                         {seller.name}
@@ -1943,8 +1684,8 @@ const Settings: React.FC = () => {
               value={logCategory}
               onChange={(e) => setLogCategory(e.target.value as LogCategory)}
             >
-              {CATEGORY_OPTIONS.map((category) => (
-                <option key={category} value={category}>{categoryLabel[category]}</option>
+              {LOG_CATEGORY_OPTIONS.map((category) => (
+                <option key={category} value={category}>{LOG_CATEGORY_LABELS[category]}</option>
               ))}
             </select>
           </div>
@@ -1966,7 +1707,7 @@ const Settings: React.FC = () => {
                     className="rounded-ios-lg border border-gray-200 dark:border-surface-dark-300 px-4 py-3"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                      <span className={`text-xs px-2.5 py-1 rounded-full ${categoryBadgeClass(entry.category)}`}>
+                      <span className={`text-xs px-2.5 py-1 rounded-full ${logCategoryBadgeClass(entry.category)}`}>
                         {entry.category || 'outros'}
                       </span>
                       <span className="text-xs text-gray-500">{formatDateTimeBRL(entry.occurred_at)}</span>
