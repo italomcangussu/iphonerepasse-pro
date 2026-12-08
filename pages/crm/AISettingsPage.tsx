@@ -84,6 +84,113 @@ function IOSSwitch({
   );
 }
 
+const BehaviorModePicker: React.FC<{ modes: string[] | null; onToggle: (mode: string) => void }> = ({ modes, onToggle }) => (
+  <>
+    <p className="crm-field-label mt-4">O que o agente faz</p>
+    <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="O que o agente faz">
+      {BEHAVIOR_MODES.map((mode) => (
+        <button
+          key={mode.value}
+          type="button"
+          aria-pressed={Boolean(modes?.includes(mode.value))}
+          className={`min-h-[44px] px-4 rounded-full text-xs font-semibold transition-colors ${modes?.includes(mode.value) ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'}`}
+          onClick={() => onToggle(mode.value)}
+        >
+          {mode.label}
+        </button>
+      ))}
+    </div>
+  </>
+);
+
+type ChannelPickerProps = {
+  channels: Channel[];
+  selectedIds: string[] | null;
+  onToggle: (channelId: string) => void;
+};
+
+const ChannelPicker: React.FC<ChannelPickerProps> = ({ channels, selectedIds, onToggle }) => (
+  <div className="mt-4">
+    <p className="crm-field-label">Canais vinculados</p>
+    <div className="grid gap-2 md:grid-cols-2">
+      {channels.map((channel) => (
+        <label key={channel.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 p-3 text-sm cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
+          <span>
+            <span className="block font-semibold text-slate-900 dark:text-slate-100">{channel.name || channel.provider}</span>
+            <span className={channel.ai_resume_webhook_url?.startsWith('https://') ? 'text-xs text-emerald-600 dark:text-emerald-400' : 'text-xs text-red-600 dark:text-red-400'}>
+              {channel.ai_resume_webhook_url?.startsWith('https://') ? 'Webhook IA configurado' : 'Sem webhook IA'}
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+            checked={Boolean(selectedIds?.includes(channel.id))}
+            onChange={() => onToggle(channel.id)}
+          />
+        </label>
+      ))}
+    </div>
+  </div>
+);
+
+type AgentListProps = {
+  loading: boolean;
+  agents: AgentConfig[];
+  selectedId: string;
+  onSelect: (agent: AgentConfig) => void;
+};
+
+const AgentList: React.FC<AgentListProps> = ({ loading, agents, selectedId, onSelect }) => {
+  if (loading) {
+    return (
+      <div className="space-y-2">
+        {[1, 2].map((i) => (
+          <div key={i} className="h-14 animate-pulse rounded-xl bg-slate-200 dark:bg-slate-700" />
+        ))}
+      </div>
+    );
+  }
+  if (agents.length === 0) {
+    return <p className="p-3 text-sm text-slate-500 dark:text-slate-400">Nenhum agente configurado.</p>;
+  }
+  return (
+    <div className="space-y-2">
+      {agents.map((agent) => (
+        <button
+          key={agent.id}
+          type="button"
+          className={`w-full rounded-xl border p-3 text-left text-sm transition-colors ${agent.id === selectedId ? 'border-brand-300 bg-brand-50 text-brand-900 dark:border-brand-500/40 dark:bg-brand-500/10 dark:text-brand-100' : 'border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800'}`}
+          onClick={() => onSelect(agent)}
+        >
+          <span className="block font-semibold">{agent.name}</span>
+          <span className="text-xs text-slate-500 dark:text-slate-400">{agent.is_active ? 'Ativo' : 'Inativo'} · {agent.total_invocations || 0} chamadas</span>
+        </button>
+      ))}
+    </div>
+  );
+};
+
+const InvocationList: React.FC<{ invocations: Invocation[] }> = ({ invocations }) => (
+  <div className="crm-card p-4">
+    <h3 className="mb-3 text-sm font-bold text-slate-900 dark:text-slate-100">Invocações recentes</h3>
+    <div className="space-y-2">
+      {invocations.length === 0 ? (
+        <p className="text-sm text-slate-500 dark:text-slate-400">Nenhum log recente.</p>
+      ) : invocations.map((item) => (
+        <div key={item.id} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 text-sm">
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-semibold text-slate-900 dark:text-slate-100">{item.source} · {item.routing_reason || 'sem roteamento'}</span>
+            <span className={item.status === 'success' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}>
+              {INVOCATION_STATUS[item.status] ?? item.status}
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{formatDateTimeBRL(item.created_at)}</p>
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
 const AISettingsPage: React.FC = () => {
   const { selectedStoreId } = useCRMStore();
   const toast = useToast();
@@ -188,29 +295,7 @@ const AISettingsPage: React.FC = () => {
           >
             <Bot size={16} /> Novo agente
           </button>
-          {loading ? (
-            <div className="space-y-2">
-              {[1, 2].map((i) => (
-                <div key={i} className="h-14 animate-pulse rounded-xl bg-slate-200 dark:bg-slate-700" />
-              ))}
-            </div>
-          ) : agents.length === 0 ? (
-            <p className="p-3 text-sm text-slate-500 dark:text-slate-400">Nenhum agente configurado.</p>
-          ) : (
-            <div className="space-y-2">
-              {agents.map((agent) => (
-                <button
-                  key={agent.id}
-                  type="button"
-                  className={`w-full rounded-xl border p-3 text-left text-sm transition-colors ${agent.id === draft.id ? 'border-brand-300 bg-brand-50 text-brand-900 dark:border-brand-500/40 dark:bg-brand-500/10 dark:text-brand-100' : 'border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800'}`}
-                  onClick={() => setDraft(agent)}
-                >
-                  <span className="block font-semibold">{agent.name}</span>
-                  <span className="text-xs text-slate-500 dark:text-slate-400">{agent.is_active ? 'Ativo' : 'Inativo'} · {agent.total_invocations || 0} chamadas</span>
-                </button>
-              ))}
-            </div>
-          )}
+          <AgentList loading={loading} agents={agents} selectedId={draft.id} onSelect={setDraft} />
         </aside>
 
         <section className="space-y-4">
@@ -231,20 +316,7 @@ const AISettingsPage: React.FC = () => {
               <textarea className="crm-input min-h-28" value={draft.system_prompt || ''} onChange={(event) => setDraft((prev) => ({ ...prev, system_prompt: event.target.value }))} />
             </label>
 
-            <p className="crm-field-label mt-4">O que o agente faz</p>
-            <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="O que o agente faz">
-              {BEHAVIOR_MODES.map((mode) => (
-                <button
-                  key={mode.value}
-                  type="button"
-                  aria-pressed={Boolean(draft.behavior_modes?.includes(mode.value))}
-                  className={`min-h-[44px] px-4 rounded-full text-xs font-semibold transition-colors ${draft.behavior_modes?.includes(mode.value) ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'}`}
-                  onClick={() => toggleBehaviorMode(mode.value)}
-                >
-                  {mode.label}
-                </button>
-              ))}
-            </div>
+            <BehaviorModePicker modes={draft.behavior_modes} onToggle={toggleBehaviorMode} />
 
             <div className="mt-4 grid gap-1 md:grid-cols-2">
               <IOSSwitch
@@ -261,27 +333,7 @@ const AISettingsPage: React.FC = () => {
               />
             </div>
 
-            <div className="mt-4">
-              <p className="crm-field-label">Canais vinculados</p>
-              <div className="grid gap-2 md:grid-cols-2">
-                {channels.map((channel) => (
-                  <label key={channel.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 p-3 text-sm cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
-                    <span>
-                      <span className="block font-semibold text-slate-900 dark:text-slate-100">{channel.name || channel.provider}</span>
-                      <span className={channel.ai_resume_webhook_url?.startsWith('https://') ? 'text-xs text-emerald-600 dark:text-emerald-400' : 'text-xs text-red-600 dark:text-red-400'}>
-                        {channel.ai_resume_webhook_url?.startsWith('https://') ? 'Webhook IA configurado' : 'Sem webhook IA'}
-                      </span>
-                    </span>
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-                      checked={Boolean(draft.channel_ids?.includes(channel.id))}
-                      onChange={() => toggleChannel(channel.id)}
-                    />
-                  </label>
-                ))}
-              </div>
-            </div>
+            <ChannelPicker channels={channels} selectedIds={draft.channel_ids} onToggle={toggleChannel} />
 
             <div className="mt-5 flex flex-wrap gap-2">
               <button type="button" className="crm-btn crm-btn-primary" disabled={saving} onClick={() => void saveAgent()}>
@@ -298,24 +350,7 @@ const AISettingsPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="crm-card p-4">
-            <h3 className="mb-3 text-sm font-bold text-slate-900 dark:text-slate-100">Invocações recentes</h3>
-            <div className="space-y-2">
-              {selectedAgentInvocations.length === 0 ? (
-                <p className="text-sm text-slate-500 dark:text-slate-400">Nenhum log recente.</p>
-              ) : selectedAgentInvocations.map((item) => (
-                <div key={item.id} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 text-sm">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="font-semibold text-slate-900 dark:text-slate-100">{item.source} · {item.routing_reason || 'sem roteamento'}</span>
-                    <span className={item.status === 'success' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}>
-                      {INVOCATION_STATUS[item.status] ?? item.status}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{formatDateTimeBRL(item.created_at)}</p>
-                </div>
-              ))}
-            </div>
-          </div>
+          <InvocationList invocations={selectedAgentInvocations} />
         </section>
       </div>
     </CRMPageFrame>
