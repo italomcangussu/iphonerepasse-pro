@@ -134,7 +134,9 @@ if (exId) {
       const ac = rd[n]?.[0]?.data?.main?.[0]?.[0]?.json?.allowed_colors;
       if (cg !== undefined || ac !== undefined) colorGuard = { node: n, color_guard: cg ?? null, allowed_colors: ac ?? null };
     }
-  } catch {}
+  } catch {
+    // Detalhe da execução é diagnóstico opcional: sem ele, colorGuard fica 'n/a' no relatório.
+  }
 }
 
 console.log(JSON.stringify({ conversation: conversation.id, results, lastExecution: exId, colorGuard }, null, 2));

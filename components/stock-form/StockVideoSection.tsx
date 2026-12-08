@@ -13,7 +13,11 @@ type StockVideoSectionProps = {
 const TILE_CLASS = 'aspect-square relative rounded-ios-lg overflow-hidden border border-gray-200 dark:border-surface-dark-300';
 
 const togglePlayback = (video: HTMLVideoElement) => {
-  if (video.paused) void video.play().catch(() => {});
+  if (video.paused) {
+    void video.play().catch(() => {
+      // play() rejeita quando o navegador barra a reprodução ou o toque seguinte a interrompe: o vídeo só fica parado.
+    });
+  }
   else video.pause();
 };
 

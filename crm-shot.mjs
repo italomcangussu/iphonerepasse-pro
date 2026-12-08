@@ -20,11 +20,18 @@ const log = (...a) => console.log(...a);
 async function dismissInstallPrompt(page) {
   for (const name of [/Mais tarde/i, /Agora não/i, /Fechar/i]) {
     const b = page.getByRole('button', { name });
-    if (await b.count().catch(() => 0)) { await b.first().click().catch(() => {}); await page.waitForTimeout(300); return; }
+    if (await b.count().catch(() => 0)) {
+      await b.first().click().catch(() => { /* o aviso pode sumir antes do clique: segue sem ele */ });
+      await page.waitForTimeout(300);
+      return;
+    }
   }
   // fallback: any visible "Mais tarde" text
   const t = page.getByText(/Mais tarde/i);
-  if (await t.count().catch(() => 0)) { await t.first().click().catch(() => {}); await page.waitForTimeout(300); }
+  if (await t.count().catch(() => 0)) {
+    await t.first().click().catch(() => { /* o aviso pode sumir antes do clique: segue sem ele */ });
+    await page.waitForTimeout(300);
+  }
 }
 
 async function login(page) {
@@ -56,7 +63,9 @@ const browser = await chromium.launch();
 
 // Pre-seed the "install prompt dismissed" flag so the PWA bottom sheet (which
 // covers the login form / composer on mobile) never appears.
-const SEED = () => { try { localStorage.setItem('pwa.install.dismissed.at', String(Date.now())); } catch (_) {} };
+const SEED = () => {
+  try { localStorage.setItem('pwa.install.dismissed.at', String(Date.now())); } catch (_) { /* sem storage na página: o aviso de instalar só pode aparecer */ }
+};
 async function newCtx(opts) {
   const ctx = await browser.newContext(opts);
   await ctx.addInitScript(SEED);
@@ -74,7 +83,7 @@ async function newCtx(opts) {
   // try to open the first conversation so the composer renders
   const firstRow = page.locator('.crm-chat-row').first();
   if (await firstRow.count()) {
-    await firstRow.click().catch(() => {});
+    await firstRow.click().catch(() => { /* sem conversa clicável: fotografa a lista mesmo assim */ });
     await page.waitForTimeout(2000);
   }
   await page.screenshot({ path: `${OUT}/iphone-1-thread.png`, fullPage: false });
@@ -107,7 +116,10 @@ async function newCtx(opts) {
   await login(page);
   await gotoConversations(page);
   const firstRow = page.locator('.crm-chat-row').first();
-  if (await firstRow.count()) { await firstRow.click().catch(() => {}); await page.waitForTimeout(1500); }
+  if (await firstRow.count()) {
+    await firstRow.click().catch(() => { /* sem conversa clicável: fotografa a lista mesmo assim */ });
+    await page.waitForTimeout(1500);
+  }
   await page.screenshot({ path: `${OUT}/ipad-portrait-splitview.png`, fullPage: false });
   log('  shot ipad-portrait-splitview (810px)');
   await ctx.close();

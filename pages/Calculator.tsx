@@ -244,16 +244,15 @@ const Calculator: React.FC = () => {
   };
 
   const copyTextToClipboard = async (text: string): Promise<boolean> => {
-    if (navigator.clipboard?.writeText) {
-      try {
-        await navigator.clipboard.writeText(text);
-        return true;
-      } catch (error) {
-        console.error('Erro ao copiar simulação:', error);
-      }
+    if (!navigator.clipboard?.writeText) return copyWithFallback(text);
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (error) {
+      // A Clipboard API pode ser negada (permissão, contexto inseguro, foco): tenta o caminho antigo.
+      console.error('Erro ao copiar simulação:', error);
+      return copyWithFallback(text);
     }
-
-    return copyWithFallback(text);
   };
 
   const validateShare = (): SimulationResult[] | null => {

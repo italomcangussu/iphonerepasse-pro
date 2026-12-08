@@ -218,7 +218,9 @@ export function setupPwa(): void {
         // Re-check for updates when the tab becomes visible.
         document.addEventListener('visibilitychange', () => {
           if (document.visibilityState === 'visible') {
-            registration.update().catch(() => {});
+            registration.update().catch(() => {
+              // Checagem de versão nova é oportunista (offline, SW ocupado): tenta de novo na próxima volta à aba.
+            });
           }
         });
 
