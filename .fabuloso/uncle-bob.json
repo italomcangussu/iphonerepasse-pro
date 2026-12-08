@@ -1,0 +1,25 @@
+{
+  "camadas": [
+    {
+      "nome": "UI fala direto com o banco",
+      "arquivos": "(^|/)(components|pages|screens|views)/",
+      "soComComponente": true,
+      "externo": "^@supabase/supabase-js$",
+      "interno": "(^|/)(integrations/supabase/client|lib/supabase(/client)?|supabase/client|utils/supabase(/client)?)\\.[cm]?[jt]sx?$",
+      "motivo": "a tela é o detalhe mais volátil; acesso a dados vai num hook ou serviço (Humble Object), que dá para testar sem montar a tela"
+    },
+    {
+      "nome": "Regra de negócio depende de detalhe",
+      "arquivos": "^(?!pages/)(.*/)?(domain|dominio|core|entities|entidades|regras|rules|usecases|use-cases|casos-de-uso)/",
+      "externo": "^(react|react-dom|next(/.*)?|@supabase/.*|axios|@tanstack/.*|express|fastify)$",
+      "interno": "(^|/)(components|pages|app|screens|views|hooks|services|api|integrations|infra)/",
+      "motivo": "a política não pode conhecer o nome de nada das camadas de fora (regra da dependência). Igual à regra padrão, exceto dentro de pages/: lá uma pasta chamada rules/ (ex.: pages/care/rules, a tela de regras do Repasse Care+) é tela, não camada de domínio"
+    },
+    {
+      "nome": "Código compartilhado depende de tela ou feature",
+      "arquivos": "^(src/)?(components|lib|utils|helpers|hooks|shared)/",
+      "interno": "^(src/)?(pages|screens|views|features|app|routes)/",
+      "motivo": "o que é muito usado deve ser estável; depender do que muda toda semana espalha a mudança (SDP)"
+    }
+  ]
+}
