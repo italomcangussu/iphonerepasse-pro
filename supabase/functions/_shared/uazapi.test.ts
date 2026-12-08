@@ -48,6 +48,26 @@ Deno.test("extractUazMedia normalizes ptt media type to audio when no mimetype i
   assertEquals(media.mediaType, "audio");
 });
 
+Deno.test("extractUazMedia treats provider text message types as no media", () => {
+  for (const messageType of ["Conversation", "ExtendedTextMessage", "conversation", "extendedTextMessage"]) {
+    assertEquals(
+      extractUazMedia({ message: { messageType, text: "oi" } }).mediaType,
+      null,
+      messageType,
+    );
+  }
+});
+
+Deno.test("extractUazMedia still infers the media kind when a media message carries a text-like type", () => {
+  const media = extractUazMedia({
+    message: {
+      messageType: "Conversation",
+      imageMessage: { url: "https://mmg.whatsapp.net/v/t62/img.enc" },
+    },
+  });
+  assertEquals(media.mediaType, "image");
+});
+
 Deno.test("buildUazDownloadMessageRequest builds UAZAPI download request with mp3 conversion for audio", () => {
   assertEquals(
     buildUazDownloadMessageRequest({
