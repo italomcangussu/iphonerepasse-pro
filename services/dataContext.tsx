@@ -7,22 +7,18 @@ import {
   Transaction,
   Sale,
   StockStatus,
-  DeviceType,
   StoreLocation,
   BusinessProfile,
   CostItem,
-  PaymentMethod,
   DeviceCatalogItem,
   Debt,
   DebtPayment,
   PartStockItem,
   CardFeeSettings,
-  SaleTradeInItem,
   FinancialCategory,
   Creditor,
   PayableDebt,
   PayableDebtPayment,
-  PayableDebtStatus,
   SimulatorTradeInAdjustment,
   SimulatorTradeInValue,
   ReservationMessageSettings,
@@ -58,6 +54,33 @@ import {
   upsertManyById
 } from './data/realtime/realtimeState';
 import { useDataRealtime } from './data/useDataRealtime';
+import {
+  mapCostHistory,
+  mapCreditor,
+  mapCustomer,
+  mapDebt,
+  mapDebtPayment,
+  mapDeviceCatalogItem,
+  mapFinancialCategory,
+  mapPartStockItem,
+  mapPayableDebt,
+  mapPayableDebtPayment,
+  mapProfile,
+  mapReservationMessageSettings,
+  mapSellers,
+  mapSimulatorTradeInAdjustment,
+  mapSimulatorTradeInValue,
+  mapTransaction,
+  mergeSaleLinkedRows,
+  toNumber
+} from './data/mappers';
+import {
+  mapReservationToDbPayload,
+  mapSale as mapSaleWithStock,
+  mapStockItem,
+  mapStockReservation,
+  normalizeReservationInput as normalizeReservationInputFor
+} from './data/stockMappers';
 import { supabase } from './supabase';
 import { removeImages, type StorageBucket } from './storage';
 import { newId } from '../utils/id';
@@ -67,15 +90,7 @@ import { resolveFinanceAccess } from '../lib/permissions';
 import { matchCustomerByPriority } from '../utils/debts';
 import { DEFAULT_CARD_FEE_SETTINGS, normalizeCardFeeSettings } from '../utils/cardFees';
 import { DEFAULT_RESERVATION_MESSAGE_TEMPLATE } from '../lib/reservationMessage';
-import {
-  assertValidDepositParts,
-  mapDepositPartsFromDb,
-  mapTradeInFromDb,
-  normalizeTradeIn,
-  reservationDepositTransactionIds,
-  resolveInputDepositParts,
-  sumDepositParts,
-} from '../lib/reservationDeposits';
+import { reservationDepositTransactionIds } from '../lib/reservationDeposits';
 import { trackUxEvent } from './telemetry';
 import { normalizeFinancialAccount } from '../utils/financialAccounts';
 import {
@@ -136,29 +151,10 @@ const FOCUS_RESYNC_STALE_MS = 60_000;
 // permitido — o que define o vínculo é a reserva apontar para o lançamento.
 const RESERVATION_DEPOSIT_CATEGORIES = new Set(['Adiantamento de reserva', 'Estorno de reserva']);
 
-const mergeSaleLinkedRows = <T extends { id: string; saleId?: string | null }>(
-  currentRows: T[],
-  saleId: string,
-  incomingRows: T[]
-) => {
-  const incomingIds = new Set(incomingRows.map((row) => row.id));
-  return [
-    ...incomingRows,
-    ...currentRows.filter((row) => row.saleId !== saleId && !incomingIds.has(row.id))
-  ];
-};
-
 const DEFAULT_RESERVATION_MESSAGE_SETTINGS: ReservationMessageSettings = {
   template: DEFAULT_RESERVATION_MESSAGE_TEMPLATE,
   sendByDefault: true
 };
-
-const mapReservationMessageSettings = (row: any): ReservationMessageSettings => ({
-  template: typeof row?.template === 'string' && row.template.trim()
-    ? row.template
-    : DEFAULT_RESERVATION_MESSAGE_TEMPLATE,
-  sendByDefault: row?.send_by_default !== false
-});
 
 // Apaga do storage (best-effort) os arquivos que o aparelho deixou de referenciar.
 const removeDroppedFiles = (previous: string[], next: string[], bucket: StorageBucket) => {
@@ -1173,397 +1169,12 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useDataRealtime(isAuthenticated, registerDataRealtime, scheduleResync);
 
-  // --- Mappers ---
-  const toNumber = (value: unknown, fallback = 0): number => {
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : fallback;
-  };
-
-  const toOptionalNumber = (value: unknown): number | undefined => {
-    if (value === null || value === undefined || value === '') return undefined;
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : undefined;
-  };
-
-  const mapProfile = (p: any, aiSettings?: any): BusinessProfile => ({
-    storeId: aiSettings?.store_id,
-    name: p.name,
-    cnpj: p.cnpj,
-    phone: p.phone,
-    email: p.email,
-    address: p.address,
-    instagram: p.instagram,
-    logoUrl: p.logo_url,
-    primaryColor: p.primary_color,
-    businessHours: normalizeBusinessHours(aiSettings?.business_hours),
-    specialBusinessHours: normalizeSpecialBusinessHours(aiSettings?.special_business_hours),
-  });
-
-  const mapSimulatorTradeInValue = (value: any): SimulatorTradeInValue => ({
-    id: value.id,
-    model: value.model || '',
-    capacity: value.capacity || '',
-    baseValue: toNumber(value.base_value),
-    isActive: value.is_active !== false,
-    createdAt: value.created_at,
-    updatedAt: value.updated_at
-  });
-
-  const mapSimulatorTradeInAdjustment = (adjustment: any): SimulatorTradeInAdjustment => ({
-    id: adjustment.id,
-    label: adjustment.label || '',
-    model: adjustment.model || null,
-    capacity: adjustment.capacity || null,
-    amountDelta: toNumber(adjustment.amount_delta),
-    isActive: adjustment.is_active !== false,
-    createdAt: adjustment.created_at,
-    updatedAt: adjustment.updated_at
-  });
-
-  const mapCustomer = (c: any): Customer => ({
-    id: c.id,
-    name: c.name || '',
-    cpf: c.cpf || '',
-    phone: c.phone || '',
-    alternativePhone: c.alternative_phone || '',
-    email: c.email || '',
-    birthDate: c.birth_date || '',
-    purchases: Number(c.purchases || 0),
-    totalSpent: Number(c.total_spent || 0)
-  });
-
-  const mapSellers = (s: any[]): Seller[] => s.map(seller => ({
-    id: seller.id,
-    name: seller.name,
-    email: seller.email || '',
-    authUserId: seller.auth_user_id || '',
-    storeId: seller.store_id || '',
-    totalSales: Number(seller.total_sales || 0)
-  }));
-
-  const mapStockReservation = (reservation: any): StockReservation => ({
-    id: reservation.id,
-    stockItemId: reservation.stock_item_id,
-    customerName: reservation.customer_name,
-    customerPhone: reservation.customer_phone,
-    reservedAt: reservation.reserved_at,
-    expiresAt: reservation.expires_at || null,
-    depositAmount: reservation.deposit_amount === null || reservation.deposit_amount === undefined ? null : toNumber(reservation.deposit_amount),
-    depositPaymentMethod: reservation.deposit_payment_method || null,
-    depositParts: mapDepositPartsFromDb(reservation),
-    tradeIn: mapTradeInFromDb(reservation.trade_in),
-    depositTransactionId: reservation.deposit_transaction_id || null,
-    depositRefundTransactionId: reservation.deposit_refund_transaction_id || null,
-    depositRefundedAt: reservation.deposit_refunded_at || null,
-    depositRetainedAt: reservation.deposit_retained_at || null,
-    soldSaleId: reservation.sold_sale_id || null,
-    notes: reservation.notes || null,
-    sellerId: reservation.seller_id || null,
-    sellerName: reservation.seller_name || null,
-    createdBy: reservation.created_by || null,
-    status: reservation.status,
-    releasedAt: reservation.released_at || null,
-    soldAt: reservation.sold_at || null,
-    createdAt: reservation.created_at,
-    updatedAt: reservation.updated_at
-  });
-
-  const normalizeReservationInput = (input: StockReservationInput) => {
-    const customerName = input.customerName.trim();
-    const customerPhone = input.customerPhone.trim();
-    if (!customerName) throw new Error('Informe o cliente da reserva.');
-    if (!customerPhone) throw new Error('Informe o telefone da reserva.');
-
-    const depositParts = resolveInputDepositParts(input);
-    assertValidDepositParts(depositParts);
-    const depositAmount = depositParts.length > 0 ? sumDepositParts(depositParts) : null;
-    const depositPaymentMethod = depositParts[0]?.method || null;
-    const tradeIn = normalizeTradeIn(input.tradeIn);
-
-    const sellerId = input.sellerId?.trim() || profile?.sellerId || null;
-    const sellerName = input.sellerName?.trim() || (sellerId ? sellers.find(s => s.id === sellerId)?.name : null) || null;
-
-    return {
-      customerName,
-      customerPhone,
-      expiresAt: input.expiresAt || null,
-      depositAmount,
-      depositPaymentMethod,
-      depositParts,
-      tradeIn,
-      notes: input.notes?.trim() || null,
-      sellerId,
-      sellerName,
-    };
-  };
-
-  const mapReservationToDbPayload = (input: ReturnType<typeof normalizeReservationInput>) => ({
-    customer_name: input.customerName,
-    customer_phone: input.customerPhone,
-    expires_at: input.expiresAt,
-    deposit_amount: input.depositAmount,
-    deposit_payment_method: input.depositPaymentMethod,
-    trade_in: input.tradeIn,
-    notes: input.notes,
-    seller_id: input.sellerId,
-    seller_name: input.sellerName
-  });
-
-  const mapStockItem = (i: any, reservation?: StockReservation | null): StockItem => {
-    const observations = i.observations ?? i.notes ?? '';
-    const simType =
-      i.sim_type === 'Physical' || i.sim_type === 'Virtual' || i.sim_type === 'Both' || i.sim_type === 'None'
-        ? i.sim_type
-        : undefined;
-    return {
-      id: i.id,
-      type: i.type,
-      model: i.model,
-      color: i.color,
-      hasBox: i.has_box ?? false,
-      capacity: i.capacity,
-      ram: i.ram ?? undefined,
-      imei: i.imei,
-      condition: i.condition,
-      status: i.status,
-      simType,
-      batteryHealth: toOptionalNumber(i.battery_health),
-      storeId: i.store_id,
-      purchasePrice: toNumber(i.purchase_price),
-      sellPrice: toNumber(i.sell_price),
-      maxDiscount: toNumber(i.max_discount),
-      warrantyType: i.warranty_type,
-      warrantyEnd: i.warranty_end,
-      warrantyExpiresAt: i.warranty_expires_at || i.warranty_end || null,
-      origin: i.origin,
-      notes: i.notes ?? observations,
-      observations,
-      entryDate: i.entry_date,
-      photos: i.photos || [],
-      videos: i.videos || [],
-      costs: i.costs?.map((c: any) => ({ id: c.id, description: c.description, amount: toNumber(c.amount), date: c.date })) || [],
-      reservation: reservation || null
-    };
-  };
-
-  const mapSale = (s: any): Sale => {
-    const items: StockItem[] = (s.sale_items || [])
-      .map((si: any) => {
-        const mappedStockItem = si?.stock_item
-          ? mapStockItem(si.stock_item)
-          : stock.find((stockItem) => stockItem.id === si?.stock_item_id) || null;
-
-        if (!mappedStockItem) return null;
-
-        const saleItemPrice = toOptionalNumber(si?.price);
-        const originalSaleItemPrice = toOptionalNumber(si?.original_price);
-
-        return {
-          ...mappedStockItem,
-          sellPrice: saleItemPrice ?? mappedStockItem.sellPrice,
-          originalSellPrice: originalSaleItemPrice ?? mappedStockItem.sellPrice
-        };
-      })
-      .filter((item: StockItem | null): item is StockItem => item !== null);
-
-    const paymentMethods: PaymentMethod[] = (s.payment_methods || []).map((pm: any) => ({
-      type: pm.type as PaymentMethod['type'],
-      amount: toNumber(pm.amount),
-      account: pm.account ? normalizeFinancialAccount(pm.account) : undefined,
-      source: pm.source || undefined,
-      reservationId: pm.reservation_id || undefined,
-      reservationDepositTransactionId: pm.reservation_deposit_transaction_id || undefined,
-      installments: toOptionalNumber(pm.installments),
-      cardBrand: pm.card_brand || undefined,
-      customerAmount: toOptionalNumber(pm.customer_amount),
-      feeRate: toOptionalNumber(pm.fee_rate),
-      feeAmount: toOptionalNumber(pm.fee_amount),
-      debtDueDate: pm.debt_due_date || undefined,
-      debtInstallments: toOptionalNumber(pm.debt_installments),
-      debtNotes: pm.debt_notes || undefined
-    }));
-
-    const tradeIns: SaleTradeInItem[] = (s.sale_trade_in_items || []).map((tradeIn: any) => ({
-      id: tradeIn.id,
-      saleId: tradeIn.sale_id || s.id,
-      stockItemId: tradeIn.stock_item_id || undefined,
-      model: tradeIn.model || 'Trade-in',
-      capacity: tradeIn.capacity || undefined,
-      color: tradeIn.color || undefined,
-      imei: tradeIn.imei || undefined,
-      condition: tradeIn.condition || undefined,
-      receivedValue: toNumber(tradeIn.received_value)
-    }));
-
-    const tradeInValue =
-      tradeIns.length > 0
-        ? tradeIns.reduce((acc, tradeIn) => acc + toNumber(tradeIn.receivedValue), 0)
-        : toNumber(s.trade_in_value);
-
-    const legacyTradeIn = s.trade_in_id
-      ? stock.find((stockItem) => stockItem.id === s.trade_in_id)
-      : undefined;
-
-    const fallbackNegotiatedSubtotal = items.reduce((acc, item) => acc + toNumber(item.sellPrice), 0);
-    const fallbackOriginalSubtotal = items.reduce(
-      (acc, item) => acc + toNumber(item.originalSellPrice ?? item.sellPrice),
-      0
-    );
-
-    return {
-      id: s.id,
-      saleNumber: toOptionalNumber(s.sale_number) ?? undefined,
-      customerId: s.customer_id,
-      crmLeadId: s.crm_lead_id || null,
-      sellerId: s.seller_id,
-      items,
-      tradeIn: legacyTradeIn,
-      tradeIns,
-      tradeInValue,
-      discount: toNumber(s.discount),
-      discountType: s.discount_type || null,
-      discountPercent: toOptionalNumber(s.discount_percent) ?? null,
-      originalSubtotal: toNumber(s.original_subtotal, fallbackOriginalSubtotal),
-      negotiatedSubtotal: toNumber(s.negotiated_subtotal, fallbackNegotiatedSubtotal),
-      commission: toOptionalNumber(s.commission) ?? undefined,
-      total: toNumber(s.total),
-      paymentMethods,
-      date: s.date,
-      warrantyExpiresAt: s.warranty_expires_at || null,
-      storeId: s.store_id || undefined,
-      notes: s.notes || undefined,
-      clientPaymentAmount: toOptionalNumber(s.client_payment_amount) ?? null,
-      clientPaymentMode: (s.client_payment_mode as 'immediate' | 'payable_debt' | null) ?? null,
-      clientPaymentAccount: s.client_payment_account || null,
-      clientPaymentMethod: s.client_payment_method || null,
-      clientPaymentNotes: s.client_payment_notes || null,
-      clientPaymentDueDate: s.client_payment_due_date || null,
-      observations: s.observations || undefined
-    };
-  };
-
+  // --- Mappers (puros em ./data/mappers; aqui só o que depende do estado) ---
+  const mapSale = (s: any): Sale => mapSaleWithStock(s, stock);
   mapSaleRef.current = mapSale;
 
-  const mapCostHistory = (h: any): CostHistoryItem => ({
-     id: h.id, model: h.model, description: h.description, amount: toNumber(h.amount), count: toNumber(h.count), lastUsed: h.last_used
-  });
-
-  const mapDebt = (d: any): Debt => ({
-    id: d.id,
-    customerId: d.customer_id,
-    saleId: d.sale_id || undefined,
-    originalAmount: Number(d.original_amount || 0),
-    remainingAmount: Number(d.remaining_amount || 0),
-    status: d.status,
-    dueDate: d.due_date || undefined,
-    firstDueDate: d.first_due_date || d.due_date || undefined,
-    installmentsTotal: Number(d.installments_total || 1),
-    notes: d.notes || undefined,
-    source: d.source,
-    createdAt: d.created_at,
-    updatedAt: d.updated_at,
-    customBadge: d.custom_badge || undefined
-  });
-
-  const mapDebtPayment = (p: any): DebtPayment => ({
-    id: p.id,
-    debtId: p.debt_id,
-    amount: Number(p.amount || 0),
-    paymentMethod: p.payment_method,
-    account: normalizeFinancialAccount(p.account),
-    paidAt: p.paid_at,
-    notes: p.notes || undefined,
-    createdAt: p.created_at
-  });
-
-  const mapDeviceCatalogItem = (d: any): DeviceCatalogItem => ({
-    id: d.id,
-    type: d.type as DeviceType,
-    model: d.model,
-    color: d.color || ''
-  });
-
-  const mapPartStockItem = (p: any): PartStockItem => ({
-    id: p.id,
-    name: p.name || '',
-    quantity: Number(p.quantity || 0),
-    unitCost: Number(p.unit_cost || 0),
-    createdAt: p.created_at,
-    updatedAt: p.updated_at
-  });
-
-  const mapTransaction = (t: any): Transaction => ({
-    id: t.id,
-    type: t.type,
-    category: t.category,
-    amount: toNumber(t.amount),
-    date: t.date,
-    createdAt: t.created_at ?? t.date,
-    description: t.description || '',
-    account: normalizeFinancialAccount(t.account),
-    saleId: t.sale_id ?? null,
-    debtPaymentId: t.debt_payment_id ?? null,
-    payableDebtPaymentId: t.payable_debt_payment_id ?? null,
-    payableDebtId: t.payable_debt_id ?? null,
-    debtId: t.debt_id ?? null,
-    transferGroupId: t.transfer_group_id ?? null,
-    payeeSellerId: t.payee_seller_id ?? null
-  });
-
-  const mapFinancialCategory = (c: any): FinancialCategory => ({
-    id: c.id,
-    name: c.name,
-    type: c.type as 'IN' | 'OUT',
-    isDefault: c.is_default,
-    createdAt: c.created_at
-  });
-
-  const mapCreditor = (c: any): Creditor => ({
-    id: c.id,
-    name: c.name,
-    document: c.document || undefined,
-    documentType: c.document_type || undefined,
-    phone: c.phone || undefined,
-    email: c.email || undefined,
-    notes: c.notes || undefined,
-    createdAt: c.created_at,
-    updatedAt: c.updated_at
-  });
-
-  const mapPayableDebt = (d: any): PayableDebt => ({
-    id: d.id,
-    creditorId: d.creditor_id,
-    creditorName: d.creditor_name || '',
-    creditorDocument: d.creditor_document || undefined,
-    creditorPhone: d.creditor_phone || undefined,
-    originalAmount: Number(d.original_amount || 0),
-    remainingAmount: Number(d.remaining_amount || 0),
-    status: d.status as PayableDebtStatus,
-    dueDate: d.due_date || undefined,
-    firstDueDate: d.first_due_date || d.due_date || undefined,
-    installmentsTotal: d.installments_total ? Number(d.installments_total) : undefined,
-    notes: d.notes || undefined,
-    source: d.source || 'manual',
-    saleId: d.sale_id || null,
-    entryAccount: d.entry_account || undefined,
-    createdAt: d.created_at,
-    updatedAt: d.updated_at
-  });
-
-  const mapPayableDebtPayment = (p: any): PayableDebtPayment => ({
-    id: p.id,
-    payableDebtId: p.payable_debt_id,
-    amount: Number(p.amount || 0),
-    paymentMethod: p.payment_method,
-    account: p.account,
-    paidAt: p.paid_at,
-    notes: p.notes || undefined,
-    attachmentPath: p.attachment_path || undefined,
-    attachmentMime: p.attachment_mime || undefined,
-    attachmentName: p.attachment_name || undefined,
-    attachmentSize: p.attachment_size ? Number(p.attachment_size) : undefined,
-    createdAt: p.created_at
-  });
+  const normalizeReservationInput = (input: StockReservationInput) =>
+    normalizeReservationInputFor(input, { profileSellerId: profile?.sellerId, sellers });
 
   const refreshDebtById = async (debtId: string) => {
     const { data } = await supabase
