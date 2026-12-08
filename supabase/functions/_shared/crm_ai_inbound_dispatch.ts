@@ -100,6 +100,8 @@ export async function resolveLastMessageIdForAi(args: {
       }
     }
   } catch (err) {
+    // Intentional fail-soft: last_messageid is optional context for the AI
+    // and must never block the dispatch. The dispatch event records it as null.
     console.warn("[crm_ai_inbound_dispatch] last messageid lookup failed:", err);
   }
 
@@ -190,6 +192,8 @@ export async function resolveReplyContextForAi(args: ReplyLookupArgs): Promise<C
       };
     }
   } catch (err) {
+    // Intentional fail-soft: falls through to the reply preview text below,
+    // and the dispatch event records the resulting reply_context_source.
     console.warn("[crm_ai_inbound_dispatch] reply context lookup failed:", err);
   }
 
