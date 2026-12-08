@@ -3,14 +3,26 @@ import { formatDateTimeBRL } from '../utils/inputMasks';
 import { useDisclosure } from '../hooks/useDisclosure';
 import { Copy, Edit, Eye, EyeOff, Link2, Loader2, Plus, Power, QrCode, RefreshCw, Save, Settings2, Smartphone, ToggleLeft, ToggleRight, Trash2 } from 'lucide-react';
 import Modal from '../components/ui/Modal';
-import { supabase, supabaseAnonKey, supabaseUrl } from '../services/supabase';
+import {
+  buildChannelPayload,
+  deleteChannel,
+  fetchChannelById,
+  fetchChannelsQuietly,
+  fetchChannelsWithStoreFallback,
+  fetchSalesFunnelsAndStages,
+  getChannelWebhookUrl as getWebhookUrl,
+  invokeUazInstanceAdmin,
+  saveChannelRow,
+  saveStoreEntryFallback,
+  setChannelActive,
+  subscribeToChannelUpdates,
+  type FunnelOption,
+  type UazAction,
+} from '../services/crm/channelsApi';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAsyncHandler } from '../hooks/useAsyncHandler';
-import { assertNoError } from '../utils/supabase';
 import type { CRMAIEntryMode, CRMChannel, CRMProvider, UazInstanceSnapshot } from '../types';
 import { useCRMStore } from '../components/crm/useCRMStore';
-
-type UazAction = 'create_instance' | 'connect_instance' | 'status_instance' | 'sync_webhook' | 'disconnect_instance';
 
 type UazStatus = NonNullable<CRMChannel['uazConnectionStatus']>;
 
@@ -35,14 +47,6 @@ const UazStatusBadge: React.FC<{ status?: CRMChannel['uazConnectionStatus'] }> =
 // How long to keep auto-checking after a QR is issued before declaring it stale.
 const UAZ_CONNECT_POLL_MS = 4000;
 const UAZ_CONNECT_TIMEOUT_MS = 120000;
-
-const getWebhookUrl = (channelId: string, webhookSecret?: string | null): string => {
-  const base = (supabaseUrl || 'https://example.supabase.co').replace('.supabase.co', '.functions.supabase.co');
-  const url = new URL('/crm-uaz-webhook-receiver', base.endsWith('/') ? base : `${base}/`);
-  url.searchParams.set('channel_id', channelId);
-  if (webhookSecret?.trim()) url.searchParams.set('webhook_secret', webhookSecret.trim());
-  return url.toString();
-};
 
 const PROVIDER_OPTIONS: Array<{ value: CRMProvider; label: string }> = [
   { value: 'uazapi', label: 'WhatsApp (UAZAPI)' },
@@ -73,12 +77,6 @@ const resolveDefaultUazSubdomain = (): string => {
 
 const DEFAULT_UAZ_SUBDOMAIN = resolveDefaultUazSubdomain();
 
-type FunnelOption = {
-  id: string;
-  name: string;
-  store_id: string;
-};
-
 const DEFAULT_FORM = {
   id: '',
   storeId: '',
@@ -107,38 +105,6 @@ const DEFAULT_FORM = {
   instagramIgUserId: '',
   instagramUsername: '',
 };
-
-const mapChannel = (raw: any): CRMChannel => ({
-  id: raw.id,
-  storeId: raw.store_id,
-  name: raw.name,
-  provider: raw.provider,
-  isActive: Boolean(raw.is_active),
-  isAdminConsole: Boolean(raw.is_admin_console),
-  useForManual: Boolean(raw.use_for_manual),
-  useForAutomation: Boolean(raw.use_for_automation),
-  phoneNumber: raw.phone_number || '',
-  apiEndpoint: raw.api_endpoint || '',
-  apiKey: raw.api_key || '',
-  uazSubdomain: raw.uaz_subdomain || 'api',
-  uazInstanceToken: raw.uaz_instance_token || '',
-  uazAdminToken: raw.uaz_admin_token || '',
-  uazInstanceName: raw.uaz_instance_name || '',
-  uazWebhookId: raw.uaz_webhook_id || null,
-  uazConnectionStatus: raw.uaz_connection_status || 'unknown',
-  uazLastStatus: raw.uaz_last_status || null,
-  uazLastStatusAt: raw.uaz_last_status_at || null,
-  webhookSecret: raw.webhook_secret || '',
-  aiResumeWebhookUrl: raw.ai_resume_webhook_url || '',
-  aiEntryMode: raw.ai_entry_mode || 'inherit',
-  inboundFunnelId: raw.inbound_funnel_id || null,
-  inboundFunnelStage: raw.inbound_funnel_stage || null,
-  instagramVerifyToken: raw.instagram_verify_token || null,
-  instagramIgUserId: raw.instagram_ig_user_id || null,
-  instagramUsername: raw.instagram_username || null,
-  createdAt: raw.created_at,
-  updatedAt: raw.updated_at,
-});
 
 const channelToForm = (channel: CRMChannel) => ({
   id: channel.id,
@@ -178,72 +144,6 @@ const AI_ENTRY_LABELS: Record<CRMAIEntryMode | 'force_ai_store' | 'force_human_s
 };
 
 const isValidAIWebhook = (value?: string | null): boolean => Boolean(value?.trim().startsWith('https://'));
-
-const resolveAccessToken = async (forceRefresh = false): Promise<string> => {
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) {
-    throw new Error(sessionError.message || 'Não foi possível validar sua sessão.');
-  }
-
-  const session = sessionData.session;
-  const nowInSeconds = Math.floor(Date.now() / 1000);
-  const expiresAt = session?.expires_at ?? 0;
-  let accessToken = session?.access_token;
-
-  if (forceRefresh || !accessToken || expiresAt <= nowInSeconds + 30) {
-    const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession();
-    if (refreshError) {
-      throw new Error('Sessão expirada. Faça login novamente.');
-    }
-    accessToken = refreshed.session?.access_token;
-  }
-
-  if (!accessToken) {
-    throw new Error('Sessão expirada. Faça login novamente.');
-  }
-
-  return accessToken;
-};
-
-const invokeAuthorizedFunction = async (
-  functionName: string,
-  body: Record<string, unknown>,
-): Promise<Record<string, unknown> | null> => {
-  if (!supabaseUrl || !supabaseAnonKey) {
-    throw new Error('Configuração do Supabase ausente no frontend.');
-  }
-
-  const invokeWithToken = async (token: string) =>
-    fetch(`${supabaseUrl}/functions/v1/${functionName}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: supabaseAnonKey,
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(body),
-    });
-
-  let accessToken = await resolveAccessToken(true);
-  let response = await invokeWithToken(accessToken);
-  let data = (await response.json().catch(() => null)) as Record<string, unknown> | null;
-
-  if (response.status === 401) {
-    accessToken = await resolveAccessToken(true);
-    response = await invokeWithToken(accessToken);
-    data = (await response.json().catch(() => null)) as Record<string, unknown> | null;
-  }
-
-  if (!response.ok) {
-    const resolvedError = String(data?.error || data?.message || '').trim();
-    if (response.status === 401) {
-      throw new Error(resolvedError || 'Sessão expirada ou inválida. Faça login novamente.');
-    }
-    throw new Error(resolvedError || `Falha ao executar ${functionName} (${response.status}).`);
-  }
-
-  return data;
-};
 
 const CRMChannels: React.FC = () => {
   const { selectedStoreId } = useCRMStore();
@@ -285,46 +185,17 @@ const CRMChannels: React.FC = () => {
 
   const loadChannels = async () => {
     await run(async () => {
-      const [channelsResult, settingsResult] = await Promise.all([
-        supabase
-          .from('crm_channels')
-          .select('*')
-          .order('created_at', { ascending: false }),
-        selectedStoreId
-          ? supabase
-            .from('crm_ai_entry_settings')
-            .select('fallback_mode')
-            .eq('store_id', selectedStoreId)
-            .maybeSingle()
-          : Promise.resolve({ data: null, error: null }),
-      ]);
-      const data = assertNoError(channelsResult);
-      const settings = assertNoError(settingsResult) as { fallback_mode?: string } | null;
-      setStoreAIFallbackMode(settings?.fallback_mode === 'force_ai' ? 'force_ai' : 'force_human');
-      setChannels((data || []).map(mapChannel));
+      const { channels: nextChannels, fallbackMode } = await fetchChannelsWithStoreFallback(selectedStoreId);
+      setStoreAIFallbackMode(fallbackMode);
+      setChannels(nextChannels);
     }, { errorMsg: 'Falha ao carregar canais CRM.', setLoading: setIsLoading });
   };
 
   const loadFunnels = async () => {
     await run(async () => {
-      const [funnelsData, stageData] = await Promise.all([
-        supabase
-          .from('crm_funnels')
-          .select('id, name, store_id')
-          .eq('funnel_type', 'sales')
-          .eq('is_active', true)
-          .order('created_at', { ascending: true })
-          .then(assertNoError),
-        supabase
-          .from('crm_funnel_stages')
-          .select('id')
-          .eq('funnel_type', 'sales')
-          .eq('is_active', true)
-          .order('order', { ascending: true })
-          .then(assertNoError),
-      ]);
-      setFunnels((funnelsData || []) as FunnelOption[]);
-      setStageOptions((stageData || []).map((entry: any) => String(entry.id)));
+      const { funnels: nextFunnels, stageIds } = await fetchSalesFunnelsAndStages();
+      setFunnels(nextFunnels);
+      setStageOptions(stageIds);
     }, 'Falha ao carregar funis CRM.');
   };
 
@@ -335,21 +206,14 @@ const CRMChannels: React.FC = () => {
 
   // Refresh the list without flashing the loading skeleton (for realtime ticks).
   const refreshChannelsSilently = async () => {
-    const { data, error } = await supabase
-      .from('crm_channels')
-      .select('*')
-      .order('created_at', { ascending: false });
-    if (!error && Array.isArray(data)) {
-      setChannels(data.map(mapChannel));
+    const nextChannels = await fetchChannelsQuietly();
+    if (nextChannels) {
+      setChannels(nextChannels);
     }
   };
 
   const callUazAction = (action: UazAction, channelId: string) =>
-    invokeAuthorizedFunction('crm-uaz-instance-admin', {
-      action,
-      channelId,
-      payload: { instance_name: formData.uazInstanceName || undefined },
-    });
+    invokeUazInstanceAdmin(action, channelId, formData.uazInstanceName);
 
   const stopPolling = () => {
     pollChannelRef.current = '';
@@ -401,15 +265,7 @@ const CRMChannels: React.FC = () => {
   // Reflect connection changes pushed by the UAZAPI `connection` webhook live in
   // the list, even when nobody is on the connect screen.
   useEffect(() => {
-    const sub = supabase
-      .channel('crm-channels-live-status')
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'crm_channels' },
-        () => { void refreshChannelsSilently(); },
-      )
-      .subscribe();
-    return () => { void supabase.removeChannel(sub); };
+    return subscribeToChannelUpdates(() => { void refreshChannelsSilently(); });
   }, []);
 
   const saveStoreRouting = async (mode: 'force_ai' | 'force_human') => {
@@ -419,14 +275,7 @@ const CRMChannels: React.FC = () => {
     }
     setIsSavingStoreRouting(true);
     try {
-      assertNoError(await supabase
-        .from('crm_ai_entry_settings')
-        .upsert({
-          store_id: selectedStoreId,
-          is_enabled: true,
-          fallback_mode: mode,
-          updated_at: new Date().toISOString(),
-        }, { onConflict: 'store_id' }));
+      await saveStoreEntryFallback(selectedStoreId, mode);
       setStoreAIFallbackMode(mode);
       toast.success('Padrão de entrada atualizado.');
     } catch (error) {
@@ -481,15 +330,10 @@ const CRMChannels: React.FC = () => {
   };
 
   const refreshChannelById = async (channelId: string) => {
-    const data = assertNoError(await supabase
-      .from('crm_channels')
-      .select('*')
-      .eq('id', channelId)
-      .maybeSingle());
-    if (!data) return;
+    const channel = await fetchChannelById(channelId);
+    if (!channel) return;
 
-    const mapped = mapChannel(data);
-    setFormData(channelToForm(mapped));
+    setFormData(channelToForm(channel));
   };
 
   const saveChannel = async () => {
@@ -515,38 +359,9 @@ const CRMChannels: React.FC = () => {
         return;
       }
 
-      const payload = {
-        store_id: formData.storeId || selectedStoreId,
-        name: formData.name.trim(),
-        provider: formData.provider,
-        phone_number: formData.phoneNumber.trim(),
-        is_active: formData.isActive,
-        is_admin_console: formData.isAdminConsole,
-        use_for_manual: formData.useForManual,
-        use_for_automation: formData.useForAutomation,
-        api_endpoint: formData.apiEndpoint.trim() || null,
-        api_key: formData.apiKey.trim() || null,
-        uaz_subdomain: formData.provider === 'uazapi' ? normalizedUazSubdomain : 'api',
-        webhook_secret: formData.webhookSecret.trim() || null,
-        ai_resume_webhook_url: formData.aiResumeWebhookUrl.trim() || null,
-        ai_entry_mode: formData.aiEntryMode,
-        uaz_instance_token: formData.provider === 'uazapi' ? formData.uazInstanceToken.trim() || null : null,
-        uaz_admin_token: formData.provider === 'uazapi' ? formData.uazAdminToken.trim() || null : null,
-        uaz_instance_name: formData.provider === 'uazapi' ? formData.uazInstanceName.trim() || null : null,
-        uaz_webhook_id: formData.provider === 'uazapi' ? formData.uazWebhookId.trim() || null : null,
-        uaz_connection_status: formData.provider === 'uazapi' ? formData.uazConnectionStatus : 'unknown',
-        inbound_funnel_id: formData.inboundFunnelId || null,
-        inbound_funnel_stage: formData.inboundFunnelStage || null,
-        instagram_verify_token: formData.provider === 'instagram_official' ? formData.instagramVerifyToken.trim() || null : null,
-        instagram_ig_user_id: formData.provider === 'instagram_official' ? formData.instagramIgUserId.trim() || null : null,
-        instagram_username: formData.provider === 'instagram_official' ? formData.instagramUsername.trim() || null : null,
-      };
+      const payload = buildChannelPayload(formData, selectedStoreId, normalizedUazSubdomain);
 
-      if (isEditing && formData.id) {
-        assertNoError(await supabase.from('crm_channels').update(payload).eq('id', formData.id));
-      } else {
-        assertNoError(await supabase.from('crm_channels').insert(payload));
-      }
+      await saveChannelRow(isEditing && formData.id ? formData.id : null, payload);
 
       toast.success(isEditing ? 'Canal CRM atualizado.' : 'Canal CRM criado.');
       await loadChannels();
@@ -616,10 +431,7 @@ const CRMChannels: React.FC = () => {
 
   const toggleChannelActive = async (channel: CRMChannel) => {
     await run(async () => {
-      assertNoError(await supabase
-        .from('crm_channels')
-        .update({ is_active: !channel.isActive })
-        .eq('id', channel.id));
+      await setChannelActive(channel.id, !channel.isActive);
       await loadChannels();
     }, 'Falha ao atualizar status do canal.');
   };
@@ -634,7 +446,7 @@ const CRMChannels: React.FC = () => {
     if (!confirmed) return;
 
     await run(async () => {
-      assertNoError(await supabase.from('crm_channels').delete().eq('id', channel.id));
+      await deleteChannel(channel.id);
       toast.success('Canal removido.');
       await loadChannels();
     }, 'Falha ao remover canal.');
