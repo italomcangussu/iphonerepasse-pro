@@ -13,7 +13,7 @@ vi.mock("../../services/dataContext", () => ({
   DataProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-vi.mock("./useCRMStore", () => ({
+vi.mock("../../components/crm/useCRMStore", () => ({
   CRMStoreProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
@@ -28,24 +28,24 @@ vi.mock("../../services/supabase", () => ({
   },
 }));
 
-vi.mock("../auth/ProtectedRoute", () => ({
+vi.mock("../../components/auth/ProtectedRoute", () => ({
   default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-vi.mock("../auth/PublicOnlyRoute", () => ({
+vi.mock("../../components/auth/PublicOnlyRoute", () => ({
   default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-vi.mock("../../pages/Login", () => ({
+vi.mock("../Login", () => ({
   default: () => <div>tela de login</div>,
 }));
 
-vi.mock("./CRMStandaloneLayout", async () => {
+vi.mock("../../components/crm/CRMStandaloneLayout", async () => {
   const { Outlet } = await import("react-router-dom");
   return { default: () => <Outlet /> };
 });
 
-vi.mock("../../pages/crm/ConversationsPage", () => ({
+vi.mock("./ConversationsPage", () => ({
   default: () => <div>tela de conversas</div>,
 }));
 
