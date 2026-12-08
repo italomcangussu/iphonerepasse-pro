@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useDisclosure } from '../hooks/useDisclosure';
 import { AnimatePresence, LayoutGroup, m, useReducedMotion } from 'framer-motion';
 import { useData } from '../services/dataContext';
@@ -32,7 +31,7 @@ import { roundCurrency, type DiscountInputType } from '../utils/pdvPricing';
 import { filterProductSearchOptions } from '../utils/productSearch';
 import { supportsDeviceRam } from '../components/stock-form/stockDeviceOptions';
 import { formatDateTimeBRL, formatDecimalBRL, getCpfOrCnpjLabel, maskDecimalInput, parseDecimalBRL } from '../utils/inputMasks';
-import { buildCustomerReceiptFields, buildSaleReceiptData, toReceiptCustomer } from '../utils/receiptData';
+import { buildSaleReceiptData, toReceiptCustomer } from '../utils/receiptData';
 import { useReceiptPrint } from '../hooks/useReceiptPrint';
 import type { ReceiptPrintLayout } from '../utils/receiptPdf';
 import {
@@ -46,7 +45,6 @@ import {
 import { buildSalePayload, type ClientRefundMethod } from './pdv/buildSalePayload';
 import {
   calculatePdvTotals,
-  getSoldItemWarrantyLabel,
   type StoreWarrantyDays,
   type WarrantyDaysByItem
 } from './pdv/pdvCalculations';
@@ -58,6 +56,8 @@ import {
   type PdvDraft,
   type ProductConditionFilter
 } from './pdv/pdvDraft';
+import { formatCurrency } from './pdv/pdvFormat';
+import { SaleReceiptPrintArea } from './pdv/receipt/SaleReceiptPrintArea';
 
 const PDV_CLIENT_REFUND_METHODS = ['Pix', 'Dinheiro'] as const;
 
@@ -565,9 +565,6 @@ const PDV: React.FC = () => {
     });
   };
 
-  const formatCurrency = (value: number) =>
-    value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
   const openTradeInForm = (prefill?: Partial<StockItem>) => {
     setTradeInPrefill(prefill);
     openTradeInModal();
@@ -682,18 +679,6 @@ const PDV: React.FC = () => {
       },
       ts: new Date().toISOString()
     });
-  };
-
-  const getPaymentLabel = (payment: PaymentMethod) => {
-    if (payment.type === 'Cartão Débito') {
-      return 'Cartão Débito';
-    }
-    if (payment.type !== 'Cartão') {
-      return payment.installments ? `${payment.type} ${payment.installments}x` : payment.type;
-    }
-    const brandLabel = payment.cardBrand === 'outras' ? 'Outras' : 'Visa/Master';
-    const installmentsLabel = payment.installments ? ` ${payment.installments}x` : '';
-    return `Cartão ${brandLabel}${installmentsLabel}`;
   };
 
   const goToStep = (nextStep: 1 | 2 | 3) => {
@@ -1225,39 +1210,6 @@ const PDV: React.FC = () => {
       customers.find((customer) => customer.id === lastSale.customerId) ||
       (lastSaleCustomer?.id === lastSale.customerId ? lastSaleCustomer : null);
     const saleSeller = sellers.find((seller) => seller.id === lastSale.sellerId);
-    // Mesma lista que o PDF vetorial e a térmica imprimem — o comprovante do
-    // WhatsApp sai destes templates, e sair com menos dados seria divergir.
-    const [receiptCustomerName, ...receiptCustomerDetails] = buildCustomerReceiptFields(
-      toReceiptCustomer(saleCustomer)
-    );
-    const lastSaleCardFeeTotal = lastSale.paymentMethods.reduce((acc, payment) => acc + (payment.feeAmount || 0), 0);
-    const lastSalePaidByCustomerTotal = lastSale.paymentMethods.reduce(
-      (acc, payment) => acc + (payment.customerAmount || payment.amount),
-      0
-    );
-    const lastSaleNegotiatedSubtotal =
-      lastSale.negotiatedSubtotal ?? lastSale.items.reduce((acc, item) => acc + item.sellPrice, 0);
-    const lastSaleDiscountAmount = roundCurrency(lastSale.discount || 0);
-    const lastSaleDiscountPercent = lastSale.discountPercent ?? null;
-    const lastSaleTradeIns =
-      lastSale.tradeIns && lastSale.tradeIns.length > 0
-        ? lastSale.tradeIns
-        : lastSale.tradeIn
-          ? [{
-              id: `legacy-${lastSale.id}`,
-              stockItemId: lastSale.tradeIn.id,
-              model: lastSale.tradeIn.model,
-              capacity: lastSale.tradeIn.capacity || undefined,
-              color: lastSale.tradeIn.color || undefined,
-              imei: lastSale.tradeIn.imei || undefined,
-              condition: lastSale.tradeIn.condition || undefined,
-              receivedValue: lastSale.tradeInValue
-            }]
-          : [];
-    const lastSaleTradeInSubtotal =
-      lastSaleTradeIns.length > 0
-        ? lastSaleTradeIns.reduce((acc, item) => acc + (item.receivedValue || 0), 0)
-        : (lastSale.tradeInValue || 0);
     return (
       <div className="relative flex flex-col items-center justify-center h-full text-center space-y-6">
         <div className="screen-only flex flex-col items-center justify-center text-center space-y-6">
@@ -1339,482 +1291,12 @@ const PDV: React.FC = () => {
           )}
         </div>
 
-        {createPortal(
-          <>
-        {/* design-ok: recibo térmico impresso (72 mm); 10–14 px é o tamanho da bobina, não da tela. */}
-        <div
-          id="receipt-content-80mm"
-          className="hidden print-only print-layout print-layout-80mm text-left font-mono text-black bg-white mx-auto w-[72mm] max-w-[72mm] border border-black/20 px-2 py-4"
-        >
-          <div className="text-center border-b border-black pb-3 mb-3">
-            {businessProfile?.logoUrl && (
-              <img
-                src={businessProfile.logoUrl}
-                alt="Logo da empresa"
-                className="mx-auto mb-2 h-10 w-auto max-w-[40mm] object-contain"
-              />
-            )}
-            <h1 className="font-bold uppercase tracking-wide text-[14px]">{businessProfile?.name || 'iPhoneRepasse'}</h1>
-            {businessProfile?.address && <p className="text-[10px] mt-1 leading-tight">{businessProfile.address}</p>}
-            {businessProfile?.cnpj && <p className="text-[10px] mt-1">CNPJ: {businessProfile.cnpj}</p>}
-          </div>
-
-          <div className="text-[11px] space-y-1 mb-3">
-            <p className="font-semibold">Venda #{formatSaleNumber(lastSale)}</p>
-            <p>{formatDateTimeBRL(lastSale.date)}</p>
-            <p>Cliente: {receiptCustomerName.value}</p>
-            {receiptCustomerDetails.map((field) => (
-              <p key={field.label} className="break-all">{field.label}: {field.value}</p>
-            ))}
-            <p>Vendedor: {saleSeller?.name || 'Não identificado'}</p>
-          </div>
-
-          <div className="border-y border-black py-2 space-y-2 text-[11px]">
-            {lastSale.items.map((item, index) => (
-              <div key={`${item.id}-${index}`}>
-                <p className="font-semibold">
-                  {item.model}
-                  {item.capacity ? ` ${item.capacity}` : ''}
-                </p>
-                <p className="text-[10px] leading-tight break-all">IMEI/Serial: {item.imei || '-'}</p>
-                <p className="text-[10px] leading-tight">Cor: {item.color || 'Sem cor'}</p>
-                {item.condition === 'Seminovo' && item.batteryHealth != null && (
-                  <p className="text-[10px] leading-tight">Saúde da bateria: {item.batteryHealth}%</p>
-                )}
-                {getSoldItemWarrantyLabel(item) && (
-                  <p className="text-[10px] leading-tight">
-                    {getSoldItemWarrantyLabel(item)}
-                  </p>
-                )}
-                <div className="flex justify-between">
-                  <span>1 x R$ {formatCurrency(item.sellPrice)}</span>
-                  <span>R$ {formatCurrency(item.sellPrice)}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {lastSaleTradeIns.length > 0 && (
-            <div className="mt-3 border-t border-black pt-2 text-[11px] space-y-2">
-              <p className="font-semibold">Aparelhos de entrada</p>
-              {lastSaleTradeIns.map((tradeIn, index) => (
-                <div key={`${tradeIn.id}-${index}`} className="space-y-0.5">
-                  <p className="leading-tight wrap-break-word">
-                    (-) {tradeIn.model}
-                    {tradeIn.capacity ? ` ${tradeIn.capacity}` : ''}
-                    {tradeIn.color ? ` • ${tradeIn.color}` : ''}
-                  </p>
-                  <p className="text-[10px] leading-tight break-all">IMEI/Serial: {tradeIn.imei || '-'}</p>
-                  <div className="flex justify-between text-red-700">
-                    <span>Valor recebido</span>
-                    <span>- R$ {formatCurrency(tradeIn.receivedValue || 0)}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="border-t border-black mt-3 pt-2 text-[11px] space-y-1">
-            <div className="flex justify-between">
-              <span>Subtotal</span>
-              <span>R$ {formatCurrency(lastSaleNegotiatedSubtotal)}</span>
-            </div>
-            {lastSaleDiscountAmount > 0 && (
-              <div className="flex justify-between text-red-700">
-                <span>
-                  Desconto
-                  {lastSale.discountType === 'percent' && lastSaleDiscountPercent !== null
-                    ? ` (${lastSaleDiscountPercent.toFixed(2)}%)`
-                    : ''}
-                </span>
-                <span>- R$ {formatCurrency(lastSaleDiscountAmount)}</span>
-              </div>
-            )}
-            <div className="flex justify-between">
-              <span>Subtotal após desconto</span>
-              <span>R$ {formatCurrency(lastSaleNegotiatedSubtotal - lastSaleDiscountAmount)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Subtotal troca</span>
-              <span>- R$ {formatCurrency(lastSaleTradeInSubtotal)}</span>
-            </div>
-            <div className="flex justify-between font-bold text-[13px]">
-              <span>Total líquido</span>
-              <span>R$ {formatCurrency(lastSale.total)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Acréscimo cartão</span>
-              <span>R$ {formatCurrency(lastSaleCardFeeTotal)}</span>
-            </div>
-            <div className="flex justify-between font-semibold">
-              <span>Total cliente</span>
-              <span>R$ {formatCurrency(lastSalePaidByCustomerTotal + lastSaleTradeInSubtotal)}</span>
-            </div>
-          </div>
-
-          <div className="mt-3 border-t border-black pt-2 text-[11px]">
-            <p className="font-semibold mb-1">Pagamentos</p>
-            {lastSale.paymentMethods.map((payment, index) => (
-              <div key={`${payment.type}-${index}`} className="space-y-0.5 mb-1.5 last:mb-0">
-                <div className="flex justify-between">
-                  <span>{getPaymentLabel(payment)}</span>
-                  <span>R$ {formatCurrency(payment.customerAmount || payment.amount)}</span>
-                </div>
-                {payment.customerAmount && payment.customerAmount !== payment.amount && (
-                  <div className="flex justify-between text-[10px]">
-                    <span>Líquido loja</span>
-                    <span>R$ {formatCurrency(payment.amount)}</span>
-                  </div>
-                )}
-              </div>
-            ))}
-            {lastSaleTradeInSubtotal > 0 && (
-              <div className="flex justify-between mt-1">
-                <span>Troca ({lastSaleTradeIns.length} aparelho{lastSaleTradeIns.length !== 1 ? 's' : ''})</span>
-                <span>R$ {formatCurrency(lastSaleTradeInSubtotal)}</span>
-              </div>
-            )}
-          </div>
-
-          {lastSale.clientPaymentAmount && lastSale.clientPaymentAmount > 0 && (
-            <div className="mt-3 border-t border-black pt-2 text-[11px] space-y-1">
-              <p className="font-semibold">Pagamento da loja ao cliente</p>
-              <div className="flex justify-between">
-                <span>Diferença</span>
-                <span>R$ {formatCurrency(lastSale.clientPaymentAmount)}</span>
-              </div>
-              {lastSale.clientPaymentMode === 'immediate' && (
-                <>
-                  <div className="flex justify-between">
-                    <span>Forma</span>
-                    <span>{lastSale.clientPaymentMethod}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Origem</span>
-                    <span>{lastSale.clientPaymentAccount}</span>
-                  </div>
-                  <div className="flex justify-between font-semibold">
-                    <span>Status</span>
-                    <span>PAGO</span>
-                  </div>
-                </>
-              )}
-              {lastSale.clientPaymentMode === 'payable_debt' && (
-                <div className="flex justify-between font-semibold">
-                  <span>Status</span>
-                  <span>DÍVIDA ATIVA</span>
-                </div>
-              )}
-              <div className="mt-2 border-t border-dashed border-black pt-2">
-                <p className="font-semibold">Recebedor</p>
-                <p>{saleCustomer?.name || 'Não identificado'}</p>
-                <p>{getCpfOrCnpjLabel(saleCustomer?.cpf)}: {saleCustomer?.cpf || 'Não informado'}</p>
-                <p className="mt-3">Assinatura:</p>
-                <p className="mt-5">_________________________</p>
-              </div>
-            </div>
-          )}
-
-          <div className="mt-3 border-t border-black pt-3 text-center text-[10px]">
-            {lastSale.items.some((item) => getSoldItemWarrantyLabel(item)) ? (
-              <>
-                <p className="font-semibold">Garantias por aparelho</p>
-                {lastSale.items.map((item, index) => {
-                  const warrantyLabel = getSoldItemWarrantyLabel(item);
-                  if (!warrantyLabel) return null;
-                  return (
-                    <p key={`${item.id}-warranty-${index}`}>
-                      {item.model}: {warrantyLabel}
-                    </p>
-                  );
-                })}
-              </>
-            ) : (
-              <p>Sem garantia de app para esta venda.</p>
-            )}
-            <p className="mt-2">Obrigado pela preferência.</p>
-          </div>
-        </div>
-
-        <div
-          id="receipt-content-a4"
-          className="hidden print-only print-layout print-layout-a4 text-black bg-white mx-auto w-full max-w-[210mm] border border-gray-300 px-8 py-10"
-        >
-          <header className="flex justify-between items-start border-b border-gray-300 pb-6 gap-4">
-            <div className="flex items-start gap-4">
-              {businessProfile?.logoUrl && (
-                <img
-                  src={businessProfile.logoUrl}
-                  alt="Logo da empresa"
-                  className="h-16 w-auto max-w-[56mm] object-contain"
-                />
-              )}
-              <div>
-                <h1 className="text-2xl font-semibold tracking-tight">{businessProfile?.name || 'iPhoneRepasse'}</h1>
-                {businessProfile?.cnpj && <p className="text-sm text-gray-700 mt-1">CNPJ: {businessProfile.cnpj}</p>}
-                {businessProfile?.address && <p className="text-sm text-gray-700">{businessProfile.address}</p>}
-                {businessProfile?.phone && <p className="text-sm text-gray-700">Telefone: {businessProfile.phone}</p>}
-              </div>
-            </div>
-            <div className="text-right">
-              <p className="text-xs uppercase tracking-[0.2em] text-gray-500">Comprovante de venda</p>
-              <p className="text-lg font-semibold mt-2">#{formatSaleNumber(lastSale)}</p>
-              <p className="text-sm text-gray-600 mt-1">{formatDateTimeBRL(lastSale.date)}</p>
-            </div>
-          </header>
-
-          <section className="grid grid-cols-2 gap-6 mt-6">
-            <div className="rounded-lg border border-gray-300 p-4">
-              <p className="text-xs uppercase tracking-[0.12em] text-gray-500">Cliente</p>
-              <p className="text-base font-medium mt-1">{receiptCustomerName.value}</p>
-              {receiptCustomerDetails.map((field) => (
-                <p key={field.label} className="text-sm text-gray-600 mt-1 break-words">
-                  {field.label}: {field.value}
-                </p>
-              ))}
-            </div>
-            <div className="rounded-lg border border-gray-300 p-4">
-              <p className="text-xs uppercase tracking-[0.12em] text-gray-500">Vendedor</p>
-              <p className="text-base font-medium mt-1">{saleSeller?.name || 'Não identificado'}</p>
-            </div>
-          </section>
-
-          <section className="mt-6">
-            <h2 className="text-sm uppercase tracking-[0.12em] text-gray-500 mb-2">Itens vendidos</h2>
-            <table className="w-full text-sm border border-gray-300">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="text-left p-3 border-b border-gray-300">Descrição</th>
-                  <th className="text-right p-3 border-b border-gray-300">Quantidade</th>
-                  <th className="text-right p-3 border-b border-gray-300">Valor unitário</th>
-                  <th className="text-right p-3 border-b border-gray-300">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {lastSale.items.map((item, index) => (
-                  <tr key={`${item.id}-${index}`}>
-                    <td className="p-3 border-b border-gray-200">
-                      <p className="font-medium">{item.model}</p>
-                      <p className="text-xs text-gray-500">
-                        {item.capacity || 'Sem capacidade'} • {item.color || 'Sem cor'} • IMEI/Serial {item.imei || '-'}
-                      </p>
-                      {item.condition === 'Seminovo' && item.batteryHealth != null && (
-                        <p className="text-xs text-gray-500">Saúde da bateria: {item.batteryHealth}%</p>
-                      )}
-                      {getSoldItemWarrantyLabel(item) && (
-                        <p className="text-xs text-gray-600">
-                          {getSoldItemWarrantyLabel(item)}
-                        </p>
-                      )}
-                    </td>
-                    <td className="p-3 text-right border-b border-gray-200">1</td>
-                    <td className="p-3 text-right border-b border-gray-200">R$ {formatCurrency(item.sellPrice)}</td>
-                    <td className="p-3 text-right border-b border-gray-200">R$ {formatCurrency(item.sellPrice)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-
-          {lastSaleTradeIns.length > 0 && (
-            <section className="mt-6">
-              <h2 className="text-sm uppercase tracking-[0.12em] text-gray-500 mb-2">Aparelhos recebidos na troca</h2>
-              <table className="w-full text-sm border border-gray-300">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="text-left p-3 border-b border-gray-300">Descrição</th>
-                    <th className="text-left p-3 border-b border-gray-300">IMEI/Serial</th>
-                    <th className="text-right p-3 border-b border-gray-300">Valor recebido</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {lastSaleTradeIns.map((tradeIn, index) => (
-                    <tr key={`${tradeIn.id}-${index}`}>
-                      <td className="p-3 border-b border-gray-200 text-red-700">
-                        <p className="font-medium">{tradeIn.model}</p>
-                        <p className="text-xs text-gray-500">
-                          {tradeIn.capacity || 'Sem capacidade'} • {tradeIn.color || 'Sem cor'}
-                        </p>
-                      </td>
-                      <td className="p-3 border-b border-gray-200 font-mono text-xs">{tradeIn.imei || '-'}</td>
-                      <td className="p-3 text-right border-b border-gray-200 text-red-700">
-                        - R$ {formatCurrency(tradeIn.receivedValue || 0)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
-          )}
-
-          <section className="mt-6 grid grid-cols-2 gap-6">
-            <div className="rounded-lg border border-gray-300 p-4">
-              <h3 className="text-xs uppercase tracking-[0.12em] text-gray-500 mb-2">Pagamentos</h3>
-              <div className="space-y-2 text-sm">
-                {lastSale.paymentMethods.map((payment, index) => (
-                  <div key={`${payment.type}-${index}`} className="rounded border border-gray-200 px-3 py-2">
-                    <div className="flex justify-between">
-                      <span className="font-medium">{getPaymentLabel(payment)}</span>
-                      <span>R$ {formatCurrency(payment.customerAmount || payment.amount)}</span>
-                    </div>
-                    <div className="flex justify-between text-xs text-gray-500 mt-1">
-                      <span>Líquido loja</span>
-                      <span>R$ {formatCurrency(payment.amount)}</span>
-                    </div>
-                    {payment.customerAmount && payment.customerAmount !== payment.amount && (
-                      <div className="flex justify-between text-xs text-gray-500">
-                        <span>Acréscimo</span>
-                        <span>R$ {formatCurrency((payment.customerAmount || 0) - payment.amount)}</span>
-                      </div>
-                    )}
-                  </div>
-                ))}
-                {lastSaleTradeInSubtotal > 0 && (
-                  <div className="rounded border border-gray-200 px-3 py-2">
-                    <div className="flex justify-between">
-                      <span className="font-medium">Troca ({lastSaleTradeIns.length} aparelho{lastSaleTradeIns.length !== 1 ? 's' : ''})</span>
-                      <span>R$ {formatCurrency(lastSaleTradeInSubtotal)}</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-            <div className="rounded-lg border border-gray-300 p-4 space-y-2 text-sm">
-              <div className="flex justify-between">
-                <span>Subtotal</span>
-                <span className="font-medium">R$ {formatCurrency(lastSaleNegotiatedSubtotal)}</span>
-              </div>
-              {lastSaleDiscountAmount > 0 && (
-                <div className="flex justify-between text-red-700">
-                  <span>
-                    Desconto
-                    {lastSale.discountType === 'percent' && lastSaleDiscountPercent !== null
-                      ? ` (${lastSaleDiscountPercent.toFixed(2)}%)`
-                      : ''}
-                  </span>
-                  <span>- R$ {formatCurrency(lastSaleDiscountAmount)}</span>
-                </div>
-              )}
-              <div className="flex justify-between">
-                <span>Subtotal trade-in</span>
-                <span className="font-medium text-red-700">- R$ {formatCurrency(lastSaleTradeInSubtotal)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Total líquido loja</span>
-                <span className="font-medium">R$ {formatCurrency(lastSale.total)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Acréscimo cartão</span>
-                <span>R$ {formatCurrency(lastSaleCardFeeTotal)}</span>
-              </div>
-              <div className="flex justify-between border-t border-gray-300 pt-2 font-semibold text-base">
-                <span>Total pago pelo cliente</span>
-                <span>R$ {formatCurrency(lastSalePaidByCustomerTotal + lastSaleTradeInSubtotal)}</span>
-              </div>
-            </div>
-          </section>
-
-          {lastSale.clientPaymentAmount && lastSale.clientPaymentAmount > 0 && (
-            <>
-              <section className="mt-6">
-                <h2 className="text-sm uppercase tracking-[0.12em] text-gray-500 mb-2">
-                  Pagamento da loja ao cliente
-                </h2>
-                <div className="rounded-lg border border-amber-300 bg-amber-50 p-4">
-                  <div className="grid grid-cols-2 gap-4 text-sm">
-                    <div>
-                      <p className="text-xs uppercase tracking-wide text-gray-500">Valor pago ao cliente</p>
-                      <p className="text-lg font-semibold mt-1">R$ {formatCurrency(lastSale.clientPaymentAmount)}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs uppercase tracking-wide text-gray-500">Status</p>
-                      <p className="font-semibold mt-1">
-                        {lastSale.clientPaymentMode === 'immediate' ? 'Pago na hora' : 'Dívida ativa'}
-                      </p>
-                    </div>
-                    {lastSale.clientPaymentMode === 'immediate' && (
-                      <>
-                        <div>
-                          <p className="text-xs uppercase tracking-wide text-gray-500">Forma de pagamento</p>
-                          <p className="font-medium mt-1">{lastSale.clientPaymentMethod}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs uppercase tracking-wide text-gray-500">Origem</p>
-                          <p className="font-medium mt-1">{lastSale.clientPaymentAccount}</p>
-                        </div>
-                      </>
-                    )}
-                    {lastSale.clientPaymentMode === 'payable_debt' && lastSale.clientPaymentDueDate && (
-                      <div>
-                        <p className="text-xs uppercase tracking-wide text-gray-500">Prazo previsto</p>
-                        <p className="font-medium mt-1">
-                          {new Date(`${lastSale.clientPaymentDueDate}T00:00:00`).toLocaleDateString('pt-BR')}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </section>
-
-              <section className="mt-6">
-                <h2 className="text-sm uppercase tracking-[0.12em] text-gray-500 mb-2">
-                  Identificação do cliente recebedor
-                </h2>
-                <div className="rounded-lg border border-gray-300 p-4">
-                  <div className="grid grid-cols-2 gap-4 text-sm mb-6">
-                    <div>
-                      <p className="text-xs uppercase tracking-wide text-gray-500">Nome</p>
-                      <p className="font-medium mt-1">{saleCustomer?.name || 'Não identificado'}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs uppercase tracking-wide text-gray-500">
-                        {getCpfOrCnpjLabel(saleCustomer?.cpf)}
-                      </p>
-                      <p className="font-medium mt-1">{saleCustomer?.cpf || 'Não informado'}</p>
-                    </div>
-                  </div>
-                  <div className="border-t border-gray-300 pt-4">
-                    <p className="text-xs text-gray-500 mb-6">
-                      Ao assinar, o cliente declara ter recebido o valor acima referente à diferença de trade-in.
-                    </p>
-                    <div className="flex items-end gap-6">
-                      <div className="flex-1 border-b border-gray-400 pb-1">
-                        <p className="text-xs text-gray-500 mt-2">Assinatura do cliente</p>
-                      </div>
-                      <div className="w-36 border-b border-gray-400 pb-1">
-                        <p className="text-xs text-gray-500 mt-2">Data</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </section>
-            </>
-          )}
-
-          <footer className="mt-8 border-t border-gray-300 pt-4 text-sm text-gray-700">
-            {lastSale.items.some((item) => getSoldItemWarrantyLabel(item)) ? (
-              <div>
-                <p className="font-semibold">Garantias por aparelho:</p>
-                {lastSale.items.map((item, index) => {
-                  const warrantyLabel = getSoldItemWarrantyLabel(item);
-                  if (!warrantyLabel) return null;
-                  return (
-                    <p key={`${item.id}-a4-warranty-${index}`}>
-                      {item.model}
-                      {item.capacity ? ` ${item.capacity}` : ''}: {warrantyLabel}
-                    </p>
-                  );
-                })}
-              </div>
-            ) : (
-              <p>Sem garantia de app para esta venda.</p>
-            )}
-            <p className="mt-1">Obrigado pela preferência.</p>
-          </footer>
-        </div>
-          </>,
-          document.body
-        )}
+        <SaleReceiptPrintArea
+          sale={lastSale}
+          businessProfile={businessProfile}
+          customer={saleCustomer}
+          sellerName={saleSeller?.name}
+        />
 
         <Modal
           open={isPrintFormatModalOpen}
