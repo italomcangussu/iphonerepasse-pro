@@ -1,5 +1,5 @@
 # /integrations — pages/crm/IntegrationsPage.tsx
-Layout/guardas: ProtectedRoute · CRMStandaloneLayout · CRMRoleGate · Rota declarada em: components/crm/CRMStandaloneApp.tsx
+Layout/guardas: ProtectedRoute · CRMStandaloneLayout · CRMRoleGate · Rota declarada em: pages/crm/CRMStandaloneApp.tsx
 
 ## Árvore de componentes
 - IntegrationsPage — pages/crm/IntegrationsPage.tsx

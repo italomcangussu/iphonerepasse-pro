@@ -1,5 +1,5 @@
 # /automations — pages/crm/AutomationsPage.tsx
-Layout/guardas: ProtectedRoute · CRMStandaloneLayout · CRMRoleGate · Rota declarada em: components/crm/CRMStandaloneApp.tsx
+Layout/guardas: ProtectedRoute · CRMStandaloneLayout · CRMRoleGate · Rota declarada em: pages/crm/CRMStandaloneApp.tsx
 
 ## Árvore de componentes
 - AutomationsPage — pages/crm/AutomationsPage.tsx

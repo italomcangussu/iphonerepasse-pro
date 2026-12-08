@@ -1,5 +1,5 @@
 # /leads/:leadId — pages/crm/LeadsPage.tsx
-Layout/guardas: ProtectedRoute · CRMStandaloneLayout · CRMRoleGate · Rota declarada em: components/crm/CRMStandaloneApp.tsx
+Layout/guardas: ProtectedRoute · CRMStandaloneLayout · CRMRoleGate · Rota declarada em: pages/crm/CRMStandaloneApp.tsx
 
 ## Árvore de componentes
 - LeadsPage — pages/crm/LeadsPage.tsx
@@ -16,8 +16,8 @@ Layout/guardas: ProtectedRoute · CRMStandaloneLayout · CRMRoleGate · Rota dec
 ## Dados alcançados
 | Recurso | Operações | Onde |
 |---|---|---|
-| rpc get_lead_full_data | — | pages/CRMLeads.tsx:226 |
-| rpc mark_lead_as_customer | — | pages/CRMLeads.tsx:312 |
-| rpc move_crm_lead_stage | — | pages/CRMLeads.tsx:332 |
-| rpc search_leads | — | pages/CRMLeads.tsx:185 |
-| tabela crm_funnel_stages | select | pages/CRMLeads.tsx:161 |
+| rpc get_lead_full_data | — | services/crm/leadsAdminApi.ts:52 |
+| rpc mark_lead_as_customer | — | services/crm/leadsAdminApi.ts:59 |
+| rpc move_crm_lead_stage | — | services/crm/leadsAdminApi.ts:65 |
+| rpc search_leads | — | services/crm/leadsAdminApi.ts:42 |
+| tabela crm_funnel_stages | select | services/crm/leadsAdminApi.ts:32 |

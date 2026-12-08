@@ -1,5 +1,5 @@
 # /ads — pages/crm/AdsPage.tsx
-Layout/guardas: ProtectedRoute · CRMStandaloneLayout · CRMRoleGate · Rota declarada em: components/crm/CRMStandaloneApp.tsx
+Layout/guardas: ProtectedRoute · CRMStandaloneLayout · CRMRoleGate · Rota declarada em: pages/crm/CRMStandaloneApp.tsx
 
 ## Árvore de componentes
 - AdsPage — pages/crm/AdsPage.tsx
@@ -15,4 +15,4 @@ Layout/guardas: ProtectedRoute · CRMStandaloneLayout · CRMRoleGate · Rota dec
 ## Dados alcançados
 | Recurso | Operações | Onde |
 |---|---|---|
-| rpc get_crm_ads_dashboard | — | pages/crm/AdsPage.tsx:245 |
+| rpc get_crm_ads_dashboard | — | services/crm/adsApi.ts:77 |

@@ -41,10 +41,15 @@
     "useDisclosure",
     "useMessagesPagination",
     "usePermissionState",
-    "useTranscriber"
+    "useTranscriber",
+    "useConversationFilters",
+    "useFiltersCollapsed",
+    "useSaveViewDialog",
+    "useSavedFilterViews",
+    "useMessageSearch",
+    "useNewConversation"
    ],
    "dados": [
-    "bucket crm-media",
     "edge crm-audio-transcribe",
     "edge crm-conversation-handoff",
     "edge crm-delete-conversation",
@@ -342,10 +347,15 @@
     "useDisclosure",
     "useMessagesPagination",
     "usePermissionState",
-    "useTranscriber"
+    "useTranscriber",
+    "useConversationFilters",
+    "useFiltersCollapsed",
+    "useSaveViewDialog",
+    "useSavedFilterViews",
+    "useMessageSearch",
+    "useNewConversation"
    ],
    "dados": [
-    "bucket crm-media",
     "edge crm-audio-transcribe",
     "edge crm-conversation-handoff",
     "edge crm-delete-conversation",
@@ -566,10 +576,15 @@
     "useDisclosure",
     "useMessagesPagination",
     "usePermissionState",
-    "useTranscriber"
+    "useTranscriber",
+    "useConversationFilters",
+    "useFiltersCollapsed",
+    "useSaveViewDialog",
+    "useSavedFilterViews",
+    "useMessageSearch",
+    "useNewConversation"
    ],
    "dados": [
-    "bucket crm-media",
     "edge crm-audio-transcribe",
     "edge crm-conversation-handoff",
     "edge crm-delete-conversation",
@@ -1180,6 +1195,9 @@
     "useDialogA11y",
     "useDisclosure",
     "useReceiptPrint",
+    "useReceiptPrinting",
+    "useReceiptWhatsApp",
+    "useSaleReceiptDelivery",
     "useData",
     "useReceiptLogo"
    ],
@@ -1339,14 +1357,25 @@
     "useDialogA11y",
     "useDisclosure",
     "usePushNotifications",
+    "usePreviousVisitedItem",
+    "usePushPermissionState",
+    "useAccessUsers",
+    "useAccountForms",
+    "useAccountProfileForm",
+    "usePasswordForm",
+    "useAppUsersAdmin",
+    "useCreateUser",
+    "useEditUser",
+    "useRemoveUser",
+    "useAccountDeletion",
+    "useDataExport",
+    "usePrivacyActions",
     "useData"
    ],
    "dados": [
     "edge admin-manage-user",
     "edge admin-provision-user",
     "edge push-subscribe",
-    "edge user-account-delete",
-    "edge user-data-export",
     "tabela app_user_activity_logs",
     "tabela user_access_roles",
     "tabela user_consents"
@@ -1534,7 +1563,7 @@
     "App.tsx"
    ],
    "gancho": "useAuth",
-   "consumidores": 22
+   "consumidores": 27
   },
   {
    "nome": "CRMStoreContext",
@@ -1550,10 +1579,10 @@
    "provedor": "DataProvider",
    "montadoEm": [
     "App.tsx",
-    "components/crm/CRMStandaloneApp.tsx"
+    "pages/crm/CRMStandaloneApp.tsx"
    ],
    "gancho": "useData",
-   "consumidores": 32
+   "consumidores": 34
   },
   {
    "nome": "FeedbackContext",
@@ -1581,7 +1610,7 @@
     "App.tsx"
    ],
    "gancho": "usePermissions, useOptionalPermissions",
-   "consumidores": 18
+   "consumidores": 20
   },
   {
    "nome": "ThemeContext",
@@ -1599,37 +1628,37 @@
   {
    "nome": "useToast",
    "arquivo": "components/ui/ToastProvider.tsx",
-   "usos": 59,
+   "usos": 64,
    "dados": "—"
   },
   {
    "nome": "useData",
    "arquivo": "services/dataContext.tsx",
-   "usos": 31,
+   "usos": 33,
    "dados": "—"
   },
   {
    "nome": "useAsyncHandler",
    "arquivo": "hooks/useAsyncHandler.ts",
-   "usos": 26,
+   "usos": 30,
    "dados": "—"
   },
   {
    "nome": "useAuth",
    "arquivo": "contexts/AuthContext.tsx",
-   "usos": 21,
+   "usos": 26,
    "dados": "—"
   },
   {
    "nome": "useDisclosure",
    "arquivo": "hooks/useDisclosure.ts",
-   "usos": 18,
+   "usos": 22,
    "dados": "—"
   },
   {
    "nome": "usePermissions",
    "arquivo": "contexts/PermissionsContext.tsx",
-   "usos": 16,
+   "usos": 18,
    "dados": "—"
   },
   {
@@ -1741,6 +1770,18 @@
    "dados": "—"
   },
   {
+   "nome": "useAccessUsers",
+   "arquivo": "pages/settings/useAccessUsers.ts",
+   "usos": 1,
+   "dados": "user_access_roles(s)"
+  },
+  {
+   "nome": "useAccountForms",
+   "arquivo": "pages/settings/useAccountForms.ts",
+   "usos": 1,
+   "dados": "—"
+  },
+  {
    "nome": "useAccountStatement",
    "arquivo": "pages/finance/useAccountStatement.ts",
    "usos": 1,
@@ -1751,6 +1792,12 @@
    "arquivo": "pages/finance/useAccountTransfer.ts",
    "usos": 1,
    "dados": "—"
+  },
+  {
+   "nome": "useAppUsersAdmin",
+   "arquivo": "pages/settings/useAppUsersAdmin.ts",
+   "usos": 1,
+   "dados": "edge admin-manage-user, admin-provision-user"
   },
   {
    "nome": "useCareContractFlow",
@@ -1769,6 +1816,12 @@
    "arquivo": "components/crm/useConversationDrafts.ts",
    "usos": 1,
    "dados": "—"
+  },
+  {
+   "nome": "useConversationFilters",
+   "arquivo": "pages/crm/conversations/useConversationFilters.ts",
+   "usos": 1,
+   "dados": "ai_turn_events(s) crm_channels(s) crm_conversations(s,i,u) crm_filter_views(s,i,d) crm_leads(u) crm_messages(s,u) +2 · rpc crm_apply_channel_to_conversation, search_crm_messages, upsert_crm_lead · edge crm-conversation-handoff, crm-delete-conversation, crm-send-message, crm-uaz-message-action · realtime crm_conversations, crm_leads, crm_messages"
   },
   {
    "nome": "useCRMUnreadCount",
@@ -1795,10 +1848,22 @@
    "dados": "—"
   },
   {
+   "nome": "useMessageSearch",
+   "arquivo": "pages/crm/conversations/useMessageSearch.ts",
+   "usos": 1,
+   "dados": "ai_turn_events(s) crm_channels(s) crm_conversations(s,i,u) crm_filter_views(s,i,d) crm_leads(u) crm_messages(s,u) +2 · rpc crm_apply_channel_to_conversation, search_crm_messages, upsert_crm_lead · edge crm-conversation-handoff, crm-delete-conversation, crm-send-message, crm-uaz-message-action · realtime crm_conversations, crm_leads, crm_messages"
+  },
+  {
    "nome": "useMessagesPagination",
    "arquivo": "hooks/useMessagesPagination.ts",
    "usos": 1,
    "dados": "crm_messages(s) · realtime crm_messages"
+  },
+  {
+   "nome": "useNewConversation",
+   "arquivo": "pages/crm/conversations/useNewConversation.ts",
+   "usos": 1,
+   "dados": "ai_turn_events(s) crm_channels(s) crm_conversations(s,i,u) crm_filter_views(s,i,d) crm_leads(u) crm_messages(s,u) +2 · rpc crm_apply_channel_to_conversation, search_crm_messages, upsert_crm_lead · edge crm-conversation-handoff, crm-delete-conversation, crm-send-message, crm-uaz-message-action · realtime crm_conversations, crm_leads, crm_messages"
   },
   {
    "nome": "useOptionalPermissions",
@@ -1825,10 +1890,34 @@
    "dados": "—"
   },
   {
+   "nome": "usePrivacyActions",
+   "arquivo": "pages/settings/usePrivacyActions.ts",
+   "usos": 1,
+   "dados": "—"
+  },
+  {
    "nome": "useQuoteDraft",
    "arquivo": "pages/pdv/quote/useQuoteDraft.ts",
    "usos": 1,
    "dados": "—"
+  },
+  {
+   "nome": "useReceiptPrinting",
+   "arquivo": "pages/pdv/success/useReceiptPrinting.ts",
+   "usos": 1,
+   "dados": "—"
+  },
+  {
+   "nome": "useReceiptWhatsApp",
+   "arquivo": "pages/pdv/success/useReceiptWhatsApp.ts",
+   "usos": 1,
+   "dados": "app_user_activity_logs(i) · edge send-receipt-whatsapp"
+  },
+  {
+   "nome": "useSaleReceiptDelivery",
+   "arquivo": "pages/pdv/success/useSaleReceiptDelivery.ts",
+   "usos": 1,
+   "dados": "app_user_activity_logs(i) · edge send-receipt-whatsapp"
   },
   {
    "nome": "useStockFinanceStats",
@@ -1885,14 +1974,38 @@
    "dados": "—"
   },
   {
+   "nome": "useAccountDeletion",
+   "arquivo": "pages/settings/usePrivacyActions.ts",
+   "usos": 0,
+   "dados": "—"
+  },
+  {
+   "nome": "useAccountProfileForm",
+   "arquivo": "pages/settings/useAccountForms.ts",
+   "usos": 0,
+   "dados": "—"
+  },
+  {
    "nome": "useAuth",
    "arquivo": "screenshots/mocks/AuthContext.tsx",
    "usos": 0,
    "dados": "—"
   },
   {
+   "nome": "useCreateUser",
+   "arquivo": "pages/settings/useAppUsersAdmin.ts",
+   "usos": 0,
+   "dados": "edge admin-provision-user"
+  },
+  {
    "nome": "useData",
    "arquivo": "screenshots/mocks/dataContext.tsx",
+   "usos": 0,
+   "dados": "—"
+  },
+  {
+   "nome": "useDataExport",
+   "arquivo": "pages/settings/usePrivacyActions.ts",
    "usos": 0,
    "dados": "—"
   },
@@ -1903,6 +2016,12 @@
    "dados": "—"
   },
   {
+   "nome": "useEditUser",
+   "arquivo": "pages/settings/useAppUsersAdmin.ts",
+   "usos": 0,
+   "dados": "edge admin-manage-user"
+  },
+  {
    "nome": "useFeedback",
    "arquivo": "components/ui/ToastProvider.tsx",
    "usos": 0,
@@ -1911,6 +2030,12 @@
   {
    "nome": "useFeedback",
    "arquivo": "screenshots/mocks/ToastProvider.tsx",
+   "usos": 0,
+   "dados": "—"
+  },
+  {
+   "nome": "useFiltersCollapsed",
+   "arquivo": "pages/crm/conversations/useConversationFilters.ts",
    "usos": 0,
    "dados": "—"
   },
@@ -1939,6 +2064,24 @@
    "dados": "—"
   },
   {
+   "nome": "usePasswordForm",
+   "arquivo": "pages/settings/useAccountForms.ts",
+   "usos": 0,
+   "dados": "—"
+  },
+  {
+   "nome": "usePreviousVisitedItem",
+   "arquivo": "pages/settings/ControlCenterSection.tsx",
+   "usos": 0,
+   "dados": "—"
+  },
+  {
+   "nome": "usePushPermissionState",
+   "arquivo": "pages/settings/PrivacySection.tsx",
+   "usos": 0,
+   "dados": "—"
+  },
+  {
    "nome": "useQuoteItems",
    "arquivo": "pages/pdv/quote/useQuoteDraft.ts",
    "usos": 0,
@@ -1951,10 +2094,28 @@
    "dados": "pdv_quotes(s)"
   },
   {
+   "nome": "useRemoveUser",
+   "arquivo": "pages/settings/useAppUsersAdmin.ts",
+   "usos": 0,
+   "dados": "edge admin-manage-user"
+  },
+  {
    "nome": "useSaleItemCareState",
    "arquivo": "components/care/useCareContractFlow.ts",
    "usos": 0,
    "dados": "care_contracts(s) · rpc care_quote_for_sale_item"
+  },
+  {
+   "nome": "useSavedFilterViews",
+   "arquivo": "pages/crm/conversations/useConversationFilters.ts",
+   "usos": 0,
+   "dados": "ai_turn_events(s) crm_channels(s) crm_conversations(s,i,u) crm_filter_views(s,i,d) crm_leads(u) crm_messages(s,u) +2 · rpc crm_apply_channel_to_conversation, search_crm_messages, upsert_crm_lead · edge crm-conversation-handoff, crm-delete-conversation, crm-send-message, crm-uaz-message-action · realtime crm_conversations, crm_leads, crm_messages"
+  },
+  {
+   "nome": "useSaveViewDialog",
+   "arquivo": "pages/crm/conversations/useConversationFilters.ts",
+   "usos": 0,
+   "dados": "ai_turn_events(s) crm_channels(s) crm_conversations(s,i,u) crm_filter_views(s,i,d) crm_leads(u) crm_messages(s,u) +2 · rpc crm_apply_channel_to_conversation, search_crm_messages, upsert_crm_lead · edge crm-conversation-handoff, crm-delete-conversation, crm-send-message, crm-uaz-message-action · realtime crm_conversations, crm_leads, crm_messages"
   },
   {
    "nome": "useSecondsUntil",
@@ -2003,7 +2164,7 @@
   {
    "nome": "Modal",
    "arquivo": "components/ui/Modal.tsx",
-   "usos": 34,
+   "usos": 43,
    "ui": true
   },
   {
@@ -2045,7 +2206,7 @@
   {
    "nome": "Combobox",
    "arquivo": "components/ui/Combobox.tsx",
-   "usos": 7,
+   "usos": 8,
    "ui": true
   },
   {
@@ -2097,6 +2258,12 @@
    "ui": false
   },
   {
+   "nome": "ObservationsList",
+   "arquivo": "components/ObservationsList.tsx",
+   "usos": 4,
+   "ui": false
+  },
+  {
    "nome": "StableResponsiveContainer",
    "arquivo": "components/charts/StableResponsiveContainer.tsx",
    "usos": 4,
@@ -2123,12 +2290,6 @@
   {
    "nome": "CRMAvatarContent",
    "arquivo": "components/crm/CRMAvatarContent.tsx",
-   "usos": 3,
-   "ui": false
-  },
-  {
-   "nome": "ObservationsList",
-   "arquivo": "components/ObservationsList.tsx",
    "usos": 3,
    "ui": false
   },
@@ -2241,6 +2402,12 @@
    "ui": false
   },
   {
+   "nome": "EntryAccountSelect",
+   "arquivo": "pages/pdv/payment/EntryAccountSelect.tsx",
+   "usos": 2,
+   "ui": false
+  },
+  {
    "nome": "FormsPage",
    "arquivo": "pages/crm/FormsPage.tsx",
    "usos": 2,
@@ -2273,6 +2440,12 @@
   {
    "nome": "MoneyInput",
    "arquivo": "pages/pdv/quote/QuoteControls.tsx",
+   "usos": 2,
+   "ui": false
+  },
+  {
+   "nome": "NetAmountInput",
+   "arquivo": "pages/pdv/payment/EntryAccountSelect.tsx",
    "usos": 2,
    "ui": false
   },
@@ -2331,8 +2504,20 @@
    "ui": false
   },
   {
+   "nome": "AboutSection",
+   "arquivo": "pages/settings/AboutSection.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
    "nome": "AcceptStep",
    "arquivo": "pages/care/sign/SignParts.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "AccountSection",
+   "arquivo": "pages/settings/AccountSection.tsx",
    "usos": 1,
    "ui": false
   },
@@ -2379,6 +2564,24 @@
    "ui": true
   },
   {
+   "nome": "AppUserModals",
+   "arquivo": "pages/settings/AppUserModals.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "AppUsersCard",
+   "arquivo": "pages/settings/AppUsersCard.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "AttachSheet",
+   "arquivo": "pages/crm/conversations/AttachSheet.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
    "nome": "AudienceTab",
    "arquivo": "components/marketing/AudienceTab.tsx",
    "usos": 1,
@@ -2409,6 +2612,12 @@
    "ui": false
   },
   {
+   "nome": "BasicPaymentModal",
+   "arquivo": "pages/pdv/payment/SimplePaymentModals.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
    "nome": "BenefitCatalogSection",
    "arquivo": "pages/care/rules/BenefitCatalogSection.tsx",
    "usos": 1,
@@ -2435,6 +2644,12 @@
   {
    "nome": "CardFeesSettings",
    "arquivo": "pages/CardFeesSettings.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "CardPaymentModal",
+   "arquivo": "pages/pdv/payment/CardPaymentModal.tsx",
    "usos": 1,
    "ui": false
   },
@@ -2487,6 +2702,12 @@
    "ui": false
   },
   {
+   "nome": "ClientRefundPanel",
+   "arquivo": "pages/pdv/summary/ClientRefundPanel.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
    "nome": "Clients",
    "arquivo": "pages/Clients.tsx",
    "usos": 1,
@@ -2523,6 +2744,12 @@
    "ui": false
   },
   {
+   "nome": "CompletionChecklist",
+   "arquivo": "pages/pdv/summary/CompletionChecklist.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
    "nome": "ConditionRulesSection",
    "arquivo": "pages/care/rules/ConditionRulesSection.tsx",
    "usos": 1,
@@ -2549,6 +2776,12 @@
   {
    "nome": "ContractSummaryCard",
    "arquivo": "pages/care/sign/SignParts.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "ControlCenterSection",
+   "arquivo": "pages/settings/ControlCenterSection.tsx",
    "usos": 1,
    "ui": false
   },
@@ -2602,13 +2835,13 @@
   },
   {
    "nome": "CRMStandaloneApp",
-   "arquivo": "components/crm/CRMStandaloneApp.tsx",
+   "arquivo": "pages/crm/CRMStandaloneApp.tsx",
    "usos": 1,
    "ui": false
   },
   {
    "nome": "CRMStandaloneLayout",
-   "arquivo": "components/crm/CRMStandaloneLayout.tsx",
+   "arquivo": "pages/crm/CRMStandaloneLayout.tsx",
    "usos": 1,
    "ui": false
   },
@@ -2631,6 +2864,12 @@
    "ui": false
   },
   {
+   "nome": "DebitCardPaymentModal",
+   "arquivo": "pages/pdv/payment/SimplePaymentModals.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
    "nome": "Debtors",
    "arquivo": "pages/Debtors.tsx",
    "usos": 1,
@@ -2643,8 +2882,32 @@
    "ui": false
   },
   {
+   "nome": "DebtPaymentModal",
+   "arquivo": "pages/pdv/payment/SimplePaymentModals.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
    "nome": "DebtScheduleHint",
    "arquivo": "pages/debtors/DebtScheduleHint.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "DiscountModal",
+   "arquivo": "pages/pdv/payment/DiscountModal.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "DuplicateImeiModal",
+   "arquivo": "pages/pdv/DuplicateImeiModal.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "EditMessageModal",
+   "arquivo": "pages/crm/conversations/MessageActionModals.tsx",
    "usos": 1,
    "ui": false
   },
@@ -2663,6 +2926,24 @@
   {
    "nome": "Finance",
    "arquivo": "pages/Finance.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "FinanceCategoriesSection",
+   "arquivo": "pages/settings/FinanceCategoriesSection.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "FinishSalePanel",
+   "arquivo": "pages/pdv/summary/FinishSalePanel.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "ForwardMessageModal",
+   "arquivo": "pages/crm/conversations/MessageActionModals.tsx",
    "usos": 1,
    "ui": false
   },
@@ -2709,6 +2990,12 @@
    "ui": false
   },
   {
+   "nome": "LeadOptionsMenu",
+   "arquivo": "pages/crm/conversations/LeadOptionsMenu.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
    "nome": "LegacyRedirectPage",
    "arquivo": "pages/crm/LegacyRedirectPage.tsx",
    "usos": 1,
@@ -2717,6 +3004,12 @@
   {
    "nome": "Marketing",
    "arquivo": "pages/Marketing.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "MediaViewer",
+   "arquivo": "pages/crm/conversations/MediaViewer.tsx",
    "usos": 1,
    "ui": false
   },
@@ -2751,6 +3044,24 @@
    "ui": false
   },
   {
+   "nome": "NegotiationPanel",
+   "arquivo": "pages/pdv/summary/NegotiationPanel.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "NewConversationModal",
+   "arquivo": "pages/crm/conversations/NewConversationModal.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "NotificationsSection",
+   "arquivo": "pages/settings/NotificationsSection.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
    "nome": "OfflineBanner",
    "arquivo": "components/pwa/OfflineBanner.tsx",
    "usos": 1,
@@ -2771,6 +3082,12 @@
   {
    "nome": "PageTransition",
    "arquivo": "components/motion/PageTransition.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "PaidTotals",
+   "arquivo": "pages/pdv/summary/SummaryTotals.tsx",
    "usos": 1,
    "ui": false
   },
@@ -2805,8 +3122,26 @@
    "ui": false
   },
   {
+   "nome": "PaymentListItem",
+   "arquivo": "pages/pdv/summary/PaymentListItem.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "PaymentMethodsSection",
+   "arquivo": "pages/pdv/summary/PaymentMethodsSection.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
    "nome": "PDVHistory",
    "arquivo": "pages/PDVHistory.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "PdvNotices",
+   "arquivo": "pages/pdv/steps/PdvNotices.tsx",
    "usos": 1,
    "ui": false
   },
@@ -2819,6 +3154,12 @@
   {
    "nome": "PDVQuotes",
    "arquivo": "pages/PDVQuotes.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "PdvStepNav",
+   "arquivo": "pages/pdv/steps/PdvStepNav.tsx",
    "usos": 1,
    "ui": false
   },
@@ -2843,6 +3184,18 @@
   {
    "nome": "PrivacyPolicyPage",
    "arquivo": "pages/legal/PrivacyPolicy.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "PrivacySection",
+   "arquivo": "pages/settings/PrivacySection.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "ProductCartCard",
+   "arquivo": "pages/pdv/cart/ProductCartCard.tsx",
    "usos": 1,
    "ui": false
   },
@@ -2907,6 +3260,12 @@
    "ui": false
   },
   {
+   "nome": "ReceiptPrintFormatModal",
+   "arquivo": "pages/pdv/success/ReceiptPrintFormatModal.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
    "nome": "RepasseCare",
    "arquivo": "pages/care/RepasseCare.tsx",
    "usos": 1,
@@ -2925,6 +3284,12 @@
    "ui": false
   },
   {
+   "nome": "RolePermissionsSection",
+   "arquivo": "pages/settings/RolePermissionsSection.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
    "nome": "SaleCelebration",
    "arquivo": "components/motion/SaleCelebration.tsx",
    "usos": 1,
@@ -2939,6 +3304,42 @@
   {
    "nome": "SaleOptions",
    "arquivo": "components/companies/SaleOptions.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "SaleParticipantsCard",
+   "arquivo": "pages/pdv/steps/SaleParticipantsCard.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "SaleReceipt80mm",
+   "arquivo": "pages/pdv/receipt/SaleReceipt80mm.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "SaleReceiptA4",
+   "arquivo": "pages/pdv/receipt/SaleReceiptA4.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "SaleReceiptPrintArea",
+   "arquivo": "pages/pdv/receipt/SaleReceiptPrintArea.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "SaleSuccessScreen",
+   "arquivo": "pages/pdv/success/SaleSuccessScreen.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "SaveViewModal",
+   "arquivo": "pages/crm/conversations/SaveViewModal.tsx",
    "usos": 1,
    "ui": false
   },
@@ -2963,6 +3364,18 @@
   {
    "nome": "Settings",
    "arquivo": "pages/Settings.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "SettingsNav",
+   "arquivo": "pages/settings/SettingsNav.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "SettingsSectionHeader",
+   "arquivo": "pages/settings/SettingsSectionHeader.tsx",
    "usos": 1,
    "ui": false
   },
@@ -3039,6 +3452,12 @@
    "ui": false
   },
   {
+   "nome": "StepActionsBar",
+   "arquivo": "pages/pdv/steps/StepActionsBar.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
    "nome": "StockDetailsModal",
    "arquivo": "components/StockDetailsModal.tsx",
    "usos": 1,
@@ -3087,8 +3506,20 @@
    "ui": false
   },
   {
+   "nome": "StoreWarrantyCard",
+   "arquivo": "pages/pdv/cart/StoreWarrantyCard.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
    "nome": "SummarySection",
    "arquivo": "pages/care/contract/SummarySection.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "SummaryTotals",
+   "arquivo": "pages/pdv/summary/SummaryTotals.tsx",
    "usos": 1,
    "ui": false
   },
@@ -3117,10 +3548,22 @@
    "ui": false
   },
   {
+   "nome": "ThreadEmptyState",
+   "arquivo": "pages/crm/conversations/ThreadEmptyState.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
    "nome": "ToastViewport",
    "arquivo": "components/ui/ToastViewport.tsx",
    "usos": 1,
    "ui": true
+  },
+  {
+   "nome": "TradeInCard",
+   "arquivo": "pages/pdv/cart/TradeInCard.tsx",
+   "usos": 1,
+   "ui": false
   },
   {
    "nome": "TransactionDetailsModal",
@@ -3165,6 +3608,12 @@
    "ui": false
   },
   {
+   "nome": "UserLogsSection",
+   "arquivo": "pages/settings/UserLogsSection.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
    "nome": "Warranties",
    "arquivo": "pages/Warranties.tsx",
    "usos": 1,
@@ -3189,6 +3638,18 @@
    "ui": false
   },
   {
+   "nome": "AdminAgentAuditList",
+   "arquivo": "pages/crm/AdminAgentPage.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "AdminAgentInfoBanner",
+   "arquivo": "pages/crm/AdminAgentPage.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
    "nome": "AdminAgentPage",
    "arquivo": "App.tsx",
    "usos": 0,
@@ -3196,7 +3657,19 @@
   },
   {
    "nome": "AdminAgentPage",
-   "arquivo": "components/crm/CRMStandaloneApp.tsx",
+   "arquivo": "pages/crm/CRMStandaloneApp.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "AdminNumberList",
+   "arquivo": "pages/crm/AdminAgentPage.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "AdminShortcutsCard",
+   "arquivo": "pages/settings/ControlCenterSection.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3208,7 +3681,7 @@
   },
   {
    "nome": "AdsPage",
-   "arquivo": "components/crm/CRMStandaloneApp.tsx",
+   "arquivo": "pages/crm/CRMStandaloneApp.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3219,6 +3692,12 @@
    "ui": false
   },
   {
+   "nome": "AgentList",
+   "arquivo": "pages/crm/AISettingsPage.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
    "nome": "AISettingsPage",
    "arquivo": "App.tsx",
    "usos": 0,
@@ -3226,7 +3705,7 @@
   },
   {
    "nome": "AISettingsPage",
-   "arquivo": "components/crm/CRMStandaloneApp.tsx",
+   "arquivo": "pages/crm/CRMStandaloneApp.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3238,7 +3717,7 @@
   },
   {
    "nome": "AttendanceScriptsPage",
-   "arquivo": "components/crm/CRMStandaloneApp.tsx",
+   "arquivo": "pages/crm/CRMStandaloneApp.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3256,7 +3735,7 @@
   },
   {
    "nome": "AutomationsPage",
-   "arquivo": "components/crm/CRMStandaloneApp.tsx",
+   "arquivo": "pages/crm/CRMStandaloneApp.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3269,6 +3748,12 @@
   {
    "nome": "BalanceLine",
    "arquivo": "components/reservation/ReservationPaymentFields.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "BehaviorModePicker",
+   "arquivo": "pages/crm/AISettingsPage.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3310,7 +3795,7 @@
   },
   {
    "nome": "BroadcastsPage",
-   "arquivo": "components/crm/CRMStandaloneApp.tsx",
+   "arquivo": "pages/crm/CRMStandaloneApp.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3335,6 +3820,12 @@
   {
    "nome": "CardFeesSettings",
    "arquivo": "App.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "CardSurchargeHint",
+   "arquivo": "pages/pdv/summary/FinishSalePanel.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3369,6 +3860,24 @@
    "ui": false
   },
   {
+   "nome": "CartItemCard",
+   "arquivo": "pages/pdv/cart/ProductCartCard.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "CartList",
+   "arquivo": "pages/pdv/cart/ProductCartCard.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "CartPriceList",
+   "arquivo": "pages/pdv/summary/NegotiationPanel.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
    "nome": "CashbackPage",
    "arquivo": "App.tsx",
    "usos": 0,
@@ -3376,7 +3885,19 @@
   },
   {
    "nome": "CashbackPage",
-   "arquivo": "components/crm/CRMStandaloneApp.tsx",
+   "arquivo": "pages/crm/CRMStandaloneApp.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "CategoryColumn",
+   "arquivo": "pages/settings/FinanceCategoriesSection.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "CategoryFormModal",
+   "arquivo": "pages/settings/FinanceCategoriesSection.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3389,6 +3910,12 @@
   {
    "nome": "CategorySide",
    "arquivo": "pages/finance/CategoryBreakdownCard.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "ChannelPicker",
+   "arquivo": "pages/crm/AISettingsPage.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3411,6 +3938,30 @@
    "ui": false
   },
   {
+   "nome": "ClientPayment",
+   "arquivo": "pages/pdv/receipt/SaleReceipt80mm.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "ClientPaymentDetails",
+   "arquivo": "pages/pdv/receipt/SaleReceiptA4.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "ClientPaymentSignature",
+   "arquivo": "pages/pdv/receipt/SaleReceiptA4.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "ClientPicker",
+   "arquivo": "pages/pdv/steps/SaleParticipantsCard.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
    "nome": "Clients",
    "arquivo": "App.tsx",
    "usos": 0,
@@ -3424,7 +3975,13 @@
   },
   {
    "nome": "CommentsPage",
-   "arquivo": "components/crm/CRMStandaloneApp.tsx",
+   "arquivo": "pages/crm/CRMStandaloneApp.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "CommissionField",
+   "arquivo": "pages/pdv/steps/SaleParticipantsCard.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3443,6 +4000,12 @@
   {
    "nome": "ConditionCard",
    "arquivo": "pages/care/rules/ConditionRulesSection.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "ConditionToggle",
+   "arquivo": "pages/pdv/cart/ProductCartCard.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3466,7 +4029,7 @@
   },
   {
    "nome": "ConversationsPage",
-   "arquivo": "components/crm/CRMStandaloneApp.tsx",
+   "arquivo": "pages/crm/CRMStandaloneApp.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3479,6 +4042,18 @@
   {
    "nome": "CoverageDetails",
    "arquivo": "pages/care/sign/SignParts.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "CreateUserModal",
+   "arquivo": "pages/settings/AppUserModals.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "CreditCardDetail",
+   "arquivo": "pages/pdv/summary/PaymentListItem.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3496,7 +4071,7 @@
   },
   {
    "nome": "CRMHandoffBootstrap",
-   "arquivo": "components/crm/CRMStandaloneApp.tsx",
+   "arquivo": "pages/crm/CRMStandaloneApp.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3508,7 +4083,13 @@
   },
   {
    "nome": "CRMRoleGate",
-   "arquivo": "components/crm/CRMStandaloneApp.tsx",
+   "arquivo": "pages/crm/CRMStandaloneApp.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "CRMRoutes",
+   "arquivo": "pages/crm/CRMStandaloneApp.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3532,7 +4113,7 @@
   },
   {
    "nome": "CustomFieldsPage",
-   "arquivo": "components/crm/CRMStandaloneApp.tsx",
+   "arquivo": "pages/crm/CRMStandaloneApp.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3543,8 +4124,20 @@
    "ui": false
   },
   {
+   "nome": "DebitCardDetail",
+   "arquivo": "pages/pdv/summary/PaymentListItem.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
    "nome": "DebtCard",
    "arquivo": "pages/finance/DebtorsTab.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "DebtDetail",
+   "arquivo": "pages/pdv/summary/PaymentListItem.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3621,6 +4214,36 @@
    "ui": false
   },
   {
+   "nome": "DraftButtons",
+   "arquivo": "pages/pdv/summary/FinishSalePanel.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "DraftNotice",
+   "arquivo": "pages/pdv/steps/PdvNotices.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "EditModeNotice",
+   "arquivo": "pages/pdv/steps/PdvNotices.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "EditUserModal",
+   "arquivo": "pages/settings/AppUserModals.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "EmptyStockNotice",
+   "arquivo": "pages/pdv/cart/ProductCartCard.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
    "nome": "FeedbackProvider",
    "arquivo": "components/ui/ToastProvider.tsx",
    "usos": 0,
@@ -3657,6 +4280,18 @@
    "ui": false
   },
   {
+   "nome": "Footer",
+   "arquivo": "pages/pdv/receipt/SaleReceipt80mm.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "Footer",
+   "arquivo": "pages/pdv/receipt/SaleReceiptA4.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
    "nome": "FormsPage",
    "arquivo": "App.tsx",
    "usos": 0,
@@ -3664,7 +4299,7 @@
   },
   {
    "nome": "FormsPage",
-   "arquivo": "components/crm/CRMStandaloneApp.tsx",
+   "arquivo": "pages/crm/CRMStandaloneApp.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3676,7 +4311,7 @@
   },
   {
    "nome": "FunnelsPage",
-   "arquivo": "components/crm/CRMStandaloneApp.tsx",
+   "arquivo": "pages/crm/CRMStandaloneApp.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3687,8 +4322,26 @@
    "ui": false
   },
   {
+   "nome": "Header",
+   "arquivo": "pages/pdv/receipt/SaleReceipt80mm.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "Header",
+   "arquivo": "pages/pdv/receipt/SaleReceiptA4.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
    "nome": "HelpText",
    "arquivo": "pages/care/CareFields.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "ImmediateRefundFields",
+   "arquivo": "pages/pdv/summary/ClientRefundPanel.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3736,13 +4389,19 @@
   },
   {
    "nome": "IntegrationsPage",
-   "arquivo": "components/crm/CRMStandaloneApp.tsx",
+   "arquivo": "pages/crm/CRMStandaloneApp.tsx",
    "usos": 0,
    "ui": false
   },
   {
    "nome": "InUse",
    "arquivo": "App.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "InvocationList",
+   "arquivo": "pages/crm/AISettingsPage.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3767,6 +4426,18 @@
   {
    "nome": "ItemPricingRow",
    "arquivo": "pages/pdv/quote/QuoteItemsCard.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "Items",
+   "arquivo": "pages/pdv/receipt/SaleReceipt80mm.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "Items",
+   "arquivo": "pages/pdv/receipt/SaleReceiptA4.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3807,6 +4478,18 @@
    "ui": false
   },
   {
+   "nome": "LeadOptionsDropdown",
+   "arquivo": "pages/crm/conversations/LeadOptionsMenu.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "LeadOptionsSheet",
+   "arquivo": "pages/crm/conversations/LeadOptionsMenu.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
    "nome": "LeadsPage",
    "arquivo": "App.tsx",
    "usos": 0,
@@ -3814,7 +4497,7 @@
   },
   {
    "nome": "LeadsPage",
-   "arquivo": "components/crm/CRMStandaloneApp.tsx",
+   "arquivo": "pages/crm/CRMStandaloneApp.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3845,12 +4528,6 @@
   {
    "nome": "Marketing",
    "arquivo": "App.tsx",
-   "usos": 0,
-   "ui": false
-  },
-  {
-   "nome": "MediaViewer",
-   "arquivo": "pages/crm/ConversationsPage.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3909,14 +4586,32 @@
    "ui": false
   },
   {
+   "nome": "NextButton",
+   "arquivo": "pages/pdv/steps/StepActionsBar.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
    "nome": "OpenRequestForm",
    "arquivo": "pages/care/contract/ContractServiceSection.tsx",
    "usos": 0,
    "ui": false
   },
   {
+   "nome": "OwedBanner",
+   "arquivo": "pages/pdv/summary/ClientRefundPanel.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
    "nome": "PartActions",
    "arquivo": "pages/PartsStock.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "Parties",
+   "arquivo": "pages/pdv/receipt/SaleReceiptA4.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3929,6 +4624,12 @@
   {
    "nome": "PayableDebtCard",
    "arquivo": "pages/finance/PayableDebtsTab.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "PayableDebtFields",
+   "arquivo": "pages/pdv/summary/ClientRefundPanel.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3975,8 +4676,44 @@
    "ui": false
   },
   {
+   "nome": "PaymentDescription",
+   "arquivo": "pages/pdv/summary/PaymentListItem.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "PaymentError",
+   "arquivo": "pages/pdv/summary/PaymentMethodsSection.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
    "nome": "PaymentForm",
    "arquivo": "pages/care/contract/InstallmentsSection.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "PaymentList",
+   "arquivo": "pages/pdv/receipt/SaleReceiptA4.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "Payments",
+   "arquivo": "pages/pdv/receipt/SaleReceipt80mm.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "PaymentTitle",
+   "arquivo": "pages/pdv/summary/PaymentListItem.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "PaymentTypeButtons",
+   "arquivo": "pages/pdv/summary/PaymentMethodsSection.tsx",
    "usos": 0,
    "ui": false
   },
@@ -4011,8 +4748,20 @@
    "ui": false
   },
   {
+   "nome": "PriceNotes",
+   "arquivo": "pages/pdv/summary/NegotiationPanel.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
    "nome": "PriceRow",
    "arquivo": "components/companies/SaleOptions.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "ProductOptionDescription",
+   "arquivo": "pages/pdv/cart/productOptions.tsx",
    "usos": 0,
    "ui": false
   },
@@ -4037,6 +4786,12 @@
   {
    "nome": "PublicWarranty",
    "arquivo": "App.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "QuickShortcuts",
+   "arquivo": "pages/settings/ControlCenterSection.tsx",
    "usos": 0,
    "ui": false
   },
@@ -4083,6 +4838,18 @@
    "ui": false
   },
   {
+   "nome": "ReservationTradeInStatus",
+   "arquivo": "pages/pdv/cart/TradeInCard.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "RolePermissionTable",
+   "arquivo": "pages/settings/RolePermissionsSection.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
    "nome": "Row",
    "arquivo": "components/care/CareQuoteSummary.tsx",
    "usos": 0,
@@ -4103,6 +4870,12 @@
   {
    "nome": "SaleDetailsModal",
    "arquivo": "pages/PDVHistory.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "SaleInfo",
+   "arquivo": "pages/pdv/receipt/SaleReceipt80mm.tsx",
    "usos": 0,
    "ui": false
   },
@@ -4168,7 +4941,7 @@
   },
   {
    "nome": "SettingsPage",
-   "arquivo": "components/crm/CRMStandaloneApp.tsx",
+   "arquivo": "pages/crm/CRMStandaloneApp.tsx",
    "usos": 0,
    "ui": false
   },
@@ -4198,7 +4971,13 @@
   },
   {
    "nome": "SimulatorPage",
-   "arquivo": "components/crm/CRMStandaloneApp.tsx",
+   "arquivo": "pages/crm/CRMStandaloneApp.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "SingleItemPrice",
+   "arquivo": "pages/pdv/summary/NegotiationPanel.tsx",
    "usos": 0,
    "ui": false
   },
@@ -4246,7 +5025,7 @@
   },
   {
    "nome": "StatisticsPage",
-   "arquivo": "components/crm/CRMStandaloneApp.tsx",
+   "arquivo": "pages/crm/CRMStandaloneApp.tsx",
    "usos": 0,
    "ui": false
   },
@@ -4275,6 +5054,12 @@
    "ui": false
   },
   {
+   "nome": "StoreOperationCard",
+   "arquivo": "pages/settings/ControlCenterSection.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
    "nome": "StorePickers",
    "arquivo": "components/companies/StockTransferPanel.tsx",
    "usos": 0,
@@ -4283,6 +5068,30 @@
   {
    "nome": "Stores",
    "arquivo": "App.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "SubmitFooter",
+   "arquivo": "pages/pdv/payment/SimplePaymentModals.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "SuccessActions",
+   "arquivo": "pages/pdv/success/SaleSuccessScreen.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "SuccessHeadline",
+   "arquivo": "pages/pdv/success/SaleSuccessScreen.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "SummaryLine",
+   "arquivo": "pages/pdv/summary/SummaryTotals.tsx",
    "usos": 0,
    "ui": false
   },
@@ -4306,7 +5115,7 @@
   },
   {
    "nome": "TemplatesPage",
-   "arquivo": "components/crm/CRMStandaloneApp.tsx",
+   "arquivo": "pages/crm/CRMStandaloneApp.tsx",
    "usos": 0,
    "ui": false
   },
@@ -4317,14 +5126,56 @@
    "ui": false
   },
   {
+   "nome": "Totals",
+   "arquivo": "pages/pdv/receipt/SaleReceipt80mm.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "Totals",
+   "arquivo": "pages/pdv/receipt/SaleReceiptA4.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "TradeInBadges",
+   "arquivo": "pages/pdv/cart/TradeInCard.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
    "nome": "TradeInFields",
    "arquivo": "components/reservation/ReservationPaymentFields.tsx",
    "usos": 0,
    "ui": false
   },
   {
+   "nome": "TradeInItemCard",
+   "arquivo": "pages/pdv/cart/TradeInCard.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "TradeInPaymentRow",
+   "arquivo": "pages/pdv/summary/PaymentMethodsSection.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
    "nome": "TradeInRow",
    "arquivo": "components/reservation/ReservationPaymentFields.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "TradeIns",
+   "arquivo": "pages/pdv/receipt/SaleReceipt80mm.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "TradeIns",
+   "arquivo": "pages/pdv/receipt/SaleReceiptA4.tsx",
    "usos": 0,
    "ui": false
   },
@@ -4357,6 +5208,12 @@
    "arquivo": "App.tsx",
    "usos": 0,
    "ui": false
+  },
+  {
+   "nome": "WarrantyRow",
+   "arquivo": "pages/pdv/cart/StoreWarrantyCard.tsx",
+   "usos": 0,
+   "ui": false
   }
  ],
  "usos": [
@@ -4371,28 +5228,12 @@
   },
   {
    "tipo": "bucket",
-   "nome": "crm-media",
-   "front": [
-    "pages/crm/ConversationsPage.tsx:1087",
-    "pages/crm/ConversationsPage.tsx:1091",
-    "pages/crm/ConversationsPage.tsx:845",
-    "pages/crm/ConversationsPage.tsx:847"
-   ],
-   "edge": [],
-   "telas": [
-    "/",
-    "/conversations/:conversationId",
-    "/crm/conversations"
-   ]
-  },
-  {
-   "tipo": "bucket",
    "nome": "payable-debt-receipts",
    "front": [
-    "pages/PayableDebts.tsx:274",
-    "pages/PayableDebts.tsx:304",
-    "pages/PayableDebts.tsx:316",
-    "pages/PayableDebts.tsx:326"
+    "pages/PayableDebts.tsx:275",
+    "pages/PayableDebts.tsx:306",
+    "pages/PayableDebts.tsx:319",
+    "pages/PayableDebts.tsx:329"
    ],
    "edge": [],
    "telas": [
@@ -4450,8 +5291,8 @@
    "tipo": "edge",
    "nome": "crm-auth-handoff",
    "front": [
-    "components/crm/CRMStandaloneApp.tsx:75",
-    "services/crmHandoff.ts:19"
+    "services/crmHandoff.ts:20",
+    "services/crmHandoff.ts:47"
    ],
    "edge": [],
    "telas": []
@@ -4460,7 +5301,7 @@
    "tipo": "edge",
    "nome": "crm-conversation-handoff",
    "front": [
-    "pages/crm/ConversationsPage.tsx:1638"
+    "services/crm/conversationsApi.ts:99"
    ],
    "edge": [],
    "telas": [
@@ -4473,7 +5314,7 @@
    "tipo": "edge",
    "nome": "crm-delete-conversation",
    "front": [
-    "pages/crm/ConversationsPage.tsx:711"
+    "services/crm/conversationsApi.ts:96"
    ],
    "edge": [],
    "telas": [
@@ -4486,11 +5327,8 @@
    "tipo": "edge",
    "nome": "crm-send-message",
    "front": [
-    "pages/crm/ConversationsPage.tsx:1017",
-    "pages/crm/ConversationsPage.tsx:1095",
-    "pages/crm/ConversationsPage.tsx:1241",
-    "pages/crm/ConversationsPage.tsx:962",
-    "pages/crm/ConversationsPage.tsx:973"
+    "services/crm/conversationsApi.ts:89",
+    "services/crm/conversationsApi.ts:93"
    ],
    "edge": [
     "supabase/functions/care-contract/index.ts:83",
@@ -4508,8 +5346,8 @@
    "nome": "crm-uaz-media-download",
    "front": [
     "components/crm/AudioMessage.tsx:78",
-    "components/crm/MessageBubble.tsx:410",
-    "components/crm/MessageBubble.tsx:646"
+    "components/crm/MessageBubble.tsx:391",
+    "components/crm/MessageBubble.tsx:627"
    ],
    "edge": [],
    "telas": [
@@ -4522,9 +5360,7 @@
    "tipo": "edge",
    "nome": "crm-uaz-message-action",
    "front": [
-    "pages/crm/ConversationsPage.tsx:1141",
-    "pages/crm/ConversationsPage.tsx:593",
-    "pages/crm/ConversationsPage.tsx:628"
+    "services/crm/conversationsApi.ts:86"
    ],
    "edge": [],
    "telas": [
@@ -4550,7 +5386,7 @@
    "tipo": "edge",
    "nome": "sales-notify",
    "front": [
-    "services/dataContext.tsx:3201"
+    "services/dataContext.tsx:2164"
    ],
    "edge": [],
    "telas": []
@@ -4583,8 +5419,6 @@
    "tipo": "edge",
    "nome": "user-account-delete",
    "front": [
-    "pages/Settings.tsx:722",
-    "pages/Settings.tsx:751",
     "pages/crm/SettingsPage.tsx:322",
     "pages/crm/SettingsPage.tsx:353"
    ],
@@ -4598,7 +5432,6 @@
    "tipo": "edge",
    "nome": "user-data-export",
    "front": [
-    "pages/Settings.tsx:685",
     "pages/crm/SettingsPage.tsx:275"
    ],
    "edge": [],
@@ -4611,7 +5444,7 @@
    "tipo": "edge",
    "nome": "warranty-link-create",
    "front": [
-    "pages/Warranties.tsx:226"
+    "services/warrantiesApi.ts:38"
    ],
    "edge": [],
    "telas": [
@@ -4634,7 +5467,7 @@
    "tipo": "realtime",
    "nome": "business_profile",
    "front": [
-    "services/dataContext.tsx:746"
+    "services/dataContext.tsx:729"
    ],
    "edge": [],
    "telas": []
@@ -4643,7 +5476,7 @@
    "tipo": "realtime",
    "nome": "card_fee_settings",
    "front": [
-    "services/dataContext.tsx:746"
+    "services/dataContext.tsx:729"
    ],
    "edge": [],
    "telas": []
@@ -4652,7 +5485,7 @@
    "tipo": "realtime",
    "nome": "cost_history",
    "front": [
-    "services/dataContext.tsx:746"
+    "services/dataContext.tsx:729"
    ],
    "edge": [],
    "telas": []
@@ -4661,7 +5494,7 @@
    "tipo": "realtime",
    "nome": "costs",
    "front": [
-    "services/dataContext.tsx:746"
+    "services/dataContext.tsx:729"
    ],
    "edge": [],
    "telas": []
@@ -4670,7 +5503,7 @@
    "tipo": "realtime",
    "nome": "creditors",
    "front": [
-    "services/dataContext.tsx:746"
+    "services/dataContext.tsx:729"
    ],
    "edge": [],
    "telas": []
@@ -4679,7 +5512,7 @@
    "tipo": "realtime",
    "nome": "crm_channels",
    "front": [
-    "pages/CRMChannels.tsx:404"
+    "services/crm/channelsApi.ts:127"
    ],
    "edge": [],
    "telas": [
@@ -4693,7 +5526,7 @@
    "nome": "crm_conversations",
    "front": [
     "hooks/useCRMUnreadCount.ts:21",
-    "pages/crm/ConversationsPage.tsx:1397"
+    "services/crm/conversationsApi.ts:194"
    ],
    "edge": [],
    "telas": [
@@ -4706,7 +5539,7 @@
    "tipo": "realtime",
    "nome": "crm_leads",
    "front": [
-    "pages/crm/ConversationsPage.tsx:1397"
+    "services/crm/conversationsApi.ts:194"
    ],
    "edge": [],
    "telas": [
@@ -4720,7 +5553,7 @@
    "nome": "crm_messages",
    "front": [
     "hooks/useMessagesPagination.ts:204",
-    "pages/crm/ConversationsPage.tsx:1397"
+    "services/crm/conversationsApi.ts:194"
    ],
    "edge": [],
    "telas": [
@@ -4733,7 +5566,7 @@
    "tipo": "realtime",
    "nome": "customers",
    "front": [
-    "services/dataContext.tsx:746"
+    "services/dataContext.tsx:729"
    ],
    "edge": [],
    "telas": []
@@ -4742,7 +5575,7 @@
    "tipo": "realtime",
    "nome": "debt_payments",
    "front": [
-    "services/dataContext.tsx:746"
+    "services/dataContext.tsx:729"
    ],
    "edge": [],
    "telas": []
@@ -4751,7 +5584,7 @@
    "tipo": "realtime",
    "nome": "debts",
    "front": [
-    "services/dataContext.tsx:746"
+    "services/dataContext.tsx:729"
    ],
    "edge": [],
    "telas": []
@@ -4760,7 +5593,7 @@
    "tipo": "realtime",
    "nome": "device_catalog",
    "front": [
-    "services/dataContext.tsx:746"
+    "services/dataContext.tsx:729"
    ],
    "edge": [],
    "telas": []
@@ -4769,7 +5602,7 @@
    "tipo": "realtime",
    "nome": "finance_categories",
    "front": [
-    "services/dataContext.tsx:746"
+    "services/dataContext.tsx:729"
    ],
    "edge": [],
    "telas": []
@@ -4778,7 +5611,7 @@
    "tipo": "realtime",
    "nome": "parts_inventory",
    "front": [
-    "services/dataContext.tsx:746"
+    "services/dataContext.tsx:729"
    ],
    "edge": [],
    "telas": []
@@ -4787,7 +5620,7 @@
    "tipo": "realtime",
    "nome": "payable_debt_payments",
    "front": [
-    "services/dataContext.tsx:746"
+    "services/dataContext.tsx:729"
    ],
    "edge": [],
    "telas": []
@@ -4796,7 +5629,7 @@
    "tipo": "realtime",
    "nome": "payable_debts",
    "front": [
-    "services/dataContext.tsx:746"
+    "services/dataContext.tsx:729"
    ],
    "edge": [],
    "telas": []
@@ -4805,7 +5638,7 @@
    "tipo": "realtime",
    "nome": "payment_methods",
    "front": [
-    "services/dataContext.tsx:746"
+    "services/dataContext.tsx:729"
    ],
    "edge": [],
    "telas": []
@@ -4814,7 +5647,7 @@
    "tipo": "realtime",
    "nome": "sale_items",
    "front": [
-    "services/dataContext.tsx:746"
+    "services/dataContext.tsx:729"
    ],
    "edge": [],
    "telas": []
@@ -4823,7 +5656,7 @@
    "tipo": "realtime",
    "nome": "sale_trade_in_items",
    "front": [
-    "services/dataContext.tsx:746"
+    "services/dataContext.tsx:729"
    ],
    "edge": [],
    "telas": []
@@ -4832,8 +5665,8 @@
    "tipo": "realtime",
    "nome": "sales",
    "front": [
-    "components/Layout.tsx:128",
-    "services/dataContext.tsx:746"
+    "components/Layout.tsx:129",
+    "services/dataContext.tsx:729"
    ],
    "edge": [],
    "telas": []
@@ -4842,7 +5675,7 @@
    "tipo": "realtime",
    "nome": "sellers",
    "front": [
-    "services/dataContext.tsx:746"
+    "services/dataContext.tsx:729"
    ],
    "edge": [],
    "telas": []
@@ -4851,7 +5684,7 @@
    "tipo": "realtime",
    "nome": "simulator_trade_in_adjustments",
    "front": [
-    "services/dataContext.tsx:746"
+    "services/dataContext.tsx:729"
    ],
    "edge": [],
    "telas": []
@@ -4860,7 +5693,7 @@
    "tipo": "realtime",
    "nome": "simulator_trade_in_values",
    "front": [
-    "services/dataContext.tsx:746"
+    "services/dataContext.tsx:729"
    ],
    "edge": [],
    "telas": []
@@ -4869,7 +5702,7 @@
    "tipo": "realtime",
    "nome": "stock_items",
    "front": [
-    "services/dataContext.tsx:746"
+    "services/dataContext.tsx:729"
    ],
    "edge": [],
    "telas": []
@@ -4878,7 +5711,7 @@
    "tipo": "realtime",
    "nome": "stock_reservations",
    "front": [
-    "services/dataContext.tsx:746"
+    "services/dataContext.tsx:729"
    ],
    "edge": [],
    "telas": []
@@ -4887,7 +5720,7 @@
    "tipo": "realtime",
    "nome": "stores",
    "front": [
-    "services/dataContext.tsx:746"
+    "services/dataContext.tsx:729"
    ],
    "edge": [],
    "telas": []
@@ -4896,7 +5729,7 @@
    "tipo": "realtime",
    "nome": "transactions",
    "front": [
-    "services/dataContext.tsx:746"
+    "services/dataContext.tsx:729"
    ],
    "edge": [],
    "telas": []
@@ -4906,7 +5739,7 @@
    "nome": "add_lead_note",
    "front": [],
    "edge": [
-    "supabase/functions/crm-leads-api/index.ts:393"
+    "supabase/functions/crm-leads-api/actions.ts:246"
    ],
    "telas": []
   },
@@ -5104,7 +5937,7 @@
    "nome": "bulk_update_leads",
    "front": [],
    "edge": [
-    "supabase/functions/crm-leads-api/index.ts:414"
+    "supabase/functions/crm-leads-api/actions.ts:255"
    ],
    "telas": []
   },
@@ -5121,7 +5954,7 @@
    "tipo": "rpc",
    "nome": "cancel_sale",
    "front": [
-    "services/dataContext.tsx:3338"
+    "services/dataContext.tsx:2301"
    ],
    "edge": [],
    "telas": []
@@ -5130,7 +5963,7 @@
    "tipo": "rpc",
    "nome": "cancel_transaction",
    "front": [
-    "services/dataContext.tsx:2736"
+    "services/dataContext.tsx:2003"
    ],
    "edge": [],
    "telas": []
@@ -5349,7 +6182,7 @@
    "tipo": "rpc",
    "nome": "create_sale_full",
    "front": [
-    "services/dataContext.tsx:3120"
+    "services/dataContext.tsx:2083"
    ],
    "edge": [],
    "telas": []
@@ -5358,14 +6191,13 @@
    "tipo": "rpc",
    "nome": "crm_apply_channel_to_conversation",
    "front": [
-    "pages/crm/ConversationsPage.tsx:1296"
+    "services/crm/conversationsApi.ts:169"
    ],
    "edge": [
     "supabase/functions/crm-conversation-handoff/index.ts:331",
     "supabase/functions/crm-instagram-webhook-receiver/index.ts:312",
-    "supabase/functions/crm-leads-api/index.ts:365",
     "supabase/functions/crm-send-message/index.ts:477",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:913"
+    "supabase/functions/crm-uaz-webhook-receiver/index.ts:688"
    ],
    "telas": [
     "/",
@@ -5387,7 +6219,7 @@
    "nome": "crm_refresh_lead_purchase_metrics",
    "front": [],
    "edge": [
-    "supabase/functions/crm-leads-api/index.ts:380"
+    "supabase/functions/crm-leads-api/actions.ts:236"
    ],
    "telas": []
   },
@@ -5414,7 +6246,7 @@
    "tipo": "rpc",
    "nome": "delete_debt_cascade",
    "front": [
-    "services/dataContext.tsx:2399"
+    "services/dataContext.tsx:1766"
    ],
    "edge": [],
    "telas": []
@@ -5441,7 +6273,7 @@
    "tipo": "rpc",
    "nome": "get_cashback_summary",
    "front": [
-    "pages/crm/CashbackPage.tsx:27"
+    "services/crm/cashbackApi.ts:15"
    ],
    "edge": [],
    "telas": [
@@ -5453,7 +6285,7 @@
    "tipo": "rpc",
    "nome": "get_crm_ads_dashboard",
    "front": [
-    "pages/crm/AdsPage.tsx:245"
+    "services/crm/adsApi.ts:77"
    ],
    "edge": [],
    "telas": [
@@ -5465,7 +6297,7 @@
    "tipo": "rpc",
    "nome": "get_crm_statistics",
    "front": [
-    "pages/crm/StatisticsPage.tsx:72"
+    "services/crm/statisticsApi.ts:16"
    ],
    "edge": [
     "supabase/functions/crm-n8n-api/index.ts:226"
@@ -5481,7 +6313,7 @@
    "front": [],
    "edge": [
     "supabase/functions/crm-lead-profile/index.ts:49",
-    "supabase/functions/crm-leads-api/index.ts:141"
+    "supabase/functions/crm-leads-api/index.ts:79"
    ],
    "telas": []
   },
@@ -5489,11 +6321,11 @@
    "tipo": "rpc",
    "nome": "get_lead_full_data",
    "front": [
-    "pages/CRMLeads.tsx:226"
+    "services/crm/leadsAdminApi.ts:52"
    ],
    "edge": [
     "supabase/functions/crm-lead-profile/index.ts:48",
-    "supabase/functions/crm-leads-api/index.ts:139"
+    "supabase/functions/crm-leads-api/index.ts:77"
    ],
    "telas": [
     "/crm/leads",
@@ -5506,7 +6338,7 @@
    "nome": "get_lead_state",
    "front": [],
    "edge": [
-    "supabase/functions/crm-leads-api/index.ts:144"
+    "supabase/functions/crm-leads-api/index.ts:82"
    ],
    "telas": []
   },
@@ -5514,11 +6346,9 @@
    "tipo": "rpc",
    "nome": "mark_lead_as_customer",
    "front": [
-    "pages/CRMLeads.tsx:312"
+    "services/crm/leadsAdminApi.ts:59"
    ],
-   "edge": [
-    "supabase/functions/crm-leads-api/index.ts:332"
-   ],
+   "edge": [],
    "telas": [
     "/crm/leads",
     "/leads",
@@ -5529,11 +6359,9 @@
    "tipo": "rpc",
    "nome": "move_crm_lead_stage",
    "front": [
-    "pages/CRMLeads.tsx:332"
+    "services/crm/leadsAdminApi.ts:65"
    ],
-   "edge": [
-    "supabase/functions/crm-leads-api/index.ts:346"
-   ],
+   "edge": [],
    "telas": [
     "/crm/leads",
     "/leads",
@@ -5554,7 +6382,7 @@
    "nome": "record_ai_turn_event",
    "front": [],
    "edge": [
-    "supabase/functions/crm-leads-api/index.ts:283"
+    "supabase/functions/crm-leads-api/actions.ts:163"
    ],
    "telas": []
   },
@@ -5562,7 +6390,7 @@
    "tipo": "rpc",
    "nome": "release_stock_reservation",
    "front": [
-    "services/dataContext.tsx:2048"
+    "services/dataContext.tsx:1499"
    ],
    "edge": [],
    "telas": []
@@ -5571,7 +6399,7 @@
    "tipo": "rpc",
    "nome": "remove_stock_item_cost",
    "front": [
-    "services/dataContext.tsx:2846"
+    "services/data/actions/partsActions.ts:89"
    ],
    "edge": [],
    "telas": []
@@ -5580,7 +6408,7 @@
    "tipo": "rpc",
    "nome": "reserve_stock_item",
    "front": [
-    "services/dataContext.tsx:1999"
+    "services/dataContext.tsx:1450"
    ],
    "edge": [],
    "telas": []
@@ -5589,7 +6417,7 @@
    "tipo": "rpc",
    "nome": "resolve_crm_default_store_id",
    "front": [
-    "services/dataContext.tsx:1705"
+    "services/data/actions/settingsActions.ts:37"
    ],
    "edge": [
     "supabase/functions/_shared/care/whatsapp.ts:16",
@@ -5602,7 +6430,7 @@
    "tipo": "rpc",
    "nome": "search_crm_messages",
    "front": [
-    "pages/crm/ConversationsPage.tsx:1432"
+    "services/crm/conversationsApi.ts:115"
    ],
    "edge": [],
    "telas": [
@@ -5615,10 +6443,10 @@
    "tipo": "rpc",
    "nome": "search_leads",
    "front": [
-    "pages/CRMLeads.tsx:185"
+    "services/crm/leadsAdminApi.ts:42"
    ],
    "edge": [
-    "supabase/functions/crm-leads-api/index.ts:175"
+    "supabase/functions/crm-leads-api/index.ts:113"
    ],
    "telas": [
     "/crm/leads",
@@ -5631,7 +6459,6 @@
    "nome": "set_lead_custom_field",
    "front": [],
    "edge": [
-    "supabase/functions/crm-leads-api/index.ts:443",
     "supabase/functions/lead-form-public/index.ts:134"
    ],
    "telas": []
@@ -5658,7 +6485,7 @@
    "tipo": "rpc",
    "nome": "transfer_between_accounts",
    "front": [
-    "services/dataContext.tsx:2553"
+    "services/dataContext.tsx:1820"
    ],
    "edge": [],
    "telas": []
@@ -5668,35 +6495,7 @@
    "nome": "transfer_lead_store",
    "front": [],
    "edge": [
-    "supabase/functions/crm-conversation-handoff/index.ts:321",
-    "supabase/functions/crm-leads-api/index.ts:429"
-   ],
-   "telas": []
-  },
-  {
-   "tipo": "rpc",
-   "nome": "update_lead_basic_data",
-   "front": [],
-   "edge": [
-    "supabase/functions/crm-leads-api/index.ts:218"
-   ],
-   "telas": []
-  },
-  {
-   "tipo": "rpc",
-   "nome": "update_lead_funnel",
-   "front": [],
-   "edge": [
-    "supabase/functions/crm-leads-api/index.ts:316"
-   ],
-   "telas": []
-  },
-  {
-   "tipo": "rpc",
-   "nome": "update_lead_memory",
-   "front": [],
-   "edge": [
-    "supabase/functions/crm-leads-api/index.ts:302"
+    "supabase/functions/crm-conversation-handoff/index.ts:321"
    ],
    "telas": []
   },
@@ -5704,7 +6503,7 @@
    "tipo": "rpc",
    "nome": "update_sale_full",
    "front": [
-    "services/dataContext.tsx:3270"
+    "services/dataContext.tsx:2233"
    ],
    "edge": [],
    "telas": []
@@ -5713,12 +6512,12 @@
    "tipo": "rpc",
    "nome": "upsert_crm_lead",
    "front": [
-    "pages/crm/ConversationsPage.tsx:1279"
+    "services/crm/conversationsApi.ts:147"
    ],
    "edge": [
     "supabase/functions/care-contract/index.ts:128",
     "supabase/functions/crm-n8n-api/index.ts:159",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:813",
+    "supabase/functions/crm-uaz-webhook-receiver/index.ts:568",
     "supabase/functions/send-receipt-whatsapp/index.ts:150",
     "supabase/functions/send-reservation-whatsapp/index.ts:120"
    ],
@@ -5733,7 +6532,7 @@
    "nome": "upsert_lead_state",
    "front": [],
    "edge": [
-    "supabase/functions/crm-leads-api/index.ts:235"
+    "supabase/functions/crm-leads-api/actions.ts:114"
    ],
    "telas": []
   },
@@ -5742,7 +6541,7 @@
    "nome": "upsert_repasse_commerce_state",
    "front": [],
    "edge": [
-    "supabase/functions/crm-leads-api/index.ts:255"
+    "supabase/functions/crm-leads-api/actions.ts:134"
    ],
    "telas": []
   },
@@ -5763,7 +6562,7 @@
    "tipo": "tabela",
    "nome": "admin_agent_audit_log",
    "front": [
-    "pages/crm/AdminAgentPage.tsx:76"
+    "services/crm/adminAgentApi.ts:54"
    ],
    "edge": [
     "supabase/functions/_shared/admin_agent/runner.ts:93"
@@ -5777,10 +6576,10 @@
    "tipo": "tabela",
    "nome": "admin_agent_numbers",
    "front": [
-    "pages/crm/AdminAgentPage.tsx:111",
-    "pages/crm/AdminAgentPage.tsx:136",
-    "pages/crm/AdminAgentPage.tsx:153",
-    "pages/crm/AdminAgentPage.tsx:73"
+    "services/crm/adminAgentApi.ts:51",
+    "services/crm/adminAgentApi.ts:74",
+    "services/crm/adminAgentApi.ts:85",
+    "services/crm/adminAgentApi.ts:92"
    ],
    "edge": [
     "supabase/functions/_shared/admin_agent/identity.ts:24"
@@ -5794,7 +6593,7 @@
    "tipo": "tabela",
    "nome": "ai_turn_events",
    "front": [
-    "pages/crm/ConversationsPage.tsx:649"
+    "services/crm/conversationsApi.ts:55"
    ],
    "edge": [],
    "telas": [
@@ -5817,7 +6616,7 @@
    "tipo": "tabela",
    "nome": "app_user_activity_logs",
    "front": [
-    "pages/Settings.tsx:577",
+    "services/settingsApi.ts:50",
     "services/telemetry.ts:72"
    ],
    "edge": [
@@ -5840,9 +6639,9 @@
    "tipo": "tabela",
    "nome": "business_profile",
    "front": [
+    "services/data/actions/settingsActions.ts:26",
     "services/data/dataLoaders.ts:73",
-    "services/dataContext.tsx:1694",
-    "services/dataContext.tsx:539"
+    "services/dataContext.tsx:522"
    ],
    "edge": [
     "supabase/functions/_shared/care/repository.ts:111",
@@ -5854,9 +6653,9 @@
    "tipo": "tabela",
    "nome": "card_fee_settings",
    "front": [
+    "services/data/actions/settingsActions.ts:65",
     "services/data/dataLoaders.ts:74",
-    "services/dataContext.tsx:1733",
-    "services/dataContext.tsx:540"
+    "services/dataContext.tsx:523"
    ],
    "edge": [
     "supabase/functions/crm-simulator-quote/index.ts:440"
@@ -5996,11 +6795,11 @@
    "tipo": "tabela",
    "nome": "cost_history",
    "front": [
+    "services/data/actions/partsActions.ts:37",
+    "services/data/actions/partsActions.ts:42",
+    "services/data/actions/partsActions.ts:51",
     "services/data/dataLoaders.ts:125",
-    "services/dataContext.tsx:2794",
-    "services/dataContext.tsx:2799",
-    "services/dataContext.tsx:2808",
-    "services/dataContext.tsx:562"
+    "services/dataContext.tsx:545"
    ],
    "edge": [],
    "telas": []
@@ -6009,16 +6808,16 @@
    "tipo": "tabela",
    "nome": "costs",
    "front": [
+    "services/data/actions/partsActions.ts:198",
+    "services/data/actions/partsActions.ts:218",
+    "services/data/actions/partsActions.ts:225",
+    "services/data/actions/partsActions.ts:61",
+    "services/data/actions/partsActions.ts:70",
     "services/data/dataLoaders.ts:82",
-    "services/dataContext.tsx:1894",
-    "services/dataContext.tsx:1902",
-    "services/dataContext.tsx:2818",
-    "services/dataContext.tsx:2827",
-    "services/dataContext.tsx:2955",
-    "services/dataContext.tsx:2975",
-    "services/dataContext.tsx:2982",
-    "services/dataContext.tsx:3358",
-    "services/dataContext.tsx:554"
+    "services/dataContext.tsx:1345",
+    "services/dataContext.tsx:1353",
+    "services/dataContext.tsx:2321",
+    "services/dataContext.tsx:537"
    ],
    "edge": [],
    "telas": []
@@ -6027,11 +6826,11 @@
    "tipo": "tabela",
    "nome": "creditors",
    "front": [
+    "services/data/actions/payablesActions.ts:40",
+    "services/data/actions/payablesActions.ts:67",
+    "services/data/actions/payablesActions.ts:75",
     "services/data/dataLoaders.ts:128",
-    "services/dataContext.tsx:3395",
-    "services/dataContext.tsx:3422",
-    "services/dataContext.tsx:3430",
-    "services/dataContext.tsx:565"
+    "services/dataContext.tsx:548"
    ],
    "edge": [],
    "telas": []
@@ -6040,10 +6839,10 @@
    "tipo": "tabela",
    "nome": "crm_ai_agent_configs",
    "front": [
-    "pages/crm/AISettingsPage.tsx:130",
-    "pages/crm/AISettingsPage.tsx:201",
-    "pages/crm/AISettingsPage.tsx:203",
-    "pages/crm/AISettingsPage.tsx:224"
+    "services/crm/aiSettingsApi.ts:100",
+    "services/crm/aiSettingsApi.ts:104",
+    "services/crm/aiSettingsApi.ts:107",
+    "services/crm/aiSettingsApi.ts:74"
    ],
    "edge": [
     "supabase/functions/crm-ai-agent-test-endpoint/index.ts:40",
@@ -6060,7 +6859,7 @@
    "tipo": "tabela",
    "nome": "crm_ai_agent_invocations",
    "front": [
-    "pages/crm/AISettingsPage.tsx:141"
+    "services/crm/aiSettingsApi.ts:85"
    ],
    "edge": [
     "supabase/functions/crm-ai-agent-test-endpoint/index.ts:79",
@@ -6075,15 +6874,15 @@
    "tipo": "tabela",
    "nome": "crm_ai_entry_settings",
    "front": [
-    "pages/CRMChannels.tsx:294",
-    "pages/CRMChannels.tsx:422",
+    "services/crm/channelsApi.ts:141",
+    "services/crm/channelsApi.ts:71",
+    "services/data/actions/settingsActions.ts:40",
     "services/data/dataLoaders.ts:76",
-    "services/dataContext.tsx:1708",
-    "services/dataContext.tsx:542"
+    "services/dataContext.tsx:525"
    ],
    "edge": [
     "supabase/functions/_shared/crm_ai_entry_engine.ts:58",
-    "supabase/functions/_shared/crm_ai_routing.ts:74"
+    "supabase/functions/_shared/crm_ai_routing.ts:73"
    ],
    "telas": [
     "/crm/channels",
@@ -6106,7 +6905,7 @@
    "tipo": "tabela",
    "nome": "crm_broadcast_recipients",
    "front": [
-    "components/marketing/CampaignsTab.tsx:377"
+    "services/crm/campaignsApi.ts:28"
    ],
    "edge": [
     "supabase/functions/crm-broadcast-worker/index.ts:141",
@@ -6124,8 +6923,8 @@
    "tipo": "tabela",
    "nome": "crm_broadcasts",
    "front": [
-    "components/marketing/CampaignsTab.tsx:151",
-    "components/marketing/CampaignsTab.tsx:369"
+    "services/crm/campaignsApi.ts:20",
+    "services/crm/campaignsApi.ts:52"
    ],
    "edge": [
     "supabase/functions/crm-broadcast-worker/index.ts:111",
@@ -6146,22 +6945,20 @@
    "tipo": "tabela",
    "nome": "crm_channels",
    "front": [
-    "pages/CRMChannels.tsx:289",
-    "pages/CRMChannels.tsx:338",
-    "pages/CRMChannels.tsx:484",
-    "pages/CRMChannels.tsx:546",
-    "pages/CRMChannels.tsx:548",
-    "pages/CRMChannels.tsx:619",
-    "pages/CRMChannels.tsx:637",
-    "pages/crm/AISettingsPage.tsx:135",
-    "pages/crm/ConversationsPage.tsx:459",
-    "pages/crm/ConversationsPage.tsx:514"
+    "services/crm/aiSettingsApi.ts:79",
+    "services/crm/channelsApi.ts:252",
+    "services/crm/channelsApi.ts:254",
+    "services/crm/channelsApi.ts:259",
+    "services/crm/channelsApi.ts:266",
+    "services/crm/channelsApi.ts:60",
+    "services/crm/channelsApi.ts:94",
+    "services/crm/conversationsApi.ts:28"
    ],
    "edge": [
     "supabase/functions/_shared/care/whatsapp.ts:20",
     "supabase/functions/_shared/care/whatsapp.ts:32",
-    "supabase/functions/_shared/crm_ai_inbound_dispatch.ts:231",
-    "supabase/functions/_shared/crm_ai_routing.ts:69",
+    "supabase/functions/_shared/crm_ai_inbound_dispatch.ts:246",
+    "supabase/functions/_shared/crm_ai_routing.ts:68",
     "supabase/functions/_shared/uazAvatarJobs.ts:88",
     "supabase/functions/care-contract/index.ts:98",
     "supabase/functions/crm-broadcast-worker/index.ts:211",
@@ -6175,12 +6972,8 @@
     "supabase/functions/crm-uaz-instance-admin/index.ts:99",
     "supabase/functions/crm-uaz-media-download/index.ts:81",
     "supabase/functions/crm-uaz-message-action/index.ts:106",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:503",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:515",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:530",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:545",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:560",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:608",
+    "supabase/functions/crm-uaz-webhook-receiver/channel_lookup.ts:71",
+    "supabase/functions/crm-uaz-webhook-receiver/status_events.ts:34",
     "supabase/functions/send-receipt-whatsapp/index.ts:103",
     "supabase/functions/send-receipt-whatsapp/index.ts:90",
     "supabase/functions/send-reservation-whatsapp/index.ts:101",
@@ -6202,18 +6995,18 @@
    "nome": "crm_conversations",
    "front": [
     "hooks/useCRMUnreadCount.ts:5",
-    "pages/crm/ConversationsPage.tsx:1287",
-    "pages/crm/ConversationsPage.tsx:1291",
-    "pages/crm/ConversationsPage.tsx:1607",
-    "pages/crm/ConversationsPage.tsx:514",
-    "pages/crm/ConversationsPage.tsx:583"
+    "services/crm/conversationsApi.ts:120",
+    "services/crm/conversationsApi.ts:154",
+    "services/crm/conversationsApi.ts:166",
+    "services/crm/conversationsApi.ts:34",
+    "services/crm/conversationsApi.ts:76"
    ],
    "edge": [
     "supabase/functions/_shared/crm_ai_entry_engine.ts:67",
     "supabase/functions/_shared/crm_ai_entry_engine.ts:97",
-    "supabase/functions/_shared/crm_ai_inbound_dispatch.ts:226",
-    "supabase/functions/_shared/crm_ai_routing.ts:147",
-    "supabase/functions/_shared/crm_ai_routing.ts:88",
+    "supabase/functions/_shared/crm_ai_inbound_dispatch.ts:241",
+    "supabase/functions/_shared/crm_ai_routing.ts:146",
+    "supabase/functions/_shared/crm_ai_routing.ts:87",
     "supabase/functions/care-contract/index.ts:141",
     "supabase/functions/crm-ai-inbound/index.ts:153",
     "supabase/functions/crm-ai-inbound/index.ts:357",
@@ -6235,13 +7028,12 @@
     "supabase/functions/crm-send-message/index.ts:459",
     "supabase/functions/crm-uaz-avatar-refresh/index.ts:81",
     "supabase/functions/crm-uaz-message-action/index.ts:70",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:1034",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:1094",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:851",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:866",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:877",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:896",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:903",
+    "supabase/functions/crm-uaz-webhook-receiver/index.ts:604",
+    "supabase/functions/crm-uaz-webhook-receiver/index.ts:622",
+    "supabase/functions/crm-uaz-webhook-receiver/index.ts:637",
+    "supabase/functions/crm-uaz-webhook-receiver/index.ts:679",
+    "supabase/functions/crm-uaz-webhook-receiver/index.ts:820",
+    "supabase/functions/crm-uaz-webhook-receiver/index.ts:927",
     "supabase/functions/send-receipt-whatsapp/index.ts:211",
     "supabase/functions/send-reservation-whatsapp/index.ts:149"
    ],
@@ -6266,15 +7058,13 @@
    "nome": "crm_event_log",
    "front": [],
    "edge": [
+    "supabase/functions/_shared/best_effort_event_log.ts:24",
     "supabase/functions/_shared/crm.ts:145",
-    "supabase/functions/_shared/crm_ai_inbound_dispatch.ts:267",
-    "supabase/functions/_shared/crm_ai_inbound_dispatch.ts:53",
-    "supabase/functions/_shared/crm_ai_routing.ts:47",
+    "supabase/functions/_shared/crm_ai_inbound_dispatch.ts:274",
     "supabase/functions/crm-event-publisher/index.ts:118",
     "supabase/functions/crm-event-publisher/index.ts:147",
     "supabase/functions/crm-event-publisher/index.ts:45",
-    "supabase/functions/crm-n8n-api/index.ts:96",
-    "supabase/functions/push-send/index.ts:633"
+    "supabase/functions/crm-n8n-api/index.ts:96"
    ],
    "telas": []
   },
@@ -6282,9 +7072,9 @@
    "tipo": "tabela",
    "nome": "crm_filter_views",
    "front": [
-    "pages/crm/ConversationsPage.tsx:738",
-    "pages/crm/ConversationsPage.tsx:758",
-    "pages/crm/ConversationsPage.tsx:773"
+    "services/crm/conversationsApi.ts:174",
+    "services/crm/conversationsApi.ts:179",
+    "services/crm/conversationsApi.ts:182"
    ],
    "edge": [],
    "telas": [
@@ -6297,8 +7087,8 @@
    "tipo": "tabela",
    "nome": "crm_funnel_stages",
    "front": [
-    "pages/CRMChannels.tsx:318",
-    "pages/CRMLeads.tsx:161"
+    "services/crm/channelsApi.ts:111",
+    "services/crm/leadsAdminApi.ts:32"
    ],
    "edge": [],
    "telas": [
@@ -6314,7 +7104,7 @@
    "tipo": "tabela",
    "nome": "crm_funnels",
    "front": [
-    "pages/CRMChannels.tsx:311"
+    "services/crm/channelsApi.ts:104"
    ],
    "edge": [],
    "telas": [
@@ -6348,14 +7138,13 @@
    "tipo": "tabela",
    "nome": "crm_leads",
    "front": [
-    "components/marketing/CampaignsTab.tsx:384",
-    "pages/crm/ConversationsPage.tsx:1611",
-    "pages/crm/ConversationsPage.tsx:514"
+    "services/crm/campaignsApi.ts:35",
+    "services/crm/conversationsApi.ts:124"
    ],
    "edge": [
     "supabase/functions/_shared/crm_ai_entry_engine.ts:78",
-    "supabase/functions/_shared/crm_ai_inbound_dispatch.ts:299",
-    "supabase/functions/_shared/crm_ai_routing.ts:156",
+    "supabase/functions/_shared/crm_ai_inbound_dispatch.ts:325",
+    "supabase/functions/_shared/crm_ai_routing.ts:155",
     "supabase/functions/_shared/uazLeadAvatar.ts:329",
     "supabase/functions/_shared/uazLeadAvatar.ts:361",
     "supabase/functions/_shared/uazLeadAvatar.ts:387",
@@ -6374,7 +7163,7 @@
     "supabase/functions/crm-scheduled-messages-worker/index.ts:106",
     "supabase/functions/crm-send-message/index.ts:342",
     "supabase/functions/crm-uaz-message-action/index.ts:89",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:1053",
+    "supabase/functions/crm-uaz-webhook-receiver/index.ts:841",
     "supabase/functions/lead-form-public/index.ts:105",
     "supabase/functions/lead-form-public/index.ts:55",
     "supabase/functions/send-receipt-whatsapp/index.ts:216",
@@ -6394,16 +7183,15 @@
     "hooks/useMessagesPagination.ts:111",
     "hooks/useMessagesPagination.ts:146",
     "hooks/useMessagesPagination.ts:77",
-    "pages/crm/ConversationsPage.tsx:1181",
-    "pages/crm/ConversationsPage.tsx:1206",
-    "pages/crm/ConversationsPage.tsx:530",
-    "pages/crm/ConversationsPage.tsx:566",
-    "pages/crm/ConversationsPage.tsx:584"
+    "services/crm/conversationsApi.ts:106",
+    "services/crm/conversationsApi.ts:41",
+    "services/crm/conversationsApi.ts:67",
+    "services/crm/conversationsApi.ts:77"
    ],
    "edge": [
-    "supabase/functions/_shared/crm_ai_inbound_dispatch.ts:146",
-    "supabase/functions/_shared/crm_ai_inbound_dispatch.ts:79",
-    "supabase/functions/crm-admin-agent/index.ts:74",
+    "supabase/functions/_shared/crm_ai_inbound_dispatch.ts:149",
+    "supabase/functions/_shared/crm_ai_inbound_dispatch.ts:80",
+    "supabase/functions/crm-admin-agent/index.ts:90",
     "supabase/functions/crm-broadcast-worker/index.ts:226",
     "supabase/functions/crm-conversation-handoff/index.ts:143",
     "supabase/functions/crm-delete-conversation/index.ts:66",
@@ -6415,12 +7203,12 @@
     "supabase/functions/crm-send-message/index.ts:575",
     "supabase/functions/crm-uaz-media-download/index.ts:192",
     "supabase/functions/crm-uaz-media-download/index.ts:63",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:1116",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:368",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:647",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:694",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:970",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:978"
+    "supabase/functions/crm-uaz-webhook-receiver/index.ts:297",
+    "supabase/functions/crm-uaz-webhook-receiver/index.ts:753",
+    "supabase/functions/crm-uaz-webhook-receiver/index.ts:788",
+    "supabase/functions/crm-uaz-webhook-receiver/index.ts:898",
+    "supabase/functions/crm-uaz-webhook-receiver/status_events.ts:141",
+    "supabase/functions/crm-uaz-webhook-receiver/status_events.ts:161"
    ],
    "telas": [
     "/",
@@ -6467,13 +7255,13 @@
    "tipo": "tabela",
    "nome": "customers",
    "front": [
+    "services/data/actions/customerActions.ts:104",
+    "services/data/actions/customerActions.ts:44",
+    "services/data/actions/customerActions.ts:62",
+    "services/data/actions/customerActions.ts:73",
+    "services/data/actions/customerActions.ts:81",
     "services/data/dataLoaders.ts:80",
-    "services/dataContext.tsx:2106",
-    "services/dataContext.tsx:2124",
-    "services/dataContext.tsx:2135",
-    "services/dataContext.tsx:2143",
-    "services/dataContext.tsx:2166",
-    "services/dataContext.tsx:546"
+    "services/dataContext.tsx:529"
    ],
    "edge": [
     "supabase/functions/_shared/admin_agent/operations.ts:220",
@@ -6493,10 +7281,10 @@
    "nome": "debt_payments",
    "front": [
     "services/data/dataLoaders.ts:121",
-    "services/dataContext.tsx:1603",
-    "services/dataContext.tsx:2321",
-    "services/dataContext.tsx:2368",
-    "services/dataContext.tsx:552"
+    "services/dataContext.tsx:1201",
+    "services/dataContext.tsx:1688",
+    "services/dataContext.tsx:1735",
+    "services/dataContext.tsx:535"
    ],
    "edge": [],
    "telas": []
@@ -6506,14 +7294,14 @@
    "nome": "debts",
    "front": [
     "services/data/dataLoaders.ts:118",
-    "services/dataContext.tsx:1569",
-    "services/dataContext.tsx:1670",
-    "services/dataContext.tsx:2196",
-    "services/dataContext.tsx:2285",
-    "services/dataContext.tsx:2340",
-    "services/dataContext.tsx:2378",
-    "services/dataContext.tsx:2747",
-    "services/dataContext.tsx:549"
+    "services/dataContext.tsx:1167",
+    "services/dataContext.tsx:1268",
+    "services/dataContext.tsx:1563",
+    "services/dataContext.tsx:1652",
+    "services/dataContext.tsx:1707",
+    "services/dataContext.tsx:1745",
+    "services/dataContext.tsx:2014",
+    "services/dataContext.tsx:532"
    ],
    "edge": [
     "supabase/functions/_shared/admin_agent/operations.ts:233",
@@ -6528,9 +7316,9 @@
    "nome": "device_catalog",
    "front": [
     "services/careApi.ts:239",
+    "services/data/actions/registryActions.ts:104",
     "services/data/dataLoaders.ts:84",
-    "services/dataContext.tsx:2500",
-    "services/dataContext.tsx:556"
+    "services/dataContext.tsx:539"
    ],
    "edge": [
     "supabase/functions/_shared/admin_agent/operations.ts:598"
@@ -6543,11 +7331,11 @@
    "tipo": "tabela",
    "nome": "finance_categories",
    "front": [
+    "services/data/actions/financialCategoryActions.ts:16",
+    "services/data/actions/financialCategoryActions.ts:31",
+    "services/data/actions/financialCategoryActions.ts:37",
     "services/data/dataLoaders.ts:126",
-    "services/dataContext.tsx:3588",
-    "services/dataContext.tsx:3603",
-    "services/dataContext.tsx:3609",
-    "services/dataContext.tsx:563"
+    "services/dataContext.tsx:546"
    ],
    "edge": [
     "supabase/functions/_shared/admin_agent/operations.ts:575"
@@ -6558,11 +7346,11 @@
    "tipo": "tabela",
    "nome": "lead_state",
    "front": [
-    "pages/crm/ConversationsPage.tsx:644"
+    "services/crm/conversationsApi.ts:50"
    ],
    "edge": [
     "supabase/functions/crm-delete-conversation/index.ts:85",
-    "supabase/functions/crm-leads-api/index.ts:187"
+    "supabase/functions/crm-leads-api/index.ts:125"
    ],
    "telas": [
     "/",
@@ -6574,13 +7362,13 @@
    "tipo": "tabela",
    "nome": "parts_inventory",
    "front": [
+    "services/data/actions/partsActions.ts:101",
+    "services/data/actions/partsActions.ts:121",
+    "services/data/actions/partsActions.ts:156",
+    "services/data/actions/partsActions.ts:171",
+    "services/data/actions/partsActions.ts:210",
     "services/data/dataLoaders.ts:123",
-    "services/dataContext.tsx:2858",
-    "services/dataContext.tsx:2878",
-    "services/dataContext.tsx:2913",
-    "services/dataContext.tsx:2928",
-    "services/dataContext.tsx:2967",
-    "services/dataContext.tsx:557"
+    "services/dataContext.tsx:540"
    ],
    "edge": [],
    "telas": []
@@ -6589,11 +7377,11 @@
    "tipo": "tabela",
    "nome": "payable_debt_payments",
    "front": [
+    "services/data/actions/payablesActions.ts:167",
+    "services/data/actions/payablesActions.ts:210",
     "services/data/dataLoaders.ts:134",
-    "services/dataContext.tsx:1621",
-    "services/dataContext.tsx:3522",
-    "services/dataContext.tsx:3565",
-    "services/dataContext.tsx:571"
+    "services/dataContext.tsx:1219",
+    "services/dataContext.tsx:554"
    ],
    "edge": [],
    "telas": []
@@ -6602,16 +7390,16 @@
    "tipo": "tabela",
    "nome": "payable_debts",
    "front": [
+    "services/data/actions/payablesActions.ts:142",
+    "services/data/actions/payablesActions.ts:157",
+    "services/data/actions/payablesActions.ts:189",
+    "services/data/actions/payablesActions.ts:215",
+    "services/data/actions/payablesActions.ts:87",
     "services/data/dataLoaders.ts:131",
-    "services/dataContext.tsx:1586",
-    "services/dataContext.tsx:1671",
-    "services/dataContext.tsx:2767",
-    "services/dataContext.tsx:3442",
-    "services/dataContext.tsx:3497",
-    "services/dataContext.tsx:3512",
-    "services/dataContext.tsx:3544",
-    "services/dataContext.tsx:3570",
-    "services/dataContext.tsx:568"
+    "services/dataContext.tsx:1184",
+    "services/dataContext.tsx:1269",
+    "services/dataContext.tsx:2034",
+    "services/dataContext.tsx:551"
    ],
    "edge": [
     "supabase/functions/_shared/admin_agent/operations.ts:1014",
@@ -6639,10 +7427,10 @@
    "nome": "push_subscriptions",
    "front": [],
    "edge": [
-    "supabase/functions/push-send/index.ts:723",
-    "supabase/functions/push-send/index.ts:770",
-    "supabase/functions/push-send/index.ts:778",
-    "supabase/functions/push-send/index.ts:789",
+    "supabase/functions/push-send/index.ts:720",
+    "supabase/functions/push-send/index.ts:767",
+    "supabase/functions/push-send/index.ts:775",
+    "supabase/functions/push-send/index.ts:786",
     "supabase/functions/push-subscribe/index.ts:126",
     "supabase/functions/push-subscribe/index.ts:82",
     "supabase/functions/user-account-delete/index.ts:89",
@@ -6654,9 +7442,9 @@
    "tipo": "tabela",
    "nome": "reservation_message_settings",
    "front": [
+    "services/data/actions/settingsActions.ts:84",
     "services/data/dataLoaders.ts:75",
-    "services/dataContext.tsx:1752",
-    "services/dataContext.tsx:541"
+    "services/dataContext.tsx:524"
    ],
    "edge": [],
    "telas": []
@@ -6675,10 +7463,10 @@
    "tipo": "tabela",
    "nome": "sales",
    "front": [
-    "pages/Warranties.tsx:536",
-    "pages/Warranties.tsx:566",
     "services/data/dataLoaders.ts:44",
-    "services/dataContext.tsx:737"
+    "services/dataContext.tsx:720",
+    "services/warrantiesApi.ts:64",
+    "services/warrantiesApi.ts:79"
    ],
    "edge": [
     "supabase/functions/_shared/care/repository.ts:117",
@@ -6695,12 +7483,12 @@
    "tipo": "tabela",
    "nome": "sellers",
    "front": [
-    "pages/crm/AdminAgentPage.tsx:75",
+    "services/crm/adminAgentApi.ts:53",
+    "services/data/actions/registryActions.ts:23",
+    "services/data/actions/registryActions.ts:41",
+    "services/data/actions/registryActions.ts:46",
     "services/data/dataLoaders.ts:81",
-    "services/dataContext.tsx:2419",
-    "services/dataContext.tsx:2437",
-    "services/dataContext.tsx:2442",
-    "services/dataContext.tsx:547"
+    "services/dataContext.tsx:530"
    ],
    "edge": [
     "supabase/functions/_shared/admin_agent/operations.ts:556",
@@ -6728,11 +7516,11 @@
    "tipo": "tabela",
    "nome": "simulator_trade_in_adjustments",
    "front": [
+    "services/data/actions/simulatorActions.ts:102",
+    "services/data/actions/simulatorActions.ts:72",
+    "services/data/actions/simulatorActions.ts:96",
     "services/data/dataLoaders.ts:78",
-    "services/dataContext.tsx:1821",
-    "services/dataContext.tsx:1845",
-    "services/dataContext.tsx:1851",
-    "services/dataContext.tsx:544"
+    "services/dataContext.tsx:527"
    ],
    "edge": [
     "supabase/functions/crm-simulator-quote/index.ts:439"
@@ -6743,11 +7531,11 @@
    "tipo": "tabela",
    "nome": "simulator_trade_in_values",
    "front": [
+    "services/data/actions/simulatorActions.ts:27",
+    "services/data/actions/simulatorActions.ts:50",
+    "services/data/actions/simulatorActions.ts:56",
     "services/data/dataLoaders.ts:77",
-    "services/dataContext.tsx:1776",
-    "services/dataContext.tsx:1799",
-    "services/dataContext.tsx:1805",
-    "services/dataContext.tsx:543"
+    "services/dataContext.tsx:526"
    ],
    "edge": [
     "supabase/functions/crm-simulator-quote/index.ts:438"
@@ -6758,15 +7546,15 @@
    "tipo": "tabela",
    "nome": "stock_items",
    "front": [
+    "services/data/actions/partsActions.ts:225",
+    "services/data/actions/partsActions.ts:70",
     "services/data/dataLoaders.ts:82",
-    "services/dataContext.tsx:1859",
-    "services/dataContext.tsx:1902",
-    "services/dataContext.tsx:1947",
-    "services/dataContext.tsx:2075",
-    "services/dataContext.tsx:2827",
-    "services/dataContext.tsx:2982",
-    "services/dataContext.tsx:3358",
-    "services/dataContext.tsx:554"
+    "services/dataContext.tsx:1310",
+    "services/dataContext.tsx:1353",
+    "services/dataContext.tsx:1398",
+    "services/dataContext.tsx:1526",
+    "services/dataContext.tsx:2321",
+    "services/dataContext.tsx:537"
    ],
    "edge": [
     "supabase/functions/_shared/admin_agent/operations.ts:1125",
@@ -6785,12 +7573,12 @@
    "nome": "stock_reservations",
    "front": [
     "services/data/dataLoaders.ts:83",
-    "services/dataContext.tsx:2022",
-    "services/dataContext.tsx:2589",
-    "services/dataContext.tsx:2594",
-    "services/dataContext.tsx:2595",
-    "services/dataContext.tsx:3359",
-    "services/dataContext.tsx:555"
+    "services/dataContext.tsx:1473",
+    "services/dataContext.tsx:1856",
+    "services/dataContext.tsx:1861",
+    "services/dataContext.tsx:1862",
+    "services/dataContext.tsx:2322",
+    "services/dataContext.tsx:538"
    ],
    "edge": [
     "supabase/functions/_shared/admin_agent/operations.ts:1078",
@@ -6802,11 +7590,11 @@
    "tipo": "tabela",
    "nome": "stores",
    "front": [
+    "services/data/actions/registryActions.ts:55",
+    "services/data/actions/registryActions.ts:69",
+    "services/data/actions/registryActions.ts:78",
     "services/data/dataLoaders.ts:79",
-    "services/dataContext.tsx:2451",
-    "services/dataContext.tsx:2465",
-    "services/dataContext.tsx:2474",
-    "services/dataContext.tsx:545"
+    "services/dataContext.tsx:528"
    ],
    "edge": [],
    "telas": []
@@ -6827,14 +7615,14 @@
    "nome": "transactions",
    "front": [
     "services/data/dataLoaders.ts:24",
-    "services/dataContext.tsx:1649",
-    "services/dataContext.tsx:1669",
-    "services/dataContext.tsx:1977",
-    "services/dataContext.tsx:2227",
-    "services/dataContext.tsx:2300",
-    "services/dataContext.tsx:2522",
-    "services/dataContext.tsx:2640",
-    "services/dataContext.tsx:2669"
+    "services/dataContext.tsx:1247",
+    "services/dataContext.tsx:1267",
+    "services/dataContext.tsx:1428",
+    "services/dataContext.tsx:1594",
+    "services/dataContext.tsx:1667",
+    "services/dataContext.tsx:1789",
+    "services/dataContext.tsx:1907",
+    "services/dataContext.tsx:1936"
    ],
    "edge": [
     "supabase/functions/_shared/admin_agent/operations.ts:1390",
@@ -6847,8 +7635,8 @@
    "nome": "user_access_roles",
    "front": [
     "contexts/AuthContext.tsx:41",
-    "pages/Settings.tsx:372",
-    "pages/crm/ConversationsPage.tsx:478"
+    "services/crm/conversationsApi.ts:31",
+    "services/settingsApi.ts:42"
    ],
    "edge": [
     "supabase/functions/admin-manage-user/index.ts:250",
@@ -6885,7 +7673,7 @@
    "nome": "user_profiles",
    "front": [
     "contexts/AuthContext.tsx:65",
-    "pages/crm/AdminAgentPage.tsx:74"
+    "services/crm/adminAgentApi.ts:52"
    ],
    "edge": [
     "supabase/functions/_shared/admin_agent/identity.ts:38",
@@ -6945,7 +7733,7 @@
    "invocadaPor": [
     "services/adminManageUser.ts:82"
    ],
-   "deploy": "em dia"
+   "deploy": "alterada desde o último deploy"
   },
   {
    "nome": "admin-provision-user",
@@ -6970,7 +7758,7 @@
    "invocadaPor": [
     "services/adminProvision.ts:72"
    ],
-   "deploy": "em dia"
+   "deploy": "alterada desde o último deploy"
   },
   {
    "nome": "care-contract",
@@ -7012,7 +7800,7 @@
     "uazapi.ts"
    ],
    "invocadaPor": [],
-   "deploy": "em dia"
+   "deploy": "alterada desde o último deploy"
   },
   {
    "nome": "care-sign-public",
@@ -7052,7 +7840,7 @@
     "uazapi.ts"
    ],
    "invocadaPor": [],
-   "deploy": "em dia"
+   "deploy": "alterada desde o último deploy"
   },
   {
    "nome": "crm-admin-agent",
@@ -7116,6 +7904,7 @@
     "admin_agent/reports.ts",
     "admin_agent/runner.ts",
     "admin_agent/tools.ts",
+    "best_effort_event_log.ts",
     "crm.ts"
    ],
    "invocadaPor": [],
@@ -7214,8 +8003,8 @@
     "crm.ts"
    ],
    "invocadaPor": [
-    "components/crm/CRMStandaloneApp.tsx:75",
-    "services/crmHandoff.ts:19"
+    "services/crmHandoff.ts:20",
+    "services/crmHandoff.ts:47"
    ],
    "deploy": "alterada desde o último deploy"
   },
@@ -7273,12 +8062,13 @@
    ],
    "hosts": [],
    "shared": [
+    "best_effort_event_log.ts",
     "crm.ts",
     "crm_ai_inbound_dispatch.ts",
     "crm_ai_payload.ts"
    ],
    "invocadaPor": [
-    "pages/crm/ConversationsPage.tsx:1638"
+    "services/crm/conversationsApi.ts:99"
    ],
    "deploy": "alterada desde o último deploy"
   },
@@ -7308,7 +8098,7 @@
     "uazapi.ts"
    ],
    "invocadaPor": [
-    "pages/crm/ConversationsPage.tsx:711"
+    "services/crm/conversationsApi.ts:96"
    ],
    "deploy": "alterada desde o último deploy"
   },
@@ -7366,6 +8156,7 @@
    ],
    "hosts": [],
    "shared": [
+    "best_effort_event_log.ts",
     "crm.ts",
     "crm_ai_entry_engine.ts",
     "crm_ai_inbound_dispatch.ts",
@@ -7410,20 +8201,12 @@
    "rpc": [
     "add_lead_note",
     "bulk_update_leads",
-    "crm_apply_channel_to_conversation",
     "crm_refresh_lead_purchase_metrics",
     "get_lead_custom_values",
     "get_lead_full_data",
     "get_lead_state",
-    "mark_lead_as_customer",
-    "move_crm_lead_stage",
     "record_ai_turn_event",
     "search_leads",
-    "set_lead_custom_field",
-    "transfer_lead_store",
-    "update_lead_basic_data",
-    "update_lead_funnel",
-    "update_lead_memory",
     "upsert_lead_state",
     "upsert_repasse_commerce_state"
    ],
@@ -7525,11 +8308,8 @@
     "uazapi.ts"
    ],
    "invocadaPor": [
-    "pages/crm/ConversationsPage.tsx:962",
-    "pages/crm/ConversationsPage.tsx:973",
-    "pages/crm/ConversationsPage.tsx:1017",
-    "pages/crm/ConversationsPage.tsx:1095",
-    "pages/crm/ConversationsPage.tsx:1241"
+    "services/crm/conversationsApi.ts:89",
+    "services/crm/conversationsApi.ts:93"
    ],
    "deploy": "alterada desde o último deploy"
   },
@@ -7557,7 +8337,7 @@
     "tenant.ts"
    ],
    "invocadaPor": [],
-   "deploy": "em dia"
+   "deploy": "alterada desde o último deploy"
   },
   {
    "nome": "crm-uaz-avatar-refresh",
@@ -7638,8 +8418,8 @@
    ],
    "invocadaPor": [
     "components/crm/AudioMessage.tsx:78",
-    "components/crm/MessageBubble.tsx:410",
-    "components/crm/MessageBubble.tsx:646"
+    "components/crm/MessageBubble.tsx:391",
+    "components/crm/MessageBubble.tsx:627"
    ],
    "deploy": "alterada desde o último deploy"
   },
@@ -7665,9 +8445,7 @@
     "uazapi.ts"
    ],
    "invocadaPor": [
-    "pages/crm/ConversationsPage.tsx:593",
-    "pages/crm/ConversationsPage.tsx:628",
-    "pages/crm/ConversationsPage.tsx:1141"
+    "services/crm/conversationsApi.ts:86"
    ],
    "deploy": "alterada desde o último deploy"
   },
@@ -7703,6 +8481,7 @@
    ],
    "hosts": [],
    "shared": [
+    "best_effort_event_log.ts",
     "crm.ts",
     "crm_ad_context.ts",
     "crm_ai_inbound_dispatch.ts",
@@ -7766,6 +8545,7 @@
    ],
    "hosts": [],
    "shared": [
+    "best_effort_event_log.ts",
     "crm.ts",
     "push_topics.ts"
    ],
@@ -7817,7 +8597,7 @@
     "crm.ts"
    ],
    "invocadaPor": [
-    "services/dataContext.tsx:3201"
+    "services/dataContext.tsx:2164"
    ],
    "deploy": "alterada desde o último deploy"
   },
@@ -7905,8 +8685,6 @@
     "crm.ts"
    ],
    "invocadaPor": [
-    "pages/Settings.tsx:722",
-    "pages/Settings.tsx:751",
     "pages/crm/SettingsPage.tsx:322",
     "pages/crm/SettingsPage.tsx:353"
    ],
@@ -7936,7 +8714,6 @@
     "crm.ts"
    ],
    "invocadaPor": [
-    "pages/Settings.tsx:685",
     "pages/crm/SettingsPage.tsx:275"
    ],
    "deploy": "alterada desde o último deploy"
@@ -7959,7 +8736,7 @@
    "hosts": [],
    "shared": [],
    "invocadaPor": [
-    "pages/Warranties.tsx:226"
+    "services/warrantiesApi.ts:38"
    ],
    "deploy": "alterada desde o último deploy"
   },
@@ -7990,26 +8767,14 @@
    "invocadaPor": [
     "pages/PublicWarranty.tsx:58"
    ],
-   "deploy": "em dia"
+   "deploy": "alterada desde o último deploy"
   }
  ],
  "alertas": [
-  "Acesso a dados direto no componente: `BroadcastModal` (components/marketing/CampaignsTab.tsx:151) chama crm_broadcasts; o padrão do projeto é passar por hook/serviço",
-  "Acesso a dados direto no componente: `CampaignsTab` (components/marketing/CampaignsTab.tsx:369) chama crm_broadcasts, crm_broadcast_recipients, crm_leads; o padrão do projeto é passar por hook/serviço",
   "Acesso a dados direto no componente: `AuthProvider` (contexts/AuthContext.tsx:65) chama user_profiles; o padrão do projeto é passar por hook/serviço",
   "Acesso a dados direto no componente: `PermissionsProvider` (contexts/PermissionsContext.tsx:80) chama app_role_permissions; o padrão do projeto é passar por hook/serviço",
-  "Acesso a dados direto no componente: `CRMChannels` (pages/CRMChannels.tsx:289) chama crm_channels, crm_ai_entry_settings, crm_funnels, crm_funnel_stages; o padrão do projeto é passar por hook/serviço",
-  "Acesso a dados direto no componente: `CRMLeads` (pages/CRMLeads.tsx:161) chama crm_funnel_stages, search_leads, get_lead_full_data, mark_lead_as_customer, move_crm_lead_stage; o padrão do projeto é passar por hook/serviço",
-  "Acesso a dados direto no componente: `Settings` (pages/Settings.tsx:372) chama user_access_roles, app_user_activity_logs; o padrão do projeto é passar por hook/serviço",
-  "Acesso a dados direto no componente: `Warranties` (pages/Warranties.tsx:536) chama sales; o padrão do projeto é passar por hook/serviço",
-  "Acesso a dados direto no componente: `AISettingsPage` (pages/crm/AISettingsPage.tsx:130) chama crm_ai_agent_configs, crm_channels, crm_ai_agent_invocations; o padrão do projeto é passar por hook/serviço",
-  "Acesso a dados direto no componente: `AdminAgentPage` (pages/crm/AdminAgentPage.tsx:73) chama admin_agent_numbers, user_profiles, sellers, admin_agent_audit_log; o padrão do projeto é passar por hook/serviço",
-  "Acesso a dados direto no componente: `AdsPage` (pages/crm/AdsPage.tsx:245) chama get_crm_ads_dashboard; o padrão do projeto é passar por hook/serviço",
-  "Acesso a dados direto no componente: `CashbackPage` (pages/crm/CashbackPage.tsx:27) chama get_cashback_summary; o padrão do projeto é passar por hook/serviço",
   "Acesso a dados direto no componente: `CommentsPage` (pages/crm/CommentsPage.tsx:128) chama crm_instagram_comment_events; o padrão do projeto é passar por hook/serviço",
-  "Acesso a dados direto no componente: `ConversationsPage` (pages/crm/ConversationsPage.tsx:459) chama crm_channels, user_access_roles, crm_conversations, crm_leads, crm_messages, lead_state, ai_turn_events, crm_filter_views, upsert_crm_lead, crm_apply_channel_to_conversation, search_crm_messages; o padrão do projeto é passar por hook/serviço",
-  "Acesso a dados direto no componente: `StatisticsPage` (pages/crm/StatisticsPage.tsx:72) chama get_crm_statistics; o padrão do projeto é passar por hook/serviço",
-  "Acesso a dados direto no componente: `DataProvider` (services/dataContext.tsx:539) chama business_profile, card_fee_settings, reservation_message_settings, crm_ai_entry_settings, simulator_trade_in_values, simulator_trade_in_adjustments, stores, customers, sellers, debts, debt_payments, stock_items, costs, stock_reservations, device_catalog, parts_inventory, cost_history, finance_categories, creditors, payable_debts, payable_debt_payments, sales, transactions, resolve_crm_default_store_id, reserve_stock_item, release_stock_reservation, delete_debt_cascade, transfer_between_accounts, cancel_transaction, remove_stock_item_cost, create_sale_full, update_sale_full, cancel_sale; o padrão do projeto é passar por hook/serviço",
+  "Acesso a dados direto no componente: `DataProvider` (services/dataContext.tsx:522) chama business_profile, card_fee_settings, reservation_message_settings, crm_ai_entry_settings, simulator_trade_in_values, simulator_trade_in_adjustments, stores, customers, sellers, debts, debt_payments, stock_items, costs, stock_reservations, device_catalog, parts_inventory, cost_history, finance_categories, creditors, payable_debts, payable_debt_payments, sales, transactions, reserve_stock_item, release_stock_reservation, delete_debt_cascade, transfer_between_accounts, cancel_transaction, create_sale_full, update_sale_full, cancel_sale; o padrão do projeto é passar por hook/serviço",
   "Tabelas do mapa sem uso no código (front + edge): `admin_agent_pending_actions`, `care_audit_log`, `care_contract_benefits`, `care_contract_inspections`, `care_contract_installments`, `crm_attendance_scripts`, `crm_automation_rules`, `crm_channel_store_links`, `crm_dispatch_runtime`, `crm_follow_up_tracker`, `crm_instagram_media_snapshots`, `crm_lead_custom_field_values`, `crm_lead_stage_history`, `crm_message_templates`, `crm_meta_ads_attributions`, `crm_meta_ads_groups`, `crm_settings`, `crm_uaz_avatar_jobs`, `crm_ui_preferences`, `crm_utm_config`, `tenant_transfers`, `tenants`",
   "Edge functions sem chamada no front (webhook, cron ou outra função?): `care-contract`, `care-sign-public`, `crm-admin-agent`, `crm-ai-agent-test-endpoint`, `crm-ai-inbound`, `crm-broadcast-worker`, `crm-event-publisher`, `crm-instagram-webhook-receiver`, `crm-lead-profile`, `crm-leads-api`, `crm-n8n-api`, `crm-scheduled-messages-worker`, `crm-simulator-quote`, `crm-uaz-avatar-refresh`, `crm-uaz-instance-admin`, `crm-uaz-webhook-receiver`, `lead-form-public`, `push-send`"
  ]

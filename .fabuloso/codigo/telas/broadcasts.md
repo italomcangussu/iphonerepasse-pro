@@ -1,5 +1,5 @@
 # /broadcasts — pages/crm/BroadcastsPage.tsx
-Layout/guardas: ProtectedRoute · CRMStandaloneLayout · CRMRoleGate · Rota declarada em: components/crm/CRMStandaloneApp.tsx
+Layout/guardas: ProtectedRoute · CRMStandaloneLayout · CRMRoleGate · Rota declarada em: pages/crm/CRMStandaloneApp.tsx
 
 ## Árvore de componentes
 - BroadcastsPage — pages/crm/BroadcastsPage.tsx

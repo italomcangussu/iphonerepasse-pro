@@ -1,8 +1,9 @@
 # / — pages/crm/ConversationsPage.tsx
-Layout/guardas: ProtectedRoute · CRMStandaloneLayout · CRMRoleGate · Rota declarada em: components/crm/CRMStandaloneApp.tsx
+Layout/guardas: ProtectedRoute · CRMStandaloneLayout · CRMRoleGate · Rota declarada em: pages/crm/CRMStandaloneApp.tsx
 
 ## Árvore de componentes
 - ConversationsPage — pages/crm/ConversationsPage.tsx
+  - AttachSheet — pages/crm/conversations/AttachSheet.tsx
   - AudioRecorder — components/crm/AudioRecorder.tsx
   - CRMAvatarContent — components/crm/CRMAvatarContent.tsx
   - CRMPageFrame — components/crm/CRMPageFrame.tsx
@@ -18,9 +19,21 @@ Layout/guardas: ProtectedRoute · CRMStandaloneLayout · CRMRoleGate · Rota dec
       - CRMAvatarContent — components/crm/CRMAvatarContent.tsx
     - ConversationListSkeleton — components/crm/ConversationWorkspaceState.tsx
     - ConversationWorkspaceState — components/crm/ConversationWorkspaceState.tsx
-  - MediaViewer — pages/crm/ConversationsPage.tsx
+  - EditMessageModal — pages/crm/conversations/MessageActionModals.tsx
+    - Modal (ui)
+  - ForwardMessageModal — pages/crm/conversations/MessageActionModals.tsx
+    - Modal (ui)
+  - LeadOptionsMenu — pages/crm/conversations/LeadOptionsMenu.tsx
+    - LeadOptionsDropdown — pages/crm/conversations/LeadOptionsMenu.tsx
+    - LeadOptionsSheet — pages/crm/conversations/LeadOptionsMenu.tsx
+  - MediaViewer — pages/crm/conversations/MediaViewer.tsx
   - Modal (ui)
+  - NewConversationModal — pages/crm/conversations/NewConversationModal.tsx
+    - Modal (ui)
   - PermissionRequest — components/pwa/PermissionRequest.tsx
+  - SaveViewModal — pages/crm/conversations/SaveViewModal.tsx
+    - Modal (ui)
+  - ThreadEmptyState — pages/crm/conversations/ThreadEmptyState.tsx
 
 ## Hooks
 - useConversationDrafts — components/crm/useConversationDrafts.ts → —
@@ -35,28 +48,33 @@ Layout/guardas: ProtectedRoute · CRMStandaloneLayout · CRMRoleGate · Rota dec
 - useMessagesPagination — hooks/useMessagesPagination.ts → crm_messages(s) · realtime crm_messages
 - usePermissionState — hooks/usePermissionState.ts → —
 - useTranscriber — hooks/useTranscriber.ts → edge crm-audio-transcribe
+- useConversationFilters — pages/crm/conversations/useConversationFilters.ts → ai_turn_events(s) crm_channels(s) crm_conversations(s,i,u) crm_filter_views(s,i,d) crm_leads(u) crm_messages(s,u) +2 · rpc crm_apply_channel_to_conversation, search_crm_messages, upsert_crm_lead · edge crm-conversation-handoff, crm-delete-conversation, crm-send-message, crm-uaz-message-action · realtime crm_conversations, crm_leads, crm_messages
+- useFiltersCollapsed — pages/crm/conversations/useConversationFilters.ts → —
+- useSaveViewDialog — pages/crm/conversations/useConversationFilters.ts → ai_turn_events(s) crm_channels(s) crm_conversations(s,i,u) crm_filter_views(s,i,d) crm_leads(u) crm_messages(s,u) +2 · rpc crm_apply_channel_to_conversation, search_crm_messages, upsert_crm_lead · edge crm-conversation-handoff, crm-delete-conversation, crm-send-message, crm-uaz-message-action · realtime crm_conversations, crm_leads, crm_messages
+- useSavedFilterViews — pages/crm/conversations/useConversationFilters.ts → ai_turn_events(s) crm_channels(s) crm_conversations(s,i,u) crm_filter_views(s,i,d) crm_leads(u) crm_messages(s,u) +2 · rpc crm_apply_channel_to_conversation, search_crm_messages, upsert_crm_lead · edge crm-conversation-handoff, crm-delete-conversation, crm-send-message, crm-uaz-message-action · realtime crm_conversations, crm_leads, crm_messages
+- useMessageSearch — pages/crm/conversations/useMessageSearch.ts → ai_turn_events(s) crm_channels(s) crm_conversations(s,i,u) crm_filter_views(s,i,d) crm_leads(u) crm_messages(s,u) +2 · rpc crm_apply_channel_to_conversation, search_crm_messages, upsert_crm_lead · edge crm-conversation-handoff, crm-delete-conversation, crm-send-message, crm-uaz-message-action · realtime crm_conversations, crm_leads, crm_messages
+- useNewConversation — pages/crm/conversations/useNewConversation.ts → ai_turn_events(s) crm_channels(s) crm_conversations(s,i,u) crm_filter_views(s,i,d) crm_leads(u) crm_messages(s,u) +2 · rpc crm_apply_channel_to_conversation, search_crm_messages, upsert_crm_lead · edge crm-conversation-handoff, crm-delete-conversation, crm-send-message, crm-uaz-message-action · realtime crm_conversations, crm_leads, crm_messages
 
 ## Dados alcançados
 | Recurso | Operações | Onde |
 |---|---|---|
-| bucket crm-media | upload, getPublicUrl | pages/crm/ConversationsPage.tsx:1087, pages/crm/ConversationsPage.tsx:1091, pages/crm/ConversationsPage.tsx:845, pages/crm/ConversationsPage.tsx:847 |
 | edge crm-audio-transcribe | — | hooks/useTranscriber.ts:41 |
-| edge crm-conversation-handoff | — | pages/crm/ConversationsPage.tsx:1638 |
-| edge crm-delete-conversation | — | pages/crm/ConversationsPage.tsx:711 |
-| edge crm-send-message | — | pages/crm/ConversationsPage.tsx:1017, pages/crm/ConversationsPage.tsx:1095, pages/crm/ConversationsPage.tsx:1241, pages/crm/ConversationsPage.tsx:962, pages/crm/ConversationsPage.tsx:973 |
-| edge crm-uaz-media-download | — | components/crm/AudioMessage.tsx:78, components/crm/MessageBubble.tsx:410, components/crm/MessageBubble.tsx:646 |
-| edge crm-uaz-message-action | — | pages/crm/ConversationsPage.tsx:1141, pages/crm/ConversationsPage.tsx:593, pages/crm/ConversationsPage.tsx:628 |
-| realtime crm_conversations | — | pages/crm/ConversationsPage.tsx:1397 |
-| realtime crm_leads | — | pages/crm/ConversationsPage.tsx:1397 |
-| realtime crm_messages | — | hooks/useMessagesPagination.ts:204, pages/crm/ConversationsPage.tsx:1397 |
-| rpc crm_apply_channel_to_conversation | — | pages/crm/ConversationsPage.tsx:1296 |
-| rpc search_crm_messages | — | pages/crm/ConversationsPage.tsx:1432 |
-| rpc upsert_crm_lead | — | pages/crm/ConversationsPage.tsx:1279 |
-| tabela ai_turn_events | select | pages/crm/ConversationsPage.tsx:649 |
-| tabela crm_channels | select | pages/crm/ConversationsPage.tsx:459, pages/crm/ConversationsPage.tsx:514 |
-| tabela crm_conversations | select, update, insert | pages/crm/ConversationsPage.tsx:1287, pages/crm/ConversationsPage.tsx:1291, pages/crm/ConversationsPage.tsx:1607, pages/crm/ConversationsPage.tsx:514, pages/crm/ConversationsPage.tsx:583 |
-| tabela crm_filter_views | select, insert, delete | pages/crm/ConversationsPage.tsx:738, pages/crm/ConversationsPage.tsx:758, pages/crm/ConversationsPage.tsx:773 |
-| tabela crm_leads | select, update | pages/crm/ConversationsPage.tsx:1611, pages/crm/ConversationsPage.tsx:514 |
-| tabela crm_messages | select, update | hooks/useMessagesPagination.ts:111, hooks/useMessagesPagination.ts:146, hooks/useMessagesPagination.ts:77, pages/crm/ConversationsPage.tsx:1181, pages/crm/ConversationsPage.tsx:1206, pages/crm/ConversationsPage.tsx:530 +2 |
-| tabela lead_state | select | pages/crm/ConversationsPage.tsx:644 |
-| tabela user_access_roles | select | pages/crm/ConversationsPage.tsx:478 |
+| edge crm-conversation-handoff | — | services/crm/conversationsApi.ts:99 |
+| edge crm-delete-conversation | — | services/crm/conversationsApi.ts:96 |
+| edge crm-send-message | — | services/crm/conversationsApi.ts:89, services/crm/conversationsApi.ts:93 |
+| edge crm-uaz-media-download | — | components/crm/AudioMessage.tsx:78, components/crm/MessageBubble.tsx:391, components/crm/MessageBubble.tsx:627 |
+| edge crm-uaz-message-action | — | services/crm/conversationsApi.ts:86 |
+| realtime crm_conversations | — | services/crm/conversationsApi.ts:194 |
+| realtime crm_leads | — | services/crm/conversationsApi.ts:194 |
+| realtime crm_messages | — | hooks/useMessagesPagination.ts:204, services/crm/conversationsApi.ts:194 |
+| rpc crm_apply_channel_to_conversation | — | services/crm/conversationsApi.ts:169 |
+| rpc search_crm_messages | — | services/crm/conversationsApi.ts:115 |
+| rpc upsert_crm_lead | — | services/crm/conversationsApi.ts:147 |
+| tabela ai_turn_events | select | services/crm/conversationsApi.ts:55 |
+| tabela crm_channels | select | services/crm/conversationsApi.ts:28 |
+| tabela crm_conversations | select, update, insert | services/crm/conversationsApi.ts:120, services/crm/conversationsApi.ts:154, services/crm/conversationsApi.ts:166, services/crm/conversationsApi.ts:34, services/crm/conversationsApi.ts:76 |
+| tabela crm_filter_views | select, insert, delete | services/crm/conversationsApi.ts:174, services/crm/conversationsApi.ts:179, services/crm/conversationsApi.ts:182 |
+| tabela crm_leads | update | services/crm/conversationsApi.ts:124 |
+| tabela crm_messages | select, update | hooks/useMessagesPagination.ts:111, hooks/useMessagesPagination.ts:146, hooks/useMessagesPagination.ts:77, services/crm/conversationsApi.ts:106, services/crm/conversationsApi.ts:41, services/crm/conversationsApi.ts:67 +1 |
+| tabela lead_state | select | services/crm/conversationsApi.ts:50 |
+| tabela user_access_roles | select | services/crm/conversationsApi.ts:31 |

@@ -1,5 +1,5 @@
 # /legacy — pages/crm/LegacyRedirectPage.tsx
-Layout/guardas: — · Rota declarada em: components/crm/CRMStandaloneApp.tsx
+Layout/guardas: — · Rota declarada em: pages/crm/CRMStandaloneApp.tsx
 
 ## Árvore de componentes
 - LegacyRedirectPage — pages/crm/LegacyRedirectPage.tsx

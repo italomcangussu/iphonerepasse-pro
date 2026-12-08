@@ -1,5 +1,5 @@
 # /statistics — pages/crm/StatisticsPage.tsx
-Layout/guardas: ProtectedRoute · CRMStandaloneLayout · CRMRoleGate · Rota declarada em: components/crm/CRMStandaloneApp.tsx
+Layout/guardas: ProtectedRoute · CRMStandaloneLayout · CRMRoleGate · Rota declarada em: pages/crm/CRMStandaloneApp.tsx
 
 ## Árvore de componentes
 - StatisticsPage — pages/crm/StatisticsPage.tsx
@@ -15,4 +15,4 @@ Layout/guardas: ProtectedRoute · CRMStandaloneLayout · CRMRoleGate · Rota dec
 ## Dados alcançados
 | Recurso | Operações | Onde |
 |---|---|---|
-| rpc get_crm_statistics | — | pages/crm/StatisticsPage.tsx:72 |
+| rpc get_crm_statistics | — | services/crm/statisticsApi.ts:16 |

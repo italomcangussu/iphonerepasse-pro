@@ -33,6 +33,6 @@ Layout/guardas: ProtectedLayout · ProtectedRoute · Rota declarada em: App.tsx
 ## Dados alcançados
 | Recurso | Operações | Onde |
 |---|---|---|
-| tabela crm_broadcast_recipients | select | components/marketing/CampaignsTab.tsx:377 |
-| tabela crm_broadcasts | select, insert | components/marketing/CampaignsTab.tsx:151, components/marketing/CampaignsTab.tsx:369 |
-| tabela crm_leads | select | components/marketing/CampaignsTab.tsx:384 |
+| tabela crm_broadcast_recipients | select | services/crm/campaignsApi.ts:28 |
+| tabela crm_broadcasts | select, insert | services/crm/campaignsApi.ts:20, services/crm/campaignsApi.ts:52 |
+| tabela crm_leads | select | services/crm/campaignsApi.ts:35 |

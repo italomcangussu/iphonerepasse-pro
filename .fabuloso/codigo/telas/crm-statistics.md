@@ -15,4 +15,4 @@ Layout/guardas: ProtectedLayout · Rota declarada em: App.tsx
 ## Dados alcançados
 | Recurso | Operações | Onde |
 |---|---|---|
-| rpc get_crm_statistics | — | pages/crm/StatisticsPage.tsx:72 |
+| rpc get_crm_statistics | — | services/crm/statisticsApi.ts:16 |

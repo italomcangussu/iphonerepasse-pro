@@ -1,15 +1,15 @@
 {
   "versao": 1,
-  "entrada": "v1-c6f15829aee0",
-  "fontes": 446,
+  "entrada": "v1-f2ace9ba0c33",
+  "fontes": 551,
   "rotas": 68,
-  "componentes": 393,
-  "hooks": 67,
+  "componentes": 509,
+  "hooks": 89,
   "contexts": 7,
   "stores": 0,
   "tabelas": 67,
-  "rpcs": 83,
+  "rpcs": 80,
   "edgeInvocadas": 17,
   "edgeFunctions": 35,
-  "alertas": 18
+  "alertas": 6
 }

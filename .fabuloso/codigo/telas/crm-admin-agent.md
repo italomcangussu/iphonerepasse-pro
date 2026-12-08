@@ -3,6 +3,9 @@ Layout/guardas: ProtectedLayout · ProtectedRoute · Rota declarada em: App.tsx
 
 ## Árvore de componentes
 - AdminAgentPage — pages/crm/AdminAgentPage.tsx
+  - AdminAgentAuditList — pages/crm/AdminAgentPage.tsx
+  - AdminAgentInfoBanner — pages/crm/AdminAgentPage.tsx
+  - AdminNumberList — pages/crm/AdminAgentPage.tsx
   - CRMPageFrame — components/crm/CRMPageFrame.tsx
 
 ## Hooks
@@ -14,7 +17,7 @@ Layout/guardas: ProtectedLayout · ProtectedRoute · Rota declarada em: App.tsx
 ## Dados alcançados
 | Recurso | Operações | Onde |
 |---|---|---|
-| tabela admin_agent_audit_log | select | pages/crm/AdminAgentPage.tsx:76 |
-| tabela admin_agent_numbers | select, insert, update, delete | pages/crm/AdminAgentPage.tsx:111, pages/crm/AdminAgentPage.tsx:136, pages/crm/AdminAgentPage.tsx:153, pages/crm/AdminAgentPage.tsx:73 |
-| tabela sellers | select | pages/crm/AdminAgentPage.tsx:75 |
-| tabela user_profiles | select | pages/crm/AdminAgentPage.tsx:74 |
+| tabela admin_agent_audit_log | select | services/crm/adminAgentApi.ts:54 |
+| tabela admin_agent_numbers | select, insert, update, delete | services/crm/adminAgentApi.ts:51, services/crm/adminAgentApi.ts:74, services/crm/adminAgentApi.ts:85, services/crm/adminAgentApi.ts:92 |
+| tabela sellers | select | services/crm/adminAgentApi.ts:53 |
+| tabela user_profiles | select | services/crm/adminAgentApi.ts:52 |

@@ -15,4 +15,4 @@ Layout/guardas: ProtectedLayout · ProtectedRoute · Rota declarada em: App.tsx
 ## Dados alcançados
 | Recurso | Operações | Onde |
 |---|---|---|
-| rpc get_cashback_summary | — | pages/crm/CashbackPage.tsx:27 |
+| rpc get_cashback_summary | — | services/crm/cashbackApi.ts:15 |

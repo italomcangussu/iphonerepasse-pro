@@ -15,4 +15,4 @@ Layout/guardas: ProtectedLayout · Rota declarada em: App.tsx
 ## Dados alcançados
 | Recurso | Operações | Onde |
 |---|---|---|
-| rpc get_crm_ads_dashboard | — | pages/crm/AdsPage.tsx:245 |
+| rpc get_crm_ads_dashboard | — | services/crm/adsApi.ts:77 |

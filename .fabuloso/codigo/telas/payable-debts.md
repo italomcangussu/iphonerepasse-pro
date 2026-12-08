@@ -20,5 +20,5 @@ Layout/guardas: ProtectedLayout · ProtectedRoute · Rota declarada em: App.tsx
 ## Dados alcançados
 | Recurso | Operações | Onde |
 |---|---|---|
-| bucket payable-debt-receipts | upload, remove, createSignedUrl | pages/PayableDebts.tsx:274, pages/PayableDebts.tsx:304, pages/PayableDebts.tsx:316, pages/PayableDebts.tsx:326 |
+| bucket payable-debt-receipts | upload, remove, createSignedUrl | pages/PayableDebts.tsx:275, pages/PayableDebts.tsx:306, pages/PayableDebts.tsx:319, pages/PayableDebts.tsx:329 |
 | tabela app_user_activity_logs | insert | services/telemetry.ts:72 |

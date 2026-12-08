@@ -1,5 +1,5 @@
 # /cashback — pages/crm/CashbackPage.tsx
-Layout/guardas: ProtectedRoute · CRMStandaloneLayout · CRMRoleGate · Rota declarada em: components/crm/CRMStandaloneApp.tsx
+Layout/guardas: ProtectedRoute · CRMStandaloneLayout · CRMRoleGate · Rota declarada em: pages/crm/CRMStandaloneApp.tsx
 
 ## Árvore de componentes
 - CashbackPage — pages/crm/CashbackPage.tsx
@@ -15,4 +15,4 @@ Layout/guardas: ProtectedRoute · CRMStandaloneLayout · CRMRoleGate · Rota dec
 ## Dados alcançados
 | Recurso | Operações | Onde |
 |---|---|---|
-| rpc get_cashback_summary | — | pages/crm/CashbackPage.tsx:27 |
+| rpc get_cashback_summary | — | services/crm/cashbackApi.ts:15 |
