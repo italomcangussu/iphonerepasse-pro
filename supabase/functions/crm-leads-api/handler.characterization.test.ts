@@ -498,6 +498,42 @@ Deno.test("record_ai_turn_event requires lead, turn and action, and a valid dura
   });
 });
 
+Deno.test("snake_case wins over camelCase, and event_action over next_action", async () => {
+  await withApi(baseOptions(), async (fake) => {
+    await send(post({
+      action: "record_ai_turn_event",
+      payload: {
+        lead_id: "lead-snake", leadId: "lead-camel",
+        turn_id: "t-snake", turnId: "t-camel",
+        eventAction: "camel-action", next_action: "next-snake", nextAction: "next-camel",
+        conversation_id: "c-snake", conversationId: "c-camel",
+        stage_timings: { a: 1 }, stageTimings: { b: 2 },
+      },
+    }));
+    await send(post({ action: "record_ai_turn_event", payload: { lead_id: "l", turn_id: "t", next_action: "next-snake", nextAction: "next-camel" } }));
+    await send(post({
+      action: "upsert_commerce_state",
+      payload: {
+        lead_id: "lead-1",
+        commerce_state: { s: 1 }, commerceState: { s: 2 },
+        tradein_assessment: { t: 1 }, tradeinAssessment: { t: 2 },
+        quote_versions: [1], quoteVersions: [2],
+      },
+    }));
+    const [first, second] = rpcArgs(fake, "record_ai_turn_event") as Record<string, unknown>[];
+    assertEquals(first.p_lead_id, "lead-snake");
+    assertEquals(first.p_turn_id, "t-snake");
+    assertEquals(first.p_action, "camel-action");
+    assertEquals(first.p_conversation_id, "c-snake");
+    assertEquals(first.p_stage_timings, { a: 1 });
+    assertEquals(second.p_action, "next-snake");
+    const [commerce] = rpcArgs(fake, "upsert_repasse_commerce_state") as Record<string, unknown>[];
+    assertEquals(commerce.p_state, { s: 1 });
+    assertEquals(commerce.p_tradein, { t: 1 });
+    assertEquals(commerce.p_quotes, [1]);
+  });
+});
+
 Deno.test("a failed turn event answers 500 ai_turn_event_failed", async () => {
   await withApi(baseOptions({ rpc: { record_ai_turn_event: rpcFailure("boom") } }), async () => {
     const { status, body } = await send(post({ action: "record_ai_turn_event", payload: { lead_id: "l", turn_id: "t", event_action: "a" } }));
