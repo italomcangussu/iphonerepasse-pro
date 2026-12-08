@@ -212,8 +212,8 @@ const CRMChannels: React.FC = () => {
     }
   };
 
-  const callUazAction = (action: UazAction, channelId: string) =>
-    invokeUazInstanceAdmin(action, channelId, formData.uazInstanceName);
+  const callUazAction = (action: UazAction, channelId: string, instanceName = formData.uazInstanceName) =>
+    invokeUazInstanceAdmin(action, channelId, instanceName);
 
   const stopPolling = () => {
     pollChannelRef.current = '';
@@ -304,7 +304,8 @@ const CRMChannels: React.FC = () => {
 
   const openEditModal = (channel: CRMChannel) => {
     setIsEditing(true);
-    setFormData(channelToForm(channel));
+    const openedForm = channelToForm(channel);
+    setFormData(openedForm);
     setUazSnapshot(null);
     setConnMessage(null);
     openModal();
@@ -312,7 +313,8 @@ const CRMChannels: React.FC = () => {
     // Fetch a fresh connection snapshot on open so the badge/QR reflect reality,
     // not just the last persisted status.
     if (channel.provider === 'uazapi' && (channel.uazInstanceToken || channel.apiKey)) {
-      void callUazAction('status_instance', channel.id)
+      // Usa o formulário recém-montado: o estado `formData` ainda é o do canal anterior.
+      void callUazAction('status_instance', channel.id, openedForm.uazInstanceName)
         .then((data) => {
           const snap = (data?.snapshot as UazInstanceSnapshot | undefined) ?? null;
           if (snap) setUazSnapshot(snap);
