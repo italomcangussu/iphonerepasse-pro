@@ -384,12 +384,12 @@ describe('DataProvider sellers, stores and catalog actions (characterization)', 
     expect(data().sellers.map((seller) => seller.id)).toEqual(['sel-new']);
   });
 
-  it('CURRENT BEHAVIOR: addSeller and updateSeller swallow write errors silently', async () => {
+  it('throws when adding or updating a seller fails, keeping local state untouched', async () => {
     await renderLoaded();
     state.failures['sellers:insert'] = { message: 'dup' };
     state.failures['sellers:update'] = { message: 'denied' };
-    await run(() => data().addSeller({ id: 'x', name: 'X', email: '', totalSales: 0 } as never));
-    await run(() => data().updateSeller('sel-1', { name: 'Outro' }));
+    await expect(run(() => data().addSeller({ id: 'x', name: 'X', email: '', totalSales: 0 } as never))).rejects.toEqual({ message: 'dup' });
+    await expect(run(() => data().updateSeller('sel-1', { name: 'Outro' }))).rejects.toEqual({ message: 'denied' });
     expect(data().sellers.map((seller) => seller.name)).toEqual(['Ana']);
   });
 
