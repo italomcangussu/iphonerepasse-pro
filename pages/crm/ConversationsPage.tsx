@@ -29,7 +29,6 @@ import ConversationContextPanel from "../../components/crm/ConversationContextPa
 import CRMAvatarContent from "../../components/crm/CRMAvatarContent";
 import PermissionRequest from "../../components/pwa/PermissionRequest";
 import { usePermissionState } from "../../hooks/usePermissionState";
-import { normalizePhone } from "../../lib/phone";
 import {
   normalizeAICommerceSnapshot,
   type AICommerceSnapshot,
@@ -49,7 +48,6 @@ import {
   getConversationAvatarUrl,
   getLeadDisplay,
   getProviderDotClass,
-  getProviderLabel,
   getProviderShortLabel,
   getStatusMeta,
   isGroupConversation,
@@ -83,7 +81,6 @@ import {
   getFileExtension,
   isPreviewableAttachment,
   resolveAudioFormat,
-  toUazTalkId,
 } from "./conversations/attachmentRules";
 import MediaViewer, { type MediaViewerState } from "./conversations/MediaViewer";
 import { renderSearchSnippet } from "./conversations/searchSnippet";
@@ -93,10 +90,10 @@ import ThreadEmptyState from "./conversations/ThreadEmptyState";
 import { useMessageSearch } from "./conversations/useMessageSearch";
 import { useConversationFilters } from "./conversations/useConversationFilters";
 import SaveViewModal from "./conversations/SaveViewModal";
+import { useNewConversation } from "./conversations/useNewConversation";
+import NewConversationModal from "./conversations/NewConversationModal";
 
 type ComposerAttachment = { id: string; file: File; previewUrl: string | null };
-
-type NewConversationForm = { name: string; phone: string; email: string; channelId: string };
 
 type ReplyingTo = { id: string; provider_message_id?: string | null; content: string | null; direction: string; sender_type: string } | null;
 
@@ -128,8 +125,6 @@ const ConversationsPage: React.FC = () => {
   const [conversationLoadError, setConversationLoadError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const { isOpen: isNewConversationOpen, open: openNewConversation, close: closeNewConversation } = useDisclosure();
-  const [isCreatingConversation, setIsCreatingConversation] = useState(false);
   const [isLeadInfoOpen, setIsLeadInfoOpen] = useState(false);
   const [isLeadOptionsOpen, setIsLeadOptionsOpen] = useState(false);
   const [isDeletingLead, setIsDeletingLead] = useState(false);
@@ -189,9 +184,6 @@ const ConversationsPage: React.FC = () => {
   // ── full-text search (US-010)
   const { searchMode, setSearchMode, messageSearchResults, setMessageSearchResults, searchingMessages } = useMessageSearch(conversations, search);
 
-  // ── new conversation form
-  const [newConversationForm, setNewConversationForm] = useState<NewConversationForm>({ name: "", phone: "", email: "", channelId: "" });
-
   // ── refs
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
@@ -238,7 +230,6 @@ const ConversationsPage: React.FC = () => {
   // ── derived
   const selectedConversation = useMemo(() => conversations.find((c) => c.id === selectedConversationId) || null, [conversations, selectedConversationId]);
   const activeChannels = useMemo(() => channels.filter((c) => c.is_active !== false), [channels]);
-  const normalizedNewConversationPhone = useMemo(() => normalizePhone(newConversationForm.phone), [newConversationForm.phone]);
   const forwardableConversations = useMemo(() => conversations.filter((c) => c.id !== forwardingMessage?.conversation_id), [conversations, forwardingMessage?.conversation_id]);
 
   // O(1) lookup por id — evita conversations.find() em O(n) dentro do .map() de busca.
@@ -948,50 +939,16 @@ const ConversationsPage: React.FC = () => {
   }, [conversations, forwardTargetConversationId, forwardingMessage, loadConversations, reloadMessages, selectedConversationId, toast]);
 
   // ── new conversation
-  const openNewConversationModal = useCallback(() => {
-    const preferred = activeChannels.find((c) => c.provider === "uazapi") || activeChannels[0] || channels[0];
-    setNewConversationForm({ name: "", phone: "", email: "", channelId: preferred?.id || "" });
-    openNewConversation();
-  }, [activeChannels, channels]);
+  const onNewConversationReady = useCallback(async (conversationId: string) => {
+    await loadConversations({ showLoader: false, silent: true });
+    setSelectedConversationId(conversationId);
+  }, [loadConversations]);
 
-  const createNewConversation = useCallback(async () => {
-    const channel = channels.find((c) => c.id === newConversationForm.channelId);
-    const normalizedPhone = normalizePhone(newConversationForm.phone);
-    if (!channel) { toast.error("Selecione um canal."); return; }
-    if (!normalizedPhone) { toast.error("Informe um telefone válido."); return; }
-    setIsCreatingConversation(true);
-    try {
-      const leadId = await conversationsApi.upsertManualLead({
-        storeId: channel.store_id,
-        phone: normalizedPhone,
-        name: newConversationForm.name.trim() || normalizedPhone,
-        channelId: channel.id,
-        email: newConversationForm.email.trim() || null,
-      });
-      const resolvedLeadId = String(leadId || "").trim();
-      if (!resolvedLeadId) throw new Error("Falha ao resolver o lead.");
-
-      const existing = await conversationsApi.findConversationByLead(channel.store_id, resolvedLeadId);
-
-      let conversationId = String(existing?.id || "");
-      if (!conversationId) {
-        const created = await conversationsApi.insertConversation({ store_id: channel.store_id, lead_id: resolvedLeadId, channel_id: channel.id, talk_id: toUazTalkId(normalizedPhone, channel.provider), status: "open", ai_enabled: true });
-        conversationId = String(created?.id || "");
-      }
-      if (!conversationId) throw new Error("Falha ao criar a conversa.");
-
-      await conversationsApi.applyChannelToConversation(conversationId, channel.id);
-      closeNewConversation();
-      setNewConversationForm({ name: "", phone: "", email: "", channelId: "" });
-      await loadConversations({ showLoader: false, silent: true });
-      setSelectedConversationId(conversationId);
-      toast.success(existing ? "Conversa localizada." : "Conversa criada.");
-    } catch (error: unknown) {
-      toast.error((error as Error)?.message || "Falha ao criar conversa.");
-    } finally {
-      setIsCreatingConversation(false);
-    }
-  }, [channels, loadConversations, newConversationForm, toast]);
+  const {
+    isNewConversationOpen, closeNewConversation, openNewConversationModal,
+    isCreatingConversation, createNewConversation,
+    newConversationForm, setNewConversationForm, normalizedNewConversationPhone,
+  } = useNewConversation({ channels, activeChannels, onReady: onNewConversationReady, toast });
 
   // ── effects
   useEffect(() => { isMobileViewportRef.current = isMobileViewport; }, [isMobileViewport]);
@@ -1250,16 +1207,6 @@ const ConversationsPage: React.FC = () => {
       setHandoffLoading(null);
     }
   }, [loadConversations, selectedConversation, selectedHasAIWebhook, toast]);
-
-  const newConversationFooter = (
-    <div className="flex justify-end gap-2">
-      <button type="button" className="crm-btn crm-btn-secondary" onClick={() => closeNewConversation()} disabled={isCreatingConversation}>Cancelar</button>
-      <button type="button" className="crm-btn crm-btn-primary" onClick={() => void createNewConversation()} disabled={isCreatingConversation || !newConversationForm.channelId || !normalizedNewConversationPhone}>
-        <Plus size={16} />
-        {isCreatingConversation ? "Criando" : "Criar conversa"}
-      </button>
-    </div>
-  );
 
   const editMessageFooter = (
     <div className="flex justify-end gap-2">
@@ -1672,30 +1619,16 @@ const ConversationsPage: React.FC = () => {
         )}
       </Modal>
 
-      <Modal open={isNewConversationOpen} onClose={() => closeNewConversation()} title="Nova conversa" size="md" footer={newConversationFooter} initialFocusSelector="#new-conversation-lead-name">
-        <div className="space-y-4">
-          <label className="block">
-            <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">Nome do lead</span>
-            <input id="new-conversation-lead-name" className="crm-input w-full" value={newConversationForm.name} onChange={(e) => setNewConversationForm((p) => ({ ...p, name: e.target.value }))} placeholder="Nome do contato" />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">Telefone</span>
-            <input className="crm-input w-full" value={newConversationForm.phone} onChange={(e) => setNewConversationForm((p) => ({ ...p, phone: e.target.value }))} placeholder="(85) 99999-0000" inputMode="tel" />
-            {normalizedNewConversationPhone && <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">Envio UAZAPI: {normalizedNewConversationPhone}</span>}
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">E-mail</span>
-            <input className="crm-input w-full" value={newConversationForm.email} onChange={(e) => setNewConversationForm((p) => ({ ...p, email: e.target.value }))} placeholder="email@exemplo.com" type="email" />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">Canal</span>
-            <select className="crm-input w-full" value={newConversationForm.channelId} onChange={(e) => setNewConversationForm((p) => ({ ...p, channelId: e.target.value }))}>
-              <option value="">Selecione um canal</option>
-              {activeChannels.map((c) => <option key={c.id} value={c.id}>{c.name || c.id} · {getProviderLabel(c.provider)}</option>)}
-            </select>
-          </label>
-        </div>
-      </Modal>
+      <NewConversationModal
+        open={isNewConversationOpen}
+        onClose={() => closeNewConversation()}
+        onCreate={() => void createNewConversation()}
+        creating={isCreatingConversation}
+        form={newConversationForm}
+        setForm={setNewConversationForm}
+        normalizedPhone={normalizedNewConversationPhone}
+        activeChannels={activeChannels}
+      />
 
       <Modal open={Boolean(editingMessage)} onClose={() => { if (!runningMessageAction) { setEditingMessage(null); setEditingMessageText(""); } }} title="Editar mensagem" size="md" footer={editMessageFooter} initialFocusSelector="#crm-edit-message-text">
         <label className="block">
