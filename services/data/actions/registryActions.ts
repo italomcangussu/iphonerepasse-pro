@@ -28,7 +28,11 @@ export const createRegistryActions = ({
           store_id: seller.storeId || null,
           total_sales: seller.totalSales
       }).select().single();
-      if(!error && data) setSellers(prev => [...prev, mapSellers([data])[0]]);
+      if (error) {
+        console.error('Error adding seller:', error);
+        throw error;
+      }
+      if (data) setSellers(prev => [...prev, mapSellers([data])[0]]);
   };
 
   const updateSeller = async (id: string, updates: Partial<Seller>) => {
@@ -39,7 +43,11 @@ export const createRegistryActions = ({
       if(updates.storeId !== undefined) dbUpdates.store_id = updates.storeId || null;
       if(updates.totalSales !== undefined) dbUpdates.total_sales = updates.totalSales;
       const { error } = await client.from('sellers').update(dbUpdates).eq('id', id);
-      if(!error) setSellers(prev => prev.map(s => s.id === id ? { ...s, ...updates } : s));
+      if (error) {
+        console.error('Error updating seller:', error);
+        throw error;
+      }
+      setSellers(prev => prev.map(s => s.id === id ? { ...s, ...updates } : s));
   };
 
   const removeSeller = async (id: string) => {

@@ -71,7 +71,8 @@ export const createCustomerActions = ({ client, customers, setCustomers }: Custo
 
   const removeCustomer = async (id: string) => {
       const { error } = await client.from('customers').delete().eq('id', id);
-      if(!error) setCustomers(prev => prev.filter(c => c.id !== id));
+      if (error) throw error;
+      setCustomers(prev => prev.filter(c => c.id !== id));
   };
 
   const findOrCreateCustomer = async (input: Partial<Customer> & { name: string }): Promise<Customer> => {
