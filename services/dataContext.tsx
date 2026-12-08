@@ -54,6 +54,8 @@ import {
   upsertManyById
 } from './data/realtime/realtimeState';
 import { useDataRealtime } from './data/useDataRealtime';
+import { createSettingsActions } from './data/actions/settingsActions';
+import { createSimulatorActions } from './data/actions/simulatorActions';
 import {
   mapCostHistory,
   mapCreditor,
@@ -1300,169 +1302,22 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // --- Actions ---
 
-  const updateBusinessProfile = async (profile: BusinessProfile) => {
-    // Upsert
-    const { error } = await supabase.from('business_profile').upsert({
-        id: '1', // singleton
-        name: profile.name, cnpj: profile.cnpj, phone: profile.phone, email: profile.email, address: profile.address, instagram: profile.instagram, logo_url: profile.logoUrl, primary_color: profile.primaryColor
-    });
-    if (error) {
-        console.error('Error updating business profile:', error);
-        throw error;
-    }
+  const { updateBusinessProfile, updateCardFeeSettings, updateReservationMessageSettings } = createSettingsActions({
+    client: supabase,
+    stores,
+    setBusinessProfile,
+    setCardFeeSettings,
+    setReservationMessageSettings
+  });
 
-    const storeId = profile.storeId
-      || stores[0]?.id
-      || String((await supabase.rpc('resolve_crm_default_store_id')).data || '').trim();
-
-    if (storeId) {
-      const { error: aiSettingsError } = await supabase
-        .from('crm_ai_entry_settings')
-        .upsert({
-          store_id: storeId,
-          business_hours: normalizeBusinessHours(profile.businessHours),
-          special_business_hours: normalizeSpecialBusinessHours(profile.specialBusinessHours),
-          updated_at: new Date().toISOString(),
-        });
-
-      if (aiSettingsError) {
-        console.error('Error updating business hours:', aiSettingsError);
-        throw aiSettingsError;
-      }
-    }
-
-    setBusinessProfile({
-      ...profile,
-      storeId,
-      businessHours: normalizeBusinessHours(profile.businessHours),
-      specialBusinessHours: normalizeSpecialBusinessHours(profile.specialBusinessHours),
-    });
-  };
-
-  const updateCardFeeSettings = async (settings: CardFeeSettings): Promise<void> => {
-    const normalized = normalizeCardFeeSettings(settings);
-    const { error } = await supabase
-      .from('card_fee_settings')
-      .upsert({
-        id: 'default',
-        visa_master_rates: normalized.visaMasterRates,
-        other_rates: normalized.otherRates,
-        debit_rate: normalized.debitRate
-      });
-
-    if (error) throw error;
-    setCardFeeSettings(normalized);
-  };
-
-  const updateReservationMessageSettings = async (
-    settings: ReservationMessageSettings
-  ): Promise<void> => {
-    const template = String(settings.template ?? '').trim();
-    if (!template) throw new Error('Informe o texto da mensagem automática da reserva.');
-
-    const { data, error } = await supabase
-      .from('reservation_message_settings')
-      .upsert({
-        id: 'default',
-        template,
-        send_by_default: settings.sendByDefault !== false
-      })
-      .select('*')
-      .single();
-
-    if (error) throw error;
-    setReservationMessageSettings(mapReservationMessageSettings(data));
-  };
-
-  const upsertSimulatorTradeInValue = async (
-    value: Partial<SimulatorTradeInValue> & Pick<SimulatorTradeInValue, 'model' | 'capacity' | 'baseValue'>
-  ): Promise<void> => {
-    const payload = {
-      ...(value.id ? { id: value.id } : {}),
-      model: value.model,
-      capacity: value.capacity,
-      base_value: value.baseValue,
-      is_active: value.isActive ?? true
-    };
-    const { data, error } = await supabase
-      .from('simulator_trade_in_values')
-      .upsert(payload)
-      .select('*')
-      .single();
-    if (error) throw error;
-    const mapped = mapSimulatorTradeInValue(data || payload);
-    setSimulatorTradeInValues((prev) => (
-      prev.some((item) => item.id === mapped.id)
-        ? prev.map((item) => (item.id === mapped.id ? mapped : item))
-        : [...prev, mapped]
-    ));
-  };
-
-  const updateSimulatorTradeInValue = async (
-    id: string,
-    updates: Partial<Omit<SimulatorTradeInValue, 'id' | 'createdAt' | 'updatedAt'>>
-  ): Promise<void> => {
-    const payload: Record<string, unknown> = {};
-    if (updates.model !== undefined) payload.model = updates.model;
-    if (updates.capacity !== undefined) payload.capacity = updates.capacity;
-    if (updates.baseValue !== undefined) payload.base_value = updates.baseValue;
-    if (updates.isActive !== undefined) payload.is_active = updates.isActive;
-    const { error } = await supabase.from('simulator_trade_in_values').update(payload).eq('id', id);
-    if (error) throw error;
-    setSimulatorTradeInValues((prev) => prev.map((item) => (item.id === id ? { ...item, ...updates } : item)));
-  };
-
-  const removeSimulatorTradeInValue = async (id: string): Promise<void> => {
-    const { error } = await supabase.from('simulator_trade_in_values').delete().eq('id', id);
-    if (error) throw error;
-    setSimulatorTradeInValues((prev) => prev.filter((item) => item.id !== id));
-  };
-
-  const upsertSimulatorTradeInAdjustment = async (
-    adjustment: Partial<SimulatorTradeInAdjustment> & Pick<SimulatorTradeInAdjustment, 'label' | 'amountDelta'>
-  ): Promise<void> => {
-    const payload = {
-      ...(adjustment.id ? { id: adjustment.id } : {}),
-      label: adjustment.label,
-      model: adjustment.model || null,
-      capacity: adjustment.capacity || null,
-      amount_delta: adjustment.amountDelta,
-      is_active: adjustment.isActive ?? true
-    };
-    const { data, error } = await supabase
-      .from('simulator_trade_in_adjustments')
-      .upsert(payload)
-      .select('*')
-      .single();
-    if (error) throw error;
-    const mapped = mapSimulatorTradeInAdjustment(data || payload);
-    setSimulatorTradeInAdjustments((prev) => (
-      prev.some((item) => item.id === mapped.id)
-        ? prev.map((item) => (item.id === mapped.id ? mapped : item))
-        : [...prev, mapped]
-    ));
-  };
-
-  const updateSimulatorTradeInAdjustment = async (
-    id: string,
-    updates: Partial<Omit<SimulatorTradeInAdjustment, 'id' | 'createdAt' | 'updatedAt'>>
-  ): Promise<void> => {
-    const payload: Record<string, unknown> = {};
-    if (updates.label !== undefined) payload.label = updates.label;
-    if (updates.model !== undefined) payload.model = updates.model || null;
-    if (updates.capacity !== undefined) payload.capacity = updates.capacity || null;
-    if (updates.amountDelta !== undefined) payload.amount_delta = updates.amountDelta;
-    if (updates.isActive !== undefined) payload.is_active = updates.isActive;
-    const { error } = await supabase.from('simulator_trade_in_adjustments').update(payload).eq('id', id);
-    if (error) throw error;
-    setSimulatorTradeInAdjustments((prev) => prev.map((item) => (item.id === id ? { ...item, ...updates } : item)));
-  };
-
-  const removeSimulatorTradeInAdjustment = async (id: string): Promise<void> => {
-    const { error } = await supabase.from('simulator_trade_in_adjustments').delete().eq('id', id);
-    if (error) throw error;
-    setSimulatorTradeInAdjustments((prev) => prev.filter((item) => item.id !== id));
-  };
+  const {
+    upsertSimulatorTradeInValue,
+    updateSimulatorTradeInValue,
+    removeSimulatorTradeInValue,
+    upsertSimulatorTradeInAdjustment,
+    updateSimulatorTradeInAdjustment,
+    removeSimulatorTradeInAdjustment
+  } = createSimulatorActions({ client: supabase, setSimulatorTradeInValues, setSimulatorTradeInAdjustments });
 
   const addStockItem = async (item: StockItem) => {
      const observations = item.observations ?? item.notes ?? '';
