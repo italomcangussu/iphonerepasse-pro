@@ -23,6 +23,28 @@ export interface PayablesActionsDeps {
   logDataEvent: LogDataEvent;
 }
 
+type CreditorUpdates = Partial<Omit<Creditor, 'id' | 'createdAt' | 'updatedAt'>>;
+
+/** Optional creditor fields and their columns: an empty value is stored as null. */
+const CREDITOR_OPTIONAL_COLUMNS = {
+  document: 'document',
+  documentType: 'document_type',
+  phone: 'phone',
+  email: 'email',
+  notes: 'notes',
+} as const;
+
+/** The row update for the fields present in `updates` (name trimmed). */
+const creditorUpdateRow = (updates: CreditorUpdates): Record<string, string | null> => {
+  const row: Record<string, string | null> = {};
+  if (updates.name !== undefined) row.name = updates.name.trim();
+  for (const [field, column] of Object.entries(CREDITOR_OPTIONAL_COLUMNS)) {
+    const value = updates[field as keyof typeof CREDITOR_OPTIONAL_COLUMNS];
+    if (value !== undefined) row[column] = value || null;
+  }
+  return row;
+};
+
 export const createPayablesActions = ({
   client,
   financeAccess,
@@ -56,14 +78,8 @@ export const createPayablesActions = ({
     return mapped;
   };
 
-  const updateCreditor = async (id: string, updates: Partial<Omit<Creditor, 'id' | 'createdAt' | 'updatedAt'>>): Promise<void> => {
-    const payload: any = {};
-    if (updates.name !== undefined) payload.name = updates.name.trim();
-    if (updates.document !== undefined) payload.document = updates.document || null;
-    if (updates.documentType !== undefined) payload.document_type = updates.documentType || null;
-    if (updates.phone !== undefined) payload.phone = updates.phone || null;
-    if (updates.email !== undefined) payload.email = updates.email || null;
-    if (updates.notes !== undefined) payload.notes = updates.notes || null;
+  const updateCreditor = async (id: string, updates: CreditorUpdates): Promise<void> => {
+    const payload = creditorUpdateRow(updates);
     const { error } = await client.from('creditors').update(payload).eq('id', id);
     if (error) throw error;
     const localUpdates = updates.name !== undefined ? { ...updates, name: payload.name } : updates;
