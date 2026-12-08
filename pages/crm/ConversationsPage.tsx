@@ -100,10 +100,10 @@ import {
   resolveAudioFormat,
   toUazTalkId,
 } from "./conversations/attachmentRules";
+import MediaViewer, { type MediaViewerState } from "./conversations/MediaViewer";
+import { renderSearchSnippet } from "./conversations/searchSnippet";
 
 type ComposerAttachment = { id: string; file: File; previewUrl: string | null };
-
-type MediaViewerState = { url: string; type: "image" | "video" | "audio" | "document"; fileName: string } | null;
 
 type NewConversationForm = { name: string; phone: string; email: string; channelId: string };
 
@@ -127,96 +127,6 @@ const NEAR_BOTTOM_THRESHOLD = 140;
 const MOBILE_MEDIA_QUERY = "(max-width: 767px)";
 const MESSAGE_FILE_ACCEPT_ALL = "image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv";
 const FILTERS_COLLAPSED_KEY = "crmplus.filters.collapsed";
-
-const isPdfDocument = (state: NonNullable<MediaViewerState>) =>
-  state.type === "document" && (
-    state.fileName.toLowerCase().endsWith(".pdf") ||
-    state.url.split("?")[0].toLowerCase().endsWith(".pdf")
-  );
-
-// ─── MediaViewer ───────────────────────────────────────────────────────────────
-
-const MediaViewer: React.FC<{ state: MediaViewerState; onClose: () => void }> = ({ state, onClose }) => {
-  useEffect(() => {
-    if (!state) return undefined;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, state]);
-
-  if (!state) return null;
-  return (
-    <div className="fixed inset-0 z-80 flex items-center justify-center bg-black/80 p-4 overflow-x-hidden" role="dialog" aria-modal="true">
-      <button type="button" className="absolute right-4 top-4 inline-flex h-11 w-11 items-center justify-center rounded-ios-lg bg-white/10 text-white hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white" onClick={onClose} aria-label="Fechar mídia" autoFocus>
-        <X size={18} />
-      </button>
-      {state.type === "image" ? (
-        <img src={state.url} alt={state.fileName} className="max-h-[86vh] max-w-[92vw] rounded-ios-lg object-contain" />
-      ) : state.type === "video" ? (
-        <video src={state.url} className="max-h-[86vh] max-w-[92vw] rounded-ios-lg" controls autoPlay />
-      ) : state.type === "audio" ? (
-        <div className="w-full max-w-xl rounded-ios-2xl bg-white p-4 text-slate-900 shadow-ios26-lg dark:bg-slate-950 dark:text-slate-100">
-          <p className="mb-3 truncate text-sm font-semibold">{state.fileName}</p>
-          <audio src={state.url} controls className="w-full" autoPlay />
-          <a className="crm-btn crm-btn-secondary mt-3 inline-flex" href={state.url} download>Baixar</a>
-        </div>
-      ) : isPdfDocument(state) ? (
-        <div className="flex h-[86vh] w-full max-w-5xl flex-col overflow-hidden rounded-ios-2xl bg-white text-slate-900 shadow-ios26-lg dark:bg-slate-950 dark:text-slate-100">
-          <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-            <div className="flex min-w-0 items-center gap-2">
-              <FileText size={18} className="shrink-0 text-brand-600" />
-              <p className="truncate text-sm font-semibold">{state.fileName}</p>
-            </div>
-            <a className="crm-btn crm-btn-secondary shrink-0 text-xs" href={state.url} download>
-              Baixar
-            </a>
-          </div>
-          <iframe src={state.url} title={state.fileName} className="min-h-0 flex-1 bg-slate-100" />
-        </div>
-      ) : (
-        <div className="w-full max-w-xl rounded-ios-2xl bg-white p-5 text-center text-slate-900 shadow-ios26-lg dark:bg-slate-950 dark:text-slate-100">
-          <FileText size={38} className="mx-auto mb-3 text-brand-600" />
-          <p className="mb-1 truncate text-sm font-semibold">{state.fileName}</p>
-          <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">Prévia indisponível para este formato.</p>
-          <div className="flex flex-wrap justify-center gap-2">
-            <a className="crm-btn crm-btn-secondary inline-flex" href={state.url} download>Baixar</a>
-            <a className="crm-btn crm-btn-primary inline-flex" href={state.url} target="_blank" rel="noreferrer">Abrir em nova aba</a>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
-
-// ─── Main page ─────────────────────────────────────────────────────────────────
-
-/**
- * Safely render a ts_headline snippet (StartSel=<mark>, StopSel=</mark>) over a
- * raw message body. Text segments are rendered as escaped JSX children — so any
- * HTML in the message body is inert — while only the known marker delimiters
- * produce real <mark> highlights. Avoids XSS from dangerouslySetInnerHTML.
- */
-const renderSearchSnippet = (snippet: string): React.ReactNode => {
-  if (!snippet) return null;
-  return snippet.split(/(<mark>|<\/mark>)/g).reduce<{ nodes: React.ReactNode[]; on: boolean }>(
-    (acc, part, i) => {
-      if (part === '<mark>') return { ...acc, on: true };
-      if (part === '</mark>') return { ...acc, on: false };
-      if (part === '') return acc;
-      acc.nodes.push(
-        acc.on ? (
-          <mark key={i} className="rounded bg-amber-200 px-0.5 text-inherit dark:bg-amber-500/40">{part}</mark>
-        ) : (
-          <span key={i}>{part}</span>
-        )
-      );
-      return acc;
-    },
-    { nodes: [], on: false }
-  ).nodes;
-};
 
 const ConversationsPage: React.FC = () => {
   const toast = useToast();
