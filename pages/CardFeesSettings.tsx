@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CreditCard, RotateCcw, Save } from 'lucide-react';
 import { useData } from '../services/dataContext';
+import type { CardFeeSettings } from '../types';
 import { usePermissions } from '../contexts/PermissionsContext';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAsyncHandler } from '../hooks/useAsyncHandler';
@@ -12,7 +13,25 @@ import {
   parseDecimalBRL,
 } from '../utils/inputMasks';
 
-type FeeTab = 'visa_master' | 'outras' | 'debit';
+type RateTab = 'visa_master' | 'outras' | 'link';
+type FeeTab = RateTab | 'debit';
+type RateInputs = Record<RateTab, string[]>;
+
+const toRateInputs = (settings: CardFeeSettings): RateInputs => ({
+  visa_master: settings.visaMasterRates.map((r) => formatDecimalBRL(r)),
+  outras: settings.otherRates.map((r) => formatDecimalBRL(r)),
+  link: settings.linkRates.map((r) => formatDecimalBRL(r))
+});
+
+const FEE_TABS: Array<{ tab: FeeTab; label: string; activeClassName: string }> = [
+  { tab: 'visa_master', label: 'Visa / Master', activeClassName: 'border-green-500 text-green-600 dark:text-green-400 font-semibold' },
+  { tab: 'outras', label: 'Outras (Elo / Hiper / Amex)', activeClassName: 'border-orange-500 text-orange-600 dark:text-orange-400 font-semibold' },
+  { tab: 'link', label: 'Link de pagamento', activeClassName: 'border-purple-500 text-purple-600 dark:text-purple-400 font-semibold' },
+  { tab: 'debit', label: 'Cartão Débito', activeClassName: 'border-blue-500 text-blue-600 dark:text-blue-400 font-semibold' }
+];
+
+const isValidRate = (rate: number) => Number.isFinite(rate) && rate >= 0 && rate < 100;
+const toStoredRates = (inputs: string[]) => inputs.map((value) => Number(parseDecimalBRL(value).toFixed(2)));
 
 const CardFeesSettings: React.FC = () => {
   const { cardFeeSettings, updateCardFeeSettings } = useData();
@@ -22,80 +41,59 @@ const CardFeesSettings: React.FC = () => {
   const canEdit = can('card_fees', 'editable');
 
   const [activeTab, setActiveTab] = useState<FeeTab>('visa_master');
-  const [visaMasterInputs, setVisaMasterInputs] = useState<string[]>(() =>
-    cardFeeSettings.visaMasterRates.map((r) => formatDecimalBRL(r))
-  );
-  const [otherInputs, setOtherInputs] = useState<string[]>(() =>
-    cardFeeSettings.otherRates.map((r) => formatDecimalBRL(r))
-  );
+  const [rateInputs, setRateInputs] = useState<RateInputs>(() => toRateInputs(cardFeeSettings));
   const [debitRateInput, setDebitRateInput] = useState<string>(() =>
     formatDecimalBRL(cardFeeSettings.debitRate)
   );
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    setVisaMasterInputs(cardFeeSettings.visaMasterRates.map((r) => formatDecimalBRL(r)));
-    setOtherInputs(cardFeeSettings.otherRates.map((r) => formatDecimalBRL(r)));
+    setRateInputs(toRateInputs(cardFeeSettings));
     setDebitRateInput(formatDecimalBRL(cardFeeSettings.debitRate));
   }, [cardFeeSettings]);
 
-  const activeRates = useMemo(
-    () => (activeTab === 'visa_master' ? visaMasterInputs : otherInputs),
-    [activeTab, visaMasterInputs, otherInputs]
-  );
+  const activeRates = activeTab === 'debit' ? [] : rateInputs[activeTab];
 
-  const updateRate = (index: number, nextRawValue: string) => {
-    const masked = maskDecimalInput(nextRawValue, { maxDecimals: 2, max: 99.99 });
-
-    if (activeTab === 'visa_master') {
-      setVisaMasterInputs((prev) => prev.map((val, idx) => (idx === index ? masked : val)));
-      return;
-    }
-    setOtherInputs((prev) => prev.map((val, idx) => (idx === index ? masked : val)));
+  const setActiveRate = (index: number, toValue: (current: string) => string) => {
+    if (activeTab === 'debit') return;
+    setRateInputs((prev) => ({
+      ...prev,
+      [activeTab]: prev[activeTab].map((value, idx) => (idx === index ? toValue(value) : value))
+    }));
   };
 
-  const finalizeRate = (index: number) => {
-    if (activeTab === 'visa_master') {
-      setVisaMasterInputs((prev) =>
-        prev.map((val, idx) => (idx === index ? (val.trim() ? formatDecimalBRL(parseDecimalBRL(val)) : '0,00') : val))
-      );
-      return;
-    }
-    setOtherInputs((prev) =>
-      prev.map((val, idx) => (idx === index ? (val.trim() ? formatDecimalBRL(parseDecimalBRL(val)) : '0,00') : val))
-    );
-  };
+  const updateRate = (index: number, nextRawValue: string) =>
+    setActiveRate(index, () => maskDecimalInput(nextRawValue, { maxDecimals: 2, max: 99.99 }));
+
+  const finalizeRate = (index: number) =>
+    setActiveRate(index, (value) => (value.trim() ? formatDecimalBRL(parseDecimalBRL(value)) : '0,00'));
 
   const finalizeDebitRate = () => {
     setDebitRateInput((prev) => (prev.trim() ? formatDecimalBRL(parseDecimalBRL(prev)) : '0,00'));
   };
 
-  const validateRates = (rates: number[]) =>
-    rates.length === 18 && rates.every((rate) => Number.isFinite(rate) && rate >= 0 && rate < 100);
-
   const handleSave = async () => {
-    const visaMasterRates = visaMasterInputs.map(parseDecimalBRL);
-    const otherRates = otherInputs.map(parseDecimalBRL);
-    const debitRate = parseDecimalBRL(debitRateInput);
+    const next: CardFeeSettings = {
+      visaMasterRates: toStoredRates(rateInputs.visa_master),
+      otherRates: toStoredRates(rateInputs.outras),
+      linkRates: toStoredRates(rateInputs.link),
+      debitRate: Number(parseDecimalBRL(debitRateInput).toFixed(2))
+    };
+    const allRates = [...next.visaMasterRates, ...next.otherRates, ...next.linkRates, next.debitRate];
 
-    if (!validateRates(visaMasterRates) || !validateRates(otherRates) || !Number.isFinite(debitRate) || debitRate < 0 || debitRate >= 100) {
+    if (!allRates.every(isValidRate)) {
       toast.error('Revise as taxas: cada parcela deve ter valor entre 0 e 99,99.');
       return;
     }
 
     await run(async () => {
-      await updateCardFeeSettings({
-        visaMasterRates: visaMasterRates.map((rate) => Number(rate.toFixed(2))),
-        otherRates: otherRates.map((rate) => Number(rate.toFixed(2))),
-        debitRate: Number(debitRate.toFixed(2))
-      });
+      await updateCardFeeSettings(next);
       toast.success('Taxas atualizadas com sucesso.');
     }, { errorMsg: 'Não foi possível atualizar as taxas.', setLoading: setIsSaving });
   };
 
   const handleReset = () => {
-    setVisaMasterInputs(DEFAULT_CARD_FEE_SETTINGS.visaMasterRates.map((r) => formatDecimalBRL(r)));
-    setOtherInputs(DEFAULT_CARD_FEE_SETTINGS.otherRates.map((r) => formatDecimalBRL(r)));
+    setRateInputs(toRateInputs(DEFAULT_CARD_FEE_SETTINGS));
     setDebitRateInput(formatDecimalBRL(DEFAULT_CARD_FEE_SETTINGS.debitRate));
   };
 
@@ -104,7 +102,7 @@ const CardFeesSettings: React.FC = () => {
       <div>
         <h2 className="text-[28px] md:text-ios-large font-bold text-gray-900 dark:text-white tracking-tight">Editar Taxas</h2>
         <p className="text-ios-subhead text-gray-500 dark:text-surface-dark-500 mt-0.5">
-          Configure taxas por bandeira e parcelas para o cálculo de cartão com acréscimo.
+          Configure taxas por bandeira, link de pagamento e parcelas para o cálculo com acréscimo.
         </p>
       </div>
 
@@ -115,34 +113,19 @@ const CardFeesSettings: React.FC = () => {
       )}
 
       <div className="ios-card p-5 space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'visa_master'}
-            onClick={() => setActiveTab('visa_master')}
-            className={`ios-button-secondary min-h-[44px] ${activeTab === 'visa_master' ? 'border-green-500 text-green-600 dark:text-green-400 font-semibold' : ''}`}
-          >
-            Visa / Master
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'outras'}
-            onClick={() => setActiveTab('outras')}
-            className={`ios-button-secondary min-h-[44px] ${activeTab === 'outras' ? 'border-orange-500 text-orange-600 dark:text-orange-400 font-semibold' : ''}`}
-          >
-            Outras (Elo / Hiper / Amex)
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'debit'}
-            onClick={() => setActiveTab('debit')}
-            className={`ios-button-secondary min-h-[44px] ${activeTab === 'debit' ? 'border-blue-500 text-blue-600 dark:text-blue-400 font-semibold' : ''}`}
-          >
-            Cartão Débito
-          </button>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="tablist">
+          {FEE_TABS.map(({ tab, label, activeClassName }) => (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab}
+              onClick={() => setActiveTab(tab)}
+              className={`ios-button-secondary min-h-[44px] ${activeTab === tab ? activeClassName : ''}`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
         {activeTab === 'debit' ? (

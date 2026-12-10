@@ -1,8 +1,9 @@
-import type { FinancialAccount } from '../../../types';
+import type { CardBrand, FinancialAccount } from '../../../types';
+
+export type { CardBrand };
 import { ACCOUNT_BANK } from '../../../utils/financialAccounts';
 
 export type BasicPaymentType = 'Pix' | 'Dinheiro';
-export type CardBrand = 'visa_master' | 'outras';
 
 export type BasicPaymentForm = { amount: string; account: FinancialAccount };
 export type CardPaymentForm = {

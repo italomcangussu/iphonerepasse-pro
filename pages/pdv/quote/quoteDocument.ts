@@ -51,7 +51,12 @@ const formatTime = (date: Date) =>
 
 const formatDateTime = (date: Date) => `${formatDate(date)} às ${formatTime(date)}`;
 
-const brandLabel = (brand: QuoteCardBrand) => (brand === 'visa_master' ? 'Visa / Mastercard' : 'Elo, Amex e outras');
+const BRAND_FOOTNOTES: Record<QuoteCardBrand, string> = {
+  visa_master: 'Cartão Visa / Mastercard',
+  outras: 'Cartão Elo, Amex e outras',
+  link: 'Link de pagamento (cartão de crédito)',
+};
+const brandFootnote = (brand: QuoteCardBrand) => BRAND_FOOTNOTES[brand] ?? BRAND_FOOTNOTES.visa_master;
 
 const daysLabel = (days: number) => (days === 1 ? '1 dia' : `${days} dias`);
 
@@ -185,7 +190,7 @@ const renderSumPayment = (data: QuoteDocumentData) => `
   <section class="block">
     <h2>Formas de pagamento</h2>
     ${renderPaymentTable(data.totals.payment)}
-    ${data.totals.payment.installments.length ? `<p class="footnote">Cartão ${escapeHtml(brandLabel(data.cardBrand))}. Valores no cartão já incluem as taxas da operadora.</p>` : ''}
+    ${data.totals.payment.installments.length ? `<p class="footnote">${escapeHtml(brandFootnote(data.cardBrand))}. Valores no cartão já incluem as taxas da operadora.</p>` : ''}
   </section>`;
 
 const renderCompareOption = (item: QuoteItem, payment: QuotePaymentBreakdown, index: number) => `
@@ -202,7 +207,7 @@ const renderCompare = (data: QuoteDocumentData) => `
   <section class="block">
     <h2>Opções</h2>
     ${data.items.map((item, index) => renderCompareOption(item, data.totals.itemPayments[index], index)).join('')}
-    ${data.totals.payment.installments.length ? `<p class="footnote">Cartão ${escapeHtml(brandLabel(data.cardBrand))}. Valores no cartão já incluem as taxas da operadora.</p>` : ''}
+    ${data.totals.payment.installments.length ? `<p class="footnote">${escapeHtml(brandFootnote(data.cardBrand))}. Valores no cartão já incluem as taxas da operadora.</p>` : ''}
   </section>`;
 
 const renderNotes = (notes?: string | null) =>

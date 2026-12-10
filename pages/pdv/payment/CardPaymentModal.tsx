@@ -1,12 +1,10 @@
 import React, { useMemo } from 'react';
 import Modal from '../../../components/ui/Modal';
 import type { CardFeeSettings } from '../../../types';
-import { calculateCardCharge, getCardRate } from '../../../utils/cardFees';
+import { calculateCardCharge, getCardInstallmentsMax, getCardRate } from '../../../utils/cardFees';
 import { maskDecimalInput, parseDecimalBRL } from '../../../utils/inputMasks';
 import { EntryAccountSelect, NetAmountInput } from './EntryAccountSelect';
 import type { CardBrand, CardPaymentForm, FormSetter } from './paymentForms';
-
-const MAX_INSTALLMENTS = 18;
 
 type CardPaymentModalProps = {
   open: boolean;
@@ -19,14 +17,22 @@ type CardPaymentModalProps = {
 
 const BRAND_OPTIONS: Array<{ brand: CardBrand; label: string; selectedClassName: string }> = [
   { brand: 'visa_master', label: 'Visa / Master', selectedClassName: 'border-green-500 text-green-600' },
-  { brand: 'outras', label: 'Outras', selectedClassName: 'border-orange-500 text-orange-600' }
+  { brand: 'outras', label: 'Outras', selectedClassName: 'border-orange-500 text-orange-600' },
+  { brand: 'link', label: 'Link de pagamento', selectedClassName: 'border-blue-500 text-blue-600' }
 ];
+
+/** Trocar de bandeira mantém a parcela escolhida quando ela existe na nova tabela (o link vai até 12x). */
+const withBrand = (form: CardPaymentForm, brand: CardBrand): CardPaymentForm => ({
+  ...form,
+  brand,
+  selectedInstallments: Math.min(form.selectedInstallments, getCardInstallmentsMax(brand))
+});
 
 /** Crédito: o valor é líquido para a loja; cada parcela mostra quanto o cliente paga. */
 export const CardPaymentModal: React.FC<CardPaymentModalProps> = ({ open, onClose, form, setForm, cardFeeSettings, onConfirm }) => {
   const cardRows = useMemo(() => {
     const netAmount = parseDecimalBRL(form.netAmount);
-    return Array.from({ length: MAX_INSTALLMENTS }, (_, index) => {
+    return Array.from({ length: getCardInstallmentsMax(form.brand) }, (_, index) => {
       const installments = index + 1;
       const rate = getCardRate(cardFeeSettings, form.brand, installments);
       const result = calculateCardCharge(netAmount, rate, installments);
@@ -70,14 +76,14 @@ export const CardPaymentModal: React.FC<CardPaymentModalProps> = ({ open, onClos
           </div>
           <div className="md:col-span-2 lg:col-span-6">
             <p id="pdv-card-brand-label" className="ios-label">Bandeira</p>
-            <div className="grid grid-cols-2 gap-2" role="group" aria-labelledby="pdv-card-brand-label">
+            <div className="grid grid-cols-3 gap-2" role="group" aria-labelledby="pdv-card-brand-label">
               {BRAND_OPTIONS.map((option) => (
                 <button
                   key={option.brand}
                   type="button"
                   aria-pressed={form.brand === option.brand}
                   className={`ios-button-secondary text-xs ${form.brand === option.brand ? option.selectedClassName : ''}`}
-                  onClick={() => setForm((prev) => ({ ...prev, brand: option.brand }))}
+                  onClick={() => setForm((prev) => withBrand(prev, option.brand))}
                 >
                   {option.label}
                 </button>
@@ -99,7 +105,7 @@ export const CardPaymentModal: React.FC<CardPaymentModalProps> = ({ open, onClos
                   type="button"
                   onClick={() => setForm((prev) => ({ ...prev, selectedInstallments: row.installments }))}
                   aria-pressed={isSelected}
-                  aria-label={`${row.installments}x no cartão`}
+                  aria-label={`${row.installments}x ${form.brand === 'link' ? 'no link' : 'no cartão'}`}
                   className={`text-left rounded-ios border px-2.5 py-2 transition-colors ${
                     isSelected
                       ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/20'

@@ -5,8 +5,8 @@
  * os itens, então reabrir um orçamento antigo mostra o que foi oferecido, mesmo
  * que o preço do estoque ou as taxas de cartão mudem depois.
  */
-import type { CardFeeSettings, StockItem } from '../../../types';
-import { calculateCardCharge, CARD_INSTALLMENTS_MAX, getCardRate, type CardChargeBreakdown } from '../../../utils/cardFees';
+import type { CardBrand, CardFeeSettings, StockItem } from '../../../types';
+import { calculateCardCharge, CARD_INSTALLMENTS_MAX, getCardInstallmentsMax, getCardRate, type CardChargeBreakdown } from '../../../utils/cardFees';
 
 export const QUOTE_VALIDITY_MIN_DAYS = 1;
 export const QUOTE_VALIDITY_MAX_DAYS = 30;
@@ -24,7 +24,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const roundMoney = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
 export type QuoteItemSource = 'stock' | 'manual';
-export type QuoteCardBrand = 'visa_master' | 'outras';
+export type QuoteCardBrand = CardBrand;
 
 /** `sum` = compra conjunta (um total); `compare` = opções para o cliente escolher (cada item com seu preço). */
 export type QuotePresentation = 'sum' | 'compare';
@@ -80,6 +80,10 @@ export const normalizeInstallments = (installments: number[]) =>
     .filter((value) => value >= 1 && value <= CARD_INSTALLMENTS_MAX)
     .sort((a, b) => a - b);
 
+/** Parcelas que a bandeira aceita: o link de pagamento vai só até 12x. */
+export const installmentsForBrand = (installments: number[], brand: QuoteCardBrand) =>
+  normalizeInstallments(installments).filter((count) => count <= getCardInstallmentsMax(brand));
+
 export const computePaymentBreakdown = (
   amount: number,
   plan: QuotePaymentPlan,
@@ -88,7 +92,7 @@ export const computePaymentBreakdown = (
   const cash = roundMoney(Math.max(0, amount));
   if (plan.cashOnly || cash === 0) return { cash, debit: null, installments: [] };
 
-  const installments = normalizeInstallments(plan.installments).map((count) =>
+  const installments = installmentsForBrand(plan.installments, plan.cardBrand).map((count) =>
     calculateCardCharge(cash, getCardRate(settings, plan.cardBrand, count), count),
   );
   const debit = plan.includeDebit ? calculateCardCharge(cash, settings.debitRate, 1) : null;

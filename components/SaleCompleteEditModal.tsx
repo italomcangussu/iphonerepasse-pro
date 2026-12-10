@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { useData } from '../services/dataContext';
-import { PaymentMethod, Sale, SaleTradeInItem, StockItem, StockStatus } from '../types';
+import { CardBrand, PaymentMethod, Sale, SaleTradeInItem, StockItem, StockStatus } from '../types';
+import { CARD_BRANDS, getCardBrandLabel } from '../utils/cardFees';
 import IOSButton from './ui/IOSButton';
 import Modal from './ui/Modal';
-import { CASH_EQUIVALENT_ACCOUNTS, FINANCIAL_ACCOUNTS } from '../utils/financialAccounts';
+import { CASH_EQUIVALENT_ACCOUNTS, FINANCIAL_ACCOUNTS, defaultEntryAccountFor } from '../utils/financialAccounts';
 import { newId } from '../utils/id';
 import { formatCurrencyBRL, formatDecimalBRL, maskDecimalInput, parseDecimalBRL } from '../utils/inputMasks';
 import { roundCurrency } from '../utils/pdvPricing';
@@ -35,7 +36,7 @@ type EditablePaymentRow = {
   amount: string;
   account: string;
   installments: string;
-  cardBrand: 'visa_master' | 'outras';
+  cardBrand: CardBrand;
   customerAmount: string;
   feeRate: string;
   feeAmount: string;
@@ -287,6 +288,18 @@ const SaleCompleteEditModal: React.FC<SaleCompleteEditModalProps> = ({ open, onC
 
   const setPaymentField = (rowId: string, field: keyof EditablePaymentRow, value: string) => {
     setPayments((prev) => prev.map((row) => (row.id === rowId ? { ...row, [field]: value } : row)));
+  };
+
+  /** Trocar a forma leva a conta sugerida junto (dinheiro → Cofre), sem desfazer uma conta escolhida à mão. */
+  const setPaymentType = (rowId: string, type: PaymentMethod['type']) => {
+    setPayments((prev) =>
+      prev.map((row) => {
+        if (row.id !== rowId) return row;
+        const followsSuggestion = row.account === defaultEntryAccountFor(row.type);
+        const account = followsSuggestion ? defaultEntryAccountFor(type) : row.account;
+        return { ...row, type, account };
+      })
+    );
   };
 
   const handleSoldStockChange = (rowId: string, stockItemId: string) => {
@@ -875,7 +888,7 @@ const SaleCompleteEditModal: React.FC<SaleCompleteEditModalProps> = ({ open, onC
                     <select
                       className="ios-input"
                       value={payment.type}
-                      onChange={(event) => setPaymentField(payment.id, 'type', event.target.value)}
+                      onChange={(event) => setPaymentType(payment.id, event.target.value as PaymentMethod['type'])}
                     >
                       <option value="Pix">Pix</option>
                       <option value="Dinheiro">Dinheiro</option>
@@ -938,8 +951,9 @@ const SaleCompleteEditModal: React.FC<SaleCompleteEditModalProps> = ({ open, onC
                         value={payment.cardBrand}
                         onChange={(event) => setPaymentField(payment.id, 'cardBrand', event.target.value)}
                       >
-                        <option value="visa_master">Visa/Master</option>
-                        <option value="outras">Outras</option>
+                        {CARD_BRANDS.map((brand) => (
+                          <option key={brand} value={brand}>{getCardBrandLabel(brand)}</option>
+                        ))}
                       </select>
                     </div>
                     <div className="min-w-0">

@@ -76,6 +76,9 @@ const target: Record<string, unknown> = {
   addStockItem: noop, updateStockItem: noop,
   addCostHistory: noop, addCostToItem: noop, addPartCostToItem: noop,
   addDeviceCatalogItem: async () => ({ id: 'd1', type: DeviceType.IPHONE, model: 'x', color: '' }),
+  renameDeviceCatalogModel: noop,
+  updateDeviceCatalogColor: noop,
+  removeDeviceCatalogEntries: noop,
   getDebtPayments: () => [], getCostHistoryByModel: () => [], getPayableDebtPayments: () => [],
 };
 

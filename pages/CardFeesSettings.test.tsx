@@ -38,6 +38,7 @@ const mockCardFeeSettings = {
   otherRates: [
     4.5, 5.2, 6.1, 7.0, 7.9, 8.8, 9.7, 10.6, 11.5, 12.4, 13.3, 14.2, 15.1, 16.0, 16.9, 17.8, 18.7, 19.6,
   ],
+  linkRates: [4.2, 6.09, 7.01, 7.91, 8.8, 9.67, 12.59, 13.42, 14.25, 15.06, 15.87, 16.66],
   debitRate: 1.87,
 };
 
@@ -124,5 +125,23 @@ describe('CardFeesSettings - cognição e digitação decimal', () => {
     fireEvent.click(screen.getByRole('button', { name: /Restaurar padrão/i }));
     // default debit rate is 1.87
     expect(debitInput).toHaveValue('1,87');
+  });
+
+  it('edita as taxas do link de pagamento (12 parcelas) e salva junto com as outras', async () => {
+    render(<CardFeesSettings />);
+
+    fireEvent.click(screen.getByRole('tab', { name: /Link de pagamento/i }));
+    expect(screen.getByLabelText('Taxa 12x (%)')).toHaveValue('16,66');
+    expect(screen.queryByLabelText('Taxa 13x (%)')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Taxa 1x (%)'), { target: { value: '4,5' } });
+    fireEvent.click(screen.getByRole('button', { name: /Salvar taxas/i }));
+
+    await waitFor(() => {
+      const saved = updateCardFeeSettingsMock.mock.calls.at(-1)?.[0];
+      expect(saved.linkRates).toHaveLength(12);
+      expect(saved.linkRates[0]).toBe(4.5);
+      expect(saved.visaMasterRates).toHaveLength(18);
+    });
   });
 });

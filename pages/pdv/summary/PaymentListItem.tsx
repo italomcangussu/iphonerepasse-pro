@@ -3,6 +3,7 @@ import { m } from 'framer-motion';
 import { X } from 'lucide-react';
 import { iosSpring } from '../../../components/motion/transitions';
 import type { PaymentMethod } from '../../../types';
+import { getCardBrandLabel } from '../../../utils/cardFees';
 import { getPaymentTypeLabel } from '../../../utils/payments';
 
 type PaymentListItemProps = {
@@ -16,7 +17,7 @@ const formatCustomerAmount = (payment: PaymentMethod): string =>
 
 const CreditCardDetail: React.FC<{ payment: PaymentMethod }> = ({ payment }) => (
   <p className="text-xs app-text-muted truncate">
-    {payment.cardBrand === 'outras' ? 'Outras bandeiras' : 'Visa/Master'}
+    {getCardBrandLabel(payment.cardBrand)}
     {payment.feeRate ? ` • Taxa ${payment.feeRate.toFixed(2)}%` : ''}
     {formatCustomerAmount(payment)}
   </p>

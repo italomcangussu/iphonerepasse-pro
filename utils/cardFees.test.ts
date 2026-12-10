@@ -3,6 +3,8 @@ import {
   CARD_INSTALLMENTS_MAX,
   DEFAULT_CARD_FEE_SETTINGS,
   calculateCardCharge,
+  cardFeeSettingsFromRow,
+  getCardInstallmentsMax,
   getCardRate,
   normalizeCardFeeSettings
 } from './cardFees';
@@ -51,5 +53,25 @@ describe('card fee helpers', () => {
     expect(charge.netAmount).toBe(1000);
     expect(charge.customerAmount).toBe(1019.06);
     expect(charge.feeAmount).toBe(19.06);
+  });
+
+  it('link de pagamento tem tabela própria de 1x a 12x', () => {
+    expect(DEFAULT_CARD_FEE_SETTINGS.linkRates).toEqual([4.2, 6.09, 7.01, 7.91, 8.8, 9.67, 12.59, 13.42, 14.25, 15.06, 15.87, 16.66]);
+    expect(getCardRate(DEFAULT_CARD_FEE_SETTINGS, 'link', 1)).toBe(4.2);
+    expect(getCardRate(DEFAULT_CARD_FEE_SETTINGS, 'link', 7)).toBe(12.59);
+    expect(getCardInstallmentsMax('link')).toBe(12);
+    expect(getCardInstallmentsMax('visa_master')).toBe(18);
+  });
+
+  it('parcela acima de 12x no link usa a taxa de 12x', () => {
+    expect(getCardRate(DEFAULT_CARD_FEE_SETTINGS, 'link', 18)).toBe(16.66);
+  });
+
+  it('linha do banco sem link_rates (antes da migration) cai nas taxas padrão do link', () => {
+    const settings = cardFeeSettingsFromRow({ visa_master_rates: [1], other_rates: null, debit_rate: 2 });
+    expect(settings.linkRates).toEqual(DEFAULT_CARD_FEE_SETTINGS.linkRates);
+    expect(settings.visaMasterRates[0]).toBe(1);
+    expect(settings.visaMasterRates).toHaveLength(18);
+    expect(settings.debitRate).toBe(2);
   });
 });

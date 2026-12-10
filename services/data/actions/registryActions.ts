@@ -130,5 +130,52 @@ export const createRegistryActions = ({
       return mapped;
   };
 
-  return { addSeller, updateSeller, removeSeller, addStore, updateStore, removeStore, addDeviceCatalogItem };
+  /** Sem permissão, o banco não acusa erro: só não altera nada. Aqui isso vira mensagem. */
+  const assertCatalogRowsChanged = (rows: unknown[] | null, action: string) => {
+    if (!rows || rows.length === 0) {
+      throw new Error(`Não foi possível ${action}: o cadastro não existe mais ou seu perfil não tem permissão no Estoque.`);
+    }
+  };
+
+  const toCatalogError = (error: { code?: string; message?: string }) =>
+    error.code === '23505' ? new Error('Já existe um cadastro com esse nome.') : error;
+
+  const renameDeviceCatalogModel = async (entryIds: string[], nextModel: string): Promise<void> => {
+    const model = nextModel.trim();
+    if (!model) throw new Error('Informe o nome do modelo.');
+
+    const { data, error } = await client.from('device_catalog').update({ model }).in('id', entryIds).select('*');
+    if (error) throw toCatalogError(error);
+    assertCatalogRowsChanged(data, 'renomear o modelo');
+
+    const updated = new Map((data || []).map((row) => [row.id, mapDeviceCatalogItem(row)]));
+    setDeviceCatalog(prev => prev.map(entry => updated.get(entry.id) ?? entry));
+  };
+
+  const updateDeviceCatalogColor = async (entryId: string, nextColor: string): Promise<void> => {
+    const { data, error } = await client
+      .from('device_catalog')
+      .update({ color: nextColor.trim() })
+      .eq('id', entryId)
+      .select('*');
+    if (error) throw toCatalogError(error);
+    assertCatalogRowsChanged(data, 'alterar a cor');
+
+    const mapped = mapDeviceCatalogItem((data || [])[0]);
+    setDeviceCatalog(prev => prev.map(entry => (entry.id === entryId ? mapped : entry)));
+  };
+
+  const removeDeviceCatalogEntries = async (entryIds: string[]): Promise<void> => {
+    const { data, error } = await client.from('device_catalog').delete().in('id', entryIds).select('id');
+    if (error) throw error;
+    assertCatalogRowsChanged(data, 'excluir');
+
+    const removed = new Set((data || []).map((row) => row.id as string));
+    setDeviceCatalog(prev => prev.filter(entry => !removed.has(entry.id)));
+  };
+
+  return {
+    addSeller, updateSeller, removeSeller, addStore, updateStore, removeStore,
+    addDeviceCatalogItem, renameDeviceCatalogModel, updateDeviceCatalogColor, removeDeviceCatalogEntries
+  };
 };

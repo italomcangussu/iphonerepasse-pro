@@ -249,6 +249,9 @@ export type FinancialAccount = 'Conta Bancária' | 'Cofre' | 'Devedores';
 
 export type PaymentSource = 'pdv' | 'reservation_deposit';
 
+/** `link` = link de pagamento: cartão de crédito cobrado à distância, com tabela de taxas própria (até 12x). */
+export type CardBrand = 'visa_master' | 'outras' | 'link';
+
 export interface PaymentMethod {
   type: 'Pix' | 'Dinheiro' | 'Cartão' | 'Cartão Débito' | 'Devedor';
   amount: number;
@@ -257,7 +260,7 @@ export interface PaymentMethod {
   reservationId?: string;
   reservationDepositTransactionId?: string;
   installments?: number;
-  cardBrand?: 'visa_master' | 'outras';
+  cardBrand?: CardBrand;
   customerAmount?: number;
   feeRate?: number;
   feeAmount?: number;
@@ -276,6 +279,8 @@ export interface ReservationMessageSettings {
 export interface CardFeeSettings {
   visaMasterRates: number[];
   otherRates: number[];
+  /** Taxas do link de pagamento, de 1x a 12x. */
+  linkRates: number[];
   debitRate: number;
 }
 

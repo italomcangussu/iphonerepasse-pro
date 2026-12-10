@@ -68,6 +68,7 @@ export const createSettingsActions = ({
         id: 'default',
         visa_master_rates: normalized.visaMasterRates,
         other_rates: normalized.otherRates,
+        link_rates: normalized.linkRates,
         debit_rate: normalized.debitRate
       });
 

@@ -1,7 +1,8 @@
 import React from 'react';
-import { CARD_INSTALLMENTS_MAX } from '../../../utils/cardFees';
+import { CARD_INSTALLMENTS_MAX, getCardInstallmentsMax } from '../../../utils/cardFees';
 import { Segmented } from './QuoteControls';
 import {
+  installmentsForBrand,
   normalizeInstallments,
   QUOTE_INSTALLMENT_PRESETS,
   type QuoteCardBrand,
@@ -33,6 +34,10 @@ export function QuotePaymentCard({ plan, presentation, itemCount, onPlanChange, 
     const next = plan.installments.includes(count) ? plan.installments.filter((value) => value !== count) : [...plan.installments, count];
     update({ installments: normalizeInstallments(next) });
   };
+  const brandMax = getCardInstallmentsMax(plan.cardBrand);
+  const changeBrand = (cardBrand: QuoteCardBrand) =>
+    update({ cardBrand, installments: installmentsForBrand(plan.installments, cardBrand) });
+  const presetValues = (values: readonly number[]) => values.filter((count) => count <= brandMax);
 
   return (
     <section aria-labelledby="quote-payment-title" className="ios-card p-4 md:p-5 space-y-5">
@@ -59,19 +64,23 @@ export function QuotePaymentCard({ plan, presentation, itemCount, onPlanChange, 
           label="Condições de pagamento"
           value={plan.cashOnly ? 'cash' : 'card'}
           onChange={(value) => update({ cashOnly: value === 'cash' })}
-          options={[{ value: 'cash', label: 'Só à vista' }, { value: 'card', label: 'À vista + cartão' }]}
+          options={[{ value: 'cash', label: 'Só à vista' }, { value: 'card', label: 'À vista + parcelado' }]}
         />
       </div>
 
       {!plan.cashOnly && (
         <>
           <div>
-            <span className="ios-label">Bandeira do cartão</span>
+            <span className="ios-label">Parcelado em</span>
             <Segmented<QuoteCardBrand>
-              label="Bandeira do cartão"
+              label="Parcelado em"
               value={plan.cardBrand}
-              onChange={(cardBrand) => update({ cardBrand })}
-              options={[{ value: 'visa_master', label: 'Visa / Master' }, { value: 'outras', label: 'Elo, Amex e outras' }]}
+              onChange={changeBrand}
+              options={[
+                { value: 'visa_master', label: 'Visa / Master' },
+                { value: 'outras', label: 'Elo, Amex e outras' },
+                { value: 'link', label: 'Link de pagamento' },
+              ]}
             />
           </div>
 
@@ -80,8 +89,8 @@ export function QuotePaymentCard({ plan, presentation, itemCount, onPlanChange, 
               <legend className="ios-label mb-0">Parcelas no orçamento</legend>
               <div className="flex flex-wrap gap-1.5">
                 {PRESETS.map((preset) => (
-                  <button key={preset.label} type="button" onClick={() => update({ installments: [...preset.values] })}
-                    aria-pressed={sameSet(plan.installments, preset.values)}
+                  <button key={preset.label} type="button" onClick={() => update({ installments: presetValues(preset.values) })}
+                    aria-pressed={sameSet(plan.installments, presetValues(preset.values))}
                     className="min-h-11 rounded-full px-3 text-xs font-semibold app-surface-soft app-text-secondary aria-pressed:bg-brand-600 aria-pressed:text-white">
                     {preset.label}
                   </button>
@@ -89,7 +98,7 @@ export function QuotePaymentCard({ plan, presentation, itemCount, onPlanChange, 
               </div>
             </div>
             <div className="mt-3 grid grid-cols-6 gap-1.5 sm:grid-cols-9">
-              {ALL_INSTALLMENTS.map((count) => {
+              {ALL_INSTALLMENTS.filter((count) => count <= brandMax).map((count) => {
                 const active = plan.installments.includes(count);
                 return (
                   <button key={count} type="button" aria-pressed={active} aria-label={`${count} vezes`} onClick={() => toggleInstallment(count)}
@@ -100,7 +109,7 @@ export function QuotePaymentCard({ plan, presentation, itemCount, onPlanChange, 
               })}
             </div>
             <p className="mt-1.5 text-xs app-text-muted">
-              {plan.installments.length === 0 ? 'Nenhuma parcela marcada: o orçamento mostra só o valor à vista.' : 'Toque para incluir ou tirar. As taxas vêm de Configurações › Taxas de cartão.'}
+              {plan.installments.length === 0 ? 'Nenhuma parcela marcada: o orçamento mostra só o valor à vista.' : plan.cardBrand === 'link' ? 'Link de pagamento parcela em até 12x. As taxas vêm de Configurações › Taxas de cartão.' : 'Toque para incluir ou tirar. As taxas vêm de Configurações › Taxas de cartão.'}
             </p>
           </fieldset>
 

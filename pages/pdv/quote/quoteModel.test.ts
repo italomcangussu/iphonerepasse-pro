@@ -56,6 +56,16 @@ describe('computeQuoteTotals', () => {
     expect(totals.itemPayments.map((row) => row.cash)).toEqual([4000, 3000]);
   });
 
+  it('link de pagamento usa as taxas do link e só oferece até 12x', () => {
+    const totals = computeQuoteTotals(
+      { items: [item({ unitPrice: 1000 })], discount: 0, presentation: 'sum', plan: { ...DEFAULT_QUOTE_PAYMENT_PLAN, cardBrand: 'link', installments: [1, 12, 13, 18] } },
+      DEFAULT_CARD_FEE_SETTINGS,
+    );
+    expect(totals.payment.installments.map((row) => row.installments)).toEqual([1, 12]);
+    expect(totals.payment.installments.map((row) => row.feeRate)).toEqual([4.2, 16.66]);
+    expect(totals.payment.installments[0].customerAmount).toBe(1043.84);
+  });
+
   it('desconto nunca passa do subtotal e parcelas fora de 1..18 são descartadas', () => {
     const totals = computeQuoteTotals(
       { items: [item({ unitPrice: 100 })], discount: 999, presentation: 'sum', plan: { ...DEFAULT_QUOTE_PAYMENT_PLAN, installments: [0, 3, 3, 19], includeDebit: true } },

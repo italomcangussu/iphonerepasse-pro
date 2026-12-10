@@ -71,8 +71,9 @@ export const getPaymentLabel = (payment: PaymentMethod): string => {
   if (payment.type !== 'Cartão') {
     return payment.installments ? `${payment.type} ${payment.installments}x` : payment.type;
   }
-  const brandLabel = payment.cardBrand === 'outras' ? 'Outras' : 'Visa/Master';
   const installmentsLabel = payment.installments ? ` ${payment.installments}x` : '';
+  if (payment.cardBrand === 'link') return `Link de pagamento${installmentsLabel}`;
+  const brandLabel = payment.cardBrand === 'outras' ? 'Outras' : 'Visa/Master';
   return `Cartão ${brandLabel}${installmentsLabel}`;
 };
 

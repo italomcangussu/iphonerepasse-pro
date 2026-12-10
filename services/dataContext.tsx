@@ -89,7 +89,7 @@ import { newId } from '../utils/id';
 import { useAuth } from '../contexts/AuthContext';
 import { useOptionalPermissions } from '../contexts/PermissionsContext';
 import { resolveFinanceAccess } from '../lib/permissions';
-import { DEFAULT_CARD_FEE_SETTINGS, normalizeCardFeeSettings } from '../utils/cardFees';
+import { DEFAULT_CARD_FEE_SETTINGS, cardFeeSettingsFromRow } from '../utils/cardFees';
 import { DEFAULT_RESERVATION_MESSAGE_TEMPLATE } from '../lib/reservationMessage';
 import { reservationDepositTransactionIds } from '../lib/reservationDeposits';
 import { trackUxEvent } from './telemetry';
@@ -328,11 +328,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
     setCardFeeSettings(
       cardFeeSettingsResult.data
-        ? normalizeCardFeeSettings({
-            visaMasterRates: cardFeeSettingsResult.data.visa_master_rates,
-            otherRates: cardFeeSettingsResult.data.other_rates,
-            debitRate: cardFeeSettingsResult.data.debit_rate
-          })
+        ? cardFeeSettingsFromRow(cardFeeSettingsResult.data)
         : DEFAULT_CARD_FEE_SETTINGS
     );
     setReservationMessageSettings(
@@ -607,11 +603,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         });
         setCardFeeSettings(
           cardFeeSettingsData
-            ? normalizeCardFeeSettings({
-                visaMasterRates: cardFeeSettingsData.visa_master_rates,
-                otherRates: cardFeeSettingsData.other_rates,
-                debitRate: cardFeeSettingsData.debit_rate
-              })
+            ? cardFeeSettingsFromRow(cardFeeSettingsData)
             : DEFAULT_CARD_FEE_SETTINGS
         );
         setReservationMessageSettings(
@@ -739,16 +731,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setCardFeeSettings(DEFAULT_CARD_FEE_SETTINGS);
           return;
         }
-        const settings = payload.new as {
-          visa_master_rates?: CardFeeSettings['visaMasterRates'];
-          other_rates?: CardFeeSettings['otherRates'];
-          debit_rate?: CardFeeSettings['debitRate'];
-        };
-        setCardFeeSettings(normalizeCardFeeSettings({
-          visaMasterRates: settings.visa_master_rates,
-          otherRates: settings.other_rates,
-          debitRate: settings.debit_rate
-        }));
+        setCardFeeSettings(cardFeeSettingsFromRow(payload.new));
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'simulator_trade_in_values' }, (payload) => {
         if (payload.eventType === 'DELETE') {
@@ -1782,7 +1765,10 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     logDataEvent('debt_removed', 'Debtors', { debtId });
   };
 
-  const { addSeller, updateSeller, removeSeller, addStore, updateStore, removeStore, addDeviceCatalogItem } =
+  const {
+    addSeller, updateSeller, removeSeller, addStore, updateStore, removeStore,
+    addDeviceCatalogItem, renameDeviceCatalogModel, updateDeviceCatalogColor, removeDeviceCatalogEntries
+  } =
     createRegistryActions({ client: supabase, deviceCatalog, setSellers, setStores, setDeviceCatalog });
 
   const addTransaction = async (transaction: Transaction) => {
@@ -2401,7 +2387,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     addCustomer, updateCustomer, removeCustomer, findOrCreateCustomer,
     addSeller, updateSeller, removeSeller,
     addStore, updateStore, removeStore,
-    addDeviceCatalogItem,
+    addDeviceCatalogItem, renameDeviceCatalogModel, updateDeviceCatalogColor, removeDeviceCatalogEntries,
     addSale, updateSale, removeSale, addDebt, updateDebt, removeDebt, payDebt, getDebtPayments, removeDebtPayment, addTransaction, updateTransaction, removeTransaction, transferBetweenAccounts,
     addCostHistory, getCostHistoryByModel, addCostToItem, removeCostFromItem, addPart, updatePart, removePart, addPartCostToItem,
     financialCategories,

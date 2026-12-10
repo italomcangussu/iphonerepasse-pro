@@ -90,6 +90,11 @@ export interface DataContextType {
   updateStore: (id: string, updates: Partial<StoreLocation>) => Promise<void>;
   removeStore: (id: string) => Promise<void>;
   addDeviceCatalogItem: (item: Omit<DeviceCatalogItem, 'id'> & { id?: string }) => Promise<DeviceCatalogItem>;
+  /** Renomeia um modelo cadastrado pela loja (todas as linhas do catálogo dele). */
+  renameDeviceCatalogModel: (entryIds: string[], nextModel: string) => Promise<void>;
+  /** Troca o nome de uma cor; vazio tira a cor e mantém o modelo. */
+  updateDeviceCatalogColor: (entryId: string, nextColor: string) => Promise<void>;
+  removeDeviceCatalogEntries: (entryIds: string[]) => Promise<void>;
   addSale: (sale: Sale) => Promise<Sale>;
   updateSale: (saleId: string, updates: Partial<Sale>) => Promise<void>;
   removeSale: (saleId: string) => Promise<void>;
