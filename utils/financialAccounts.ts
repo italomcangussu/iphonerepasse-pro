@@ -14,3 +14,7 @@ export const normalizeFinancialAccount = (value?: string | null): FinancialAccou
   return ACCOUNT_BANK;
 };
 
+
+/** Conta de entrada sugerida por forma de pagamento: dinheiro em espécie vai para o Cofre. */
+export const defaultEntryAccountFor = (paymentType: string): FinancialAccount =>
+  paymentType === 'Dinheiro' ? ACCOUNT_SAFE : ACCOUNT_BANK;

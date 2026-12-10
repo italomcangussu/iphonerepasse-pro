@@ -996,7 +996,8 @@ describe('PDV page integration', () => {
         });
         expect(payment.account).toBeUndefined();
       } else {
-        expect(payment.account).toBe('Conta Bancária');
+        // Dinheiro em espécie entra direto no Cofre; Pix segue na Conta Bancária.
+        expect(payment.account).toBe(type === 'Dinheiro' ? 'Cofre' : 'Conta Bancária');
         expect(payment.customerAmount).toBeUndefined();
         expect(payment.feeAmount).toBeUndefined();
       }

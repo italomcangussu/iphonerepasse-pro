@@ -13,7 +13,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { usePermissions } from '../contexts/PermissionsContext';
 import { trackUxEvent } from '../services/telemetry';
 import { calculateCardCharge, getCardRate } from '../utils/cardFees';
-import { ACCOUNT_BANK } from '../utils/financialAccounts';
+import { ACCOUNT_BANK, defaultEntryAccountFor } from '../utils/financialAccounts';
 import { roundCurrency, type DiscountInputType } from '../utils/pdvPricing';
 import { formatDecimalBRL, maskDecimalInput, parseDecimalBRL } from '../utils/inputMasks';
 import {
@@ -683,7 +683,7 @@ const PDV: React.FC = () => {
     setBasicPaymentType(type as BasicPaymentType);
     setBasicPaymentForm({
       amount: remaining.toFixed(2),
-      account: ACCOUNT_BANK
+      account: defaultEntryAccountFor(type)
     });
     openBasicPaymentModal();
   };
