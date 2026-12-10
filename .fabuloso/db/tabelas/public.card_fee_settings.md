@@ -11,12 +11,14 @@
 | updated_at | timestamp with time zone | não | `now()` |  |
 | debit_rate | numeric | não | `1.87` |  |
 | tenant_id | uuid | não |  |  |
+| link_rates | jsonb | não | `'[4.2, 6.09, 7.01, 7.91, 8.8, 9.67, 12.59, 13.42, 14.25, 15…` |  |
 
 ## Chaves e restrições
 - PK (tenant_id, id)
 - FK (tenant_id) → public.tenants(id)
 - CHECK card_fee_settings_debit_rate_check: `CHECK (((debit_rate >= (0)::numeric) AND (debit_rate < (100)::numeric)))`
 - CHECK card_fee_settings_id_check: `CHECK ((id = 'default'::text))`
+- CHECK card_fee_settings_link_rates_check: `CHECK (is_valid_link_fee_rates(link_rates))`
 - CHECK card_fee_settings_other_rates_check: `CHECK (is_valid_card_fee_rates(other_rates))`
 - CHECK card_fee_settings_visa_master_rates_check: `CHECK (is_valid_card_fee_rates(visa_master_rates))`
 

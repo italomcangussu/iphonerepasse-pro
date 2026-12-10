@@ -1,20 +1,20 @@
 {
-  "geradoEm": "2026-12-10T20:23:24.164Z",
+  "geradoEm": "2026-12-10T20:30:25.731Z",
   "fonte": "api supabase (ubuusaiezpyayqgfujbe)",
-  "hash": "dade201387d7",
+  "hash": "1df5f2d1edf9",
   "banco": "postgres",
   "schemas": [
     "private",
     "public"
   ],
   "tabelas": 91,
-  "funcoes": 219,
+  "funcoes": 220,
   "alertas": {
     "alta": 0,
     "media": 0,
     "info": 47
   },
-  "ultimaMigracaoRemota": "20261208130000",
+  "ultimaMigracaoRemota": "20261210120000",
   "ultimaMigracaoLocal": "20261210120000",
   "projectRef": "ubuusaiezpyayqgfujbe"
 }

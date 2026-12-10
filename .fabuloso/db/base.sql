@@ -1,6 +1,6 @@
 -- base.sql — DDL do schema remoto. Gerado por `fabuloso.mjs db`; não edite.
 -- É a base do banco de teste em PGlite (`fabuloso.mjs pg`): schema real do remoto + migrations locais pendentes.
---@@ meta {"versao":1,"postgres":"17.6","schemas":["private","public"],"extensoes":[{"nome":"pg_cron","schema":"pg_catalog"},{"nome":"pg_stat_statements","schema":"extensions"},{"nome":"pgcrypto","schema":"extensions"},{"nome":"supabase_vault","schema":"vault"},{"nome":"uuid-ossp","schema":"extensions"}],"papeis":["anon","authenticated","authenticator","cli_login_postgres","dashboard_user","pgbouncer","postgres","service_role","supabase_auth_admin","supabase_etl_admin","supabase_privileged_role","supabase_read_only_user","supabase_realtime_admin","supabase_replication_admin","supabase_storage_admin"],"migracoes":["20260211124957","20260215173500","20260215175000","20260215213000","20260215232000","20260215235900","20260216090000","20260216103000","20260216123000","20260216150000","20260217103000","20260415183000","20260416113000","20260416143000","20260416154712","20260416155315","20260416162000","20260416162500","20260416170000","20260416174500","20260416191500","20260416220000","20260416230000","20260416231005","20260416233000","20260416234500","20260417125800","20260417141000","20260417194000","20260418123000","20260419093000","20260423120000","20260423193000","20260424140000","20260424150500","20260424160000","20260427000000","20260427133537","20260427133613","20260427200000","20260427210000","20260427220000","20260428000000","20260429000000","20260501000000","20260501090000","20260501120000","20260501121000","20260501130000","20260504130000","20260505161000","20260506164000","20260511125000","20260511161000","20260512090000","20260512120000","20260513205700","20260514155038","20260514160527","20260517120000","20260522170000","20260522170800","20260522174438","20260522180000","20260528130000","20260528133000","20260528160809","20260528161909","20260529130000","20260529143000","20260529162000","20260529163500","20260529170000","20260529171500","20260529173000","20260529174000","20260529174500","20260529175500","20260530120000","20260603120000","20260605120000","20260605134001","20260610150000","20260610154500","20260610161000","20260610162000","20260610162500","20260610175934","20260611181129","20260612143000","20260612144500","20260613134500","20260613150000","20260614160000","20260615120000","20260618150801","20260620230000","20260623160000","20260626120000","20260626120500","20260628120000","20260628130410","20260628140000","20260630182641","20260701130000","20260705120000","20260706151306","20260706153746","20260706190511","20260707143741","20260708120000","20260708150000","20260708154341","20260709150921","20260709151958","20260709153400","20260709153855","20260709154413","20260709154855","20260709160000","20260709160207","20260709161802","20260709162311","20260709163219","20260718120000","20260720120000","20260723120000","20260723150000","20260727190000","20260727205026","20260729170000","20260803120000","20260803132923","20260822120000","20260825160000","20260825200000","20260911011922","20260911113452","20260911113505","20260911113527","20260921181308","20260927205115","20260928212451","20260929131000","20261015120000","20261015120100","20261019120000","20261023120000","20261024120000","20261101120000","20261101130000","20261109190000","20261110120000","20261110150000","20261110170000","20261111120000","20261202120000","20261208120000","20261208130000"]}
+--@@ meta {"versao":1,"postgres":"17.6","schemas":["private","public"],"extensoes":[{"nome":"pg_cron","schema":"pg_catalog"},{"nome":"pg_stat_statements","schema":"extensions"},{"nome":"pgcrypto","schema":"extensions"},{"nome":"supabase_vault","schema":"vault"},{"nome":"uuid-ossp","schema":"extensions"}],"papeis":["anon","authenticated","authenticator","cli_login_postgres","dashboard_user","pgbouncer","postgres","service_role","supabase_auth_admin","supabase_etl_admin","supabase_privileged_role","supabase_read_only_user","supabase_realtime_admin","supabase_replication_admin","supabase_storage_admin"],"migracoes":["20260211124957","20260215173500","20260215175000","20260215213000","20260215232000","20260215235900","20260216090000","20260216103000","20260216123000","20260216150000","20260217103000","20260415183000","20260416113000","20260416143000","20260416154712","20260416155315","20260416162000","20260416162500","20260416170000","20260416174500","20260416191500","20260416220000","20260416230000","20260416231005","20260416233000","20260416234500","20260417125800","20260417141000","20260417194000","20260418123000","20260419093000","20260423120000","20260423193000","20260424140000","20260424150500","20260424160000","20260427000000","20260427133537","20260427133613","20260427200000","20260427210000","20260427220000","20260428000000","20260429000000","20260501000000","20260501090000","20260501120000","20260501121000","20260501130000","20260504130000","20260505161000","20260506164000","20260511125000","20260511161000","20260512090000","20260512120000","20260513205700","20260514155038","20260514160527","20260517120000","20260522170000","20260522170800","20260522174438","20260522180000","20260528130000","20260528133000","20260528160809","20260528161909","20260529130000","20260529143000","20260529162000","20260529163500","20260529170000","20260529171500","20260529173000","20260529174000","20260529174500","20260529175500","20260530120000","20260603120000","20260605120000","20260605134001","20260610150000","20260610154500","20260610161000","20260610162000","20260610162500","20260610175934","20260611181129","20260612143000","20260612144500","20260613134500","20260613150000","20260614160000","20260615120000","20260618150801","20260620230000","20260623160000","20260626120000","20260626120500","20260628120000","20260628130410","20260628140000","20260630182641","20260701130000","20260705120000","20260706151306","20260706153746","20260706190511","20260707143741","20260708120000","20260708150000","20260708154341","20260709150921","20260709151958","20260709153400","20260709153855","20260709154413","20260709154855","20260709160000","20260709160207","20260709161802","20260709162311","20260709163219","20260718120000","20260720120000","20260723120000","20260723150000","20260727190000","20260727205026","20260729170000","20260803120000","20260803132923","20260822120000","20260825160000","20260825200000","20260911011922","20260911113452","20260911113505","20260911113527","20260921181308","20260927205115","20260928212451","20260929131000","20261015120000","20261015120100","20261019120000","20261023120000","20261024120000","20261101120000","20261101130000","20261109190000","20261110120000","20261110150000","20261110170000","20261111120000","20261202120000","20261208120000","20261208130000","20261210120000"]}
 --@@ 10 schema private
 create schema if not exists private;
 --@@ 30 sequencia public.app_user_activity_logs_id_seq
@@ -121,7 +121,8 @@ create table public.card_fee_settings (
   created_at timestamp with time zone not null,
   updated_at timestamp with time zone not null,
   debit_rate numeric not null,
-  tenant_id uuid not null
+  tenant_id uuid not null,
+  link_rates jsonb not null
 );
 --@@ 40 tabela public.care_audit_log
 create table public.care_audit_log (
@@ -7360,6 +7361,24 @@ AS $function$
          or (e.value::text)::numeric >= 100
     );
 $function$;
+--@@ 45 funcao public.is_valid_link_fee_rates(input jsonb)
+CREATE OR REPLACE FUNCTION public.is_valid_link_fee_rates(input jsonb)
+ RETURNS boolean
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO ''
+AS $function$
+  select
+    jsonb_typeof(input) = 'array'
+    and jsonb_array_length(input) = 12
+    and not exists (
+      select 1
+      from jsonb_array_elements(input) as e(value)
+      where jsonb_typeof(e.value) <> 'number'
+         or (e.value::text)::numeric < 0
+         or (e.value::text)::numeric >= 100
+    );
+$function$;
 --@@ 45 funcao public.mark_lead_as_customer(p_lead_id text, p_customer_id text
 CREATE OR REPLACE FUNCTION public.mark_lead_as_customer(p_lead_id text, p_customer_id text DEFAULT NULL::text)
  RETURNS jsonb
@@ -10625,6 +10644,8 @@ alter table public.card_fee_settings alter column created_at set default now();
 alter table public.card_fee_settings alter column debit_rate set default 1.87;
 --@@ 50 default public.card_fee_settings.id
 alter table public.card_fee_settings alter column id set default 'default'::text;
+--@@ 50 default public.card_fee_settings.link_rates
+alter table public.card_fee_settings alter column link_rates set default '[4.2, 6.09, 7.01, 7.91, 8.8, 9.67, 12.59, 13.42, 14.25, 15.06, 15.87, 16.66]'::jsonb;
 --@@ 50 default public.card_fee_settings.updated_at
 alter table public.card_fee_settings alter column updated_at set default now();
 --@@ 50 default public.care_audit_log.actor_id
@@ -11489,6 +11510,8 @@ alter table public.business_profile add constraint business_profile_pkey PRIMARY
 alter table public.card_fee_settings add constraint card_fee_settings_debit_rate_check CHECK (((debit_rate >= (0)::numeric) AND (debit_rate < (100)::numeric)));
 --@@ 55 restricao public.card_fee_settings.card_fee_settings_id_check
 alter table public.card_fee_settings add constraint card_fee_settings_id_check CHECK ((id = 'default'::text));
+--@@ 55 restricao public.card_fee_settings.card_fee_settings_link_rates_check
+alter table public.card_fee_settings add constraint card_fee_settings_link_rates_check CHECK (is_valid_link_fee_rates(link_rates));
 --@@ 55 restricao public.card_fee_settings.card_fee_settings_other_rates_check
 alter table public.card_fee_settings add constraint card_fee_settings_other_rates_check CHECK (is_valid_card_fee_rates(other_rates));
 --@@ 55 restricao public.card_fee_settings.card_fee_settings_pkey
@@ -11928,7 +11951,7 @@ alter table public.payable_debts add constraint payable_debts_status_check CHECK
 --@@ 55 restricao public.payment_methods.payment_methods_account_check
 alter table public.payment_methods add constraint payment_methods_account_check CHECK (((account = ANY (ARRAY['Conta Bancária'::text, 'Cofre'::text, 'Devedores'::text])) OR (account IS NULL)));
 --@@ 55 restricao public.payment_methods.payment_methods_card_brand_check
-alter table public.payment_methods add constraint payment_methods_card_brand_check CHECK (((card_brand = ANY (ARRAY['visa_master'::text, 'outras'::text])) OR (card_brand IS NULL)));
+alter table public.payment_methods add constraint payment_methods_card_brand_check CHECK (((card_brand = ANY (ARRAY['visa_master'::text, 'outras'::text, 'link'::text])) OR (card_brand IS NULL)));
 --@@ 55 restricao public.payment_methods.payment_methods_customer_amount_check
 alter table public.payment_methods add constraint payment_methods_customer_amount_check CHECK (((customer_amount IS NULL) OR (customer_amount >= (0)::numeric)));
 --@@ 55 restricao public.payment_methods.payment_methods_debt_installments_check
@@ -14531,6 +14554,8 @@ revoke all on routine increment_unread_count(uuid,timestamp with time zone) from
 revoke all on routine is_tenant_admin(uuid) from public, anon, authenticated, service_role;
 --@@ 89 revoke-funcao is_valid_card_fee_rates(jsonb)
 revoke all on routine is_valid_card_fee_rates(jsonb) from public, anon, authenticated, service_role;
+--@@ 89 revoke-funcao is_valid_link_fee_rates(jsonb)
+revoke all on routine is_valid_link_fee_rates(jsonb) from public, anon, authenticated, service_role;
 --@@ 89 revoke-funcao mark_lead_as_customer(text,text)
 revoke all on routine mark_lead_as_customer(text,text) from public, anon, authenticated, service_role;
 --@@ 89 revoke-funcao move_crm_lead_stage(text,text,uuid,uuid,text)
@@ -15471,6 +15496,14 @@ grant execute on routine is_valid_card_fee_rates(jsonb) to authenticated;
 grant execute on routine is_valid_card_fee_rates(jsonb) to public;
 --@@ 90 grant-funcao is_valid_card_fee_rates(jsonb)→service_role
 grant execute on routine is_valid_card_fee_rates(jsonb) to service_role;
+--@@ 90 grant-funcao is_valid_link_fee_rates(jsonb)→anon
+grant execute on routine is_valid_link_fee_rates(jsonb) to anon;
+--@@ 90 grant-funcao is_valid_link_fee_rates(jsonb)→authenticated
+grant execute on routine is_valid_link_fee_rates(jsonb) to authenticated;
+--@@ 90 grant-funcao is_valid_link_fee_rates(jsonb)→public
+grant execute on routine is_valid_link_fee_rates(jsonb) to public;
+--@@ 90 grant-funcao is_valid_link_fee_rates(jsonb)→service_role
+grant execute on routine is_valid_link_fee_rates(jsonb) to service_role;
 --@@ 90 grant-funcao mark_lead_as_customer(text,text)→anon
 grant execute on routine mark_lead_as_customer(text,text) to anon;
 --@@ 90 grant-funcao mark_lead_as_customer(text,text)→authenticated

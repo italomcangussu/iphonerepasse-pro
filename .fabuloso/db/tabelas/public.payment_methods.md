@@ -30,7 +30,7 @@
 - FK (sale_id) → public.sales(id) on delete cascade
 - FK (tenant_id) → public.tenants(id)
 - CHECK payment_methods_account_check: `CHECK (((account = ANY (ARRAY['Conta Bancária'::text, 'Cofre'::text, 'Devedores'::text])) OR (account IS NULL)))`
-- CHECK payment_methods_card_brand_check: `CHECK (((card_brand = ANY (ARRAY['visa_master'::text, 'outras'::text])) OR (card_brand IS NULL)))`
+- CHECK payment_methods_card_brand_check: `CHECK (((card_brand = ANY (ARRAY['visa_master'::text, 'outras'::text, 'link'::text])) OR (card_brand IS NULL)))`
 - CHECK payment_methods_customer_amount_check: `CHECK (((customer_amount IS NULL) OR (customer_amount >= (0)::numeric)))`
 - CHECK payment_methods_debt_installments_check: `CHECK (((debt_installments IS NULL) OR (debt_installments >= 1)))`
 - CHECK payment_methods_fee_amount_check: `CHECK (((fee_amount IS NULL) OR (fee_amount >= (0)::numeric)))`

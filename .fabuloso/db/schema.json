@@ -6,7 +6,7 @@
     "private",
     "public"
   ],
-  "ultima_migracao": "20261208130000",
+  "ultima_migracao": "20261210120000",
   "extensoes": [
     "pg_cron 1.6.4",
     "pg_stat_statements 1.11",
@@ -1785,6 +1785,15 @@
           "gerada": null,
           "identidade": null,
           "comentario": null
+        },
+        {
+          "nome": "link_rates",
+          "tipo": "jsonb",
+          "nulo": false,
+          "padrao": "'[4.2, 6.09, 7.01, 7.91, 8.8, 9.67, 12.59, 13.42, 14.25, 15.06, 15.87, 16.66]'::jsonb",
+          "gerada": null,
+          "identidade": null,
+          "comentario": null
         }
       ],
       "restricoes": [
@@ -1805,6 +1814,17 @@
           "def": "CHECK ((id = 'default'::text))",
           "colunas": [
             "id"
+          ],
+          "ref": null,
+          "ref_colunas": null,
+          "ao_apagar": null
+        },
+        {
+          "nome": "card_fee_settings_link_rates_check",
+          "tipo": "c",
+          "def": "CHECK (is_valid_link_fee_rates(link_rates))",
+          "colunas": [
+            "link_rates"
           ],
           "ref": null,
           "ref_colunas": null,
@@ -21761,7 +21781,7 @@
         {
           "nome": "payment_methods_card_brand_check",
           "tipo": "c",
-          "def": "CHECK (((card_brand = ANY (ARRAY['visa_master'::text, 'outras'::text])) OR (card_brand IS NULL)))",
+          "def": "CHECK (((card_brand = ANY (ARRAY['visa_master'::text, 'outras'::text, 'link'::text])) OR (card_brand IS NULL)))",
           "colunas": [
             "card_brand"
           ],
@@ -30149,6 +30169,19 @@
       "tipo": "f",
       "security_definer": false,
       "search_path": "search_path=public",
+      "volatilidade": "i",
+      "exec_anon": true,
+      "exec_authenticated": true,
+      "comentario": null
+    },
+    {
+      "nome": "public.is_valid_link_fee_rates",
+      "args": "input jsonb",
+      "retorno": "boolean",
+      "linguagem": "sql",
+      "tipo": "f",
+      "security_definer": false,
+      "search_path": "search_path=\"\"",
       "volatilidade": "i",
       "exec_anon": true,
       "exec_authenticated": true,

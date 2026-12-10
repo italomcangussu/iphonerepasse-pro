@@ -1,5 +1,5 @@
 # Funções
-> 219 funções nos schemas private, public. Corpo completo sob demanda: `select pg_get_functiondef('<schema.nome>(<args>)'::regprocedure)`.
+> 220 funções nos schemas private, public. Corpo completo sob demanda: `select pg_get_functiondef('<schema.nome>(<args>)'::regprocedure)`.
 
 | Função | Argumentos | Retorno | Ling. | Segurança | anon | Nota |
 |---|---|---|---|---|---|---|
@@ -160,6 +160,7 @@
 | public.increment_unread_count | `p_conversation_id uuid, p_last_customer_message_at timestamp with time zone` | `void` | plpgsql | invoker | sim |  |
 | public.is_tenant_admin | `p_tenant_id uuid` | `boolean` | sql | DEFINER | sim |  |
 | public.is_valid_card_fee_rates | `input jsonb` | `boolean` | sql | invoker | sim |  |
+| public.is_valid_link_fee_rates | `input jsonb` | `boolean` | sql | invoker | sim |  |
 | public.mark_lead_as_customer | `p_lead_id text, p_customer_id text` | `jsonb` | plpgsql | DEFINER | sim |  |
 | public.move_crm_lead_stage | `p_lead_id text, p_to_stage text, p_to_funnel_id uuid, p_changed_by uuid, p_notes text` | `TABLE(lead_id text, from_stage text, to_stage text, from_fu…` | plpgsql | DEFINER | sim |  |
 | public.my_tenant_context | — | `jsonb` | sql | DEFINER | não |  |
