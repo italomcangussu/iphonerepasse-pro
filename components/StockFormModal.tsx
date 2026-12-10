@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useDisclosure } from '../hooks/useDisclosure';
+import { DeviceCatalogManagerModal } from './stock-form/DeviceCatalogManagerModal';
 import Modal from './ui/Modal';
 import { useData } from '../services/dataContext';
 import { DeviceType, Condition, StockStatus, StockItem, CostItem } from '../types';
@@ -236,6 +237,7 @@ export const StockFormModal: React.FC<StockFormModalProps> = ({
   const [isCameraCaptureMode, setIsCameraCaptureMode] = useState(false);
   const [pendingPhotoPermissionSource, setPendingPhotoPermissionSource] = useState<PhotoInputSource>('camera');
   const { isOpen: isNewDeviceModalOpen, open: openNewDeviceModal, close: closeNewDeviceModal } = useDisclosure();
+  const { isOpen: isCatalogManagerOpen, open: openCatalogManager, close: closeCatalogManager } = useDisclosure();
   const [isSavingNewDevice, setIsSavingNewDevice] = useState(false);
   const [newDeviceForm, setNewDeviceForm] = useState({
     type: DeviceType.IPHONE as DeviceType,
@@ -1167,13 +1169,24 @@ export const StockFormModal: React.FC<StockFormModalProps> = ({
                 <div>
                     <div className="flex items-center justify-between mb-1.5">
                         <label className="ios-label mb-0">Modelo</label>
-                        <button
-                            type="button"
-                            onClick={handleOpenNewDeviceModal}
-                            className="-mr-2 inline-flex min-h-10 items-center rounded-ios px-2 text-xs font-semibold text-brand-500 hover:bg-brand-50 hover:no-underline dark:hover:bg-brand-900/20"
-                        >
-                            Novo dispositivo
-                        </button>
+                        <div className="-mr-2 flex items-center">
+                            {deviceCatalog.length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={openCatalogManager}
+                                    className="inline-flex min-h-10 items-center rounded-ios px-2 text-xs font-semibold text-brand-500 hover:bg-brand-50 hover:no-underline dark:hover:bg-brand-900/20"
+                                >
+                                    Editar modelos e cores
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={handleOpenNewDeviceModal}
+                                className="inline-flex min-h-10 items-center rounded-ios px-2 text-xs font-semibold text-brand-500 hover:bg-brand-50 hover:no-underline dark:hover:bg-brand-900/20"
+                            >
+                                Novo dispositivo
+                            </button>
+                        </div>
                     </div>
                     <Combobox
                         placeholder="Selecione o modelo..."
@@ -1809,6 +1822,8 @@ export const StockFormModal: React.FC<StockFormModalProps> = ({
         onDeny={() => closePhotoPermissionSheet()}
       />
       
+      {isCatalogManagerOpen && <DeviceCatalogManagerModal open onClose={closeCatalogManager} />}
+
       <Modal
         open={isNewDeviceModalOpen}
         onClose={() => closeNewDeviceModal()}
