@@ -1,28 +1,22 @@
 import { plural } from '../utils/plural';
-import React, { useEffect, useMemo, useState } from 'react';
-import { Calculator as CalcIcon, Copy, CreditCard, Instagram, MessageCircle, Settings, X } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Calculator as CalcIcon, Copy, CreditCard, Instagram, Link2, MessageCircle, Settings, X } from 'lucide-react';
 import { useToast } from '../components/ui/ToastProvider';
-
-const DEFAULT_RATES_STD = [
-  2.99, 4.09, 4.78, 5.47, 6.14, 6.81, 7.67, 8.33, 8.98, 9.63,
-  10.26, 10.90, 12.32, 12.94, 13.56, 14.17, 14.77, 15.37
-];
-
-const DEFAULT_RATES_PREMIUM = [
-  3.99, 5.30, 5.99, 6.68, 7.35, 8.02, 9.47, 10.13, 10.78, 11.43,
-  12.06, 12.70, 13.32, 13.94, 14.56, 15.17, 15.77, 16.37
-];
+import { formatDecimalBRL, maskDecimalInput, parseDecimalBRL } from '../utils/inputMasks';
+import {
+  CALCULATOR_PROFILES,
+  getCalculatorProfile,
+  readStoredRates,
+  simulateInstallments,
+  simulationLabel,
+  type CalculatorProfile,
+  type SimulationResult
+} from './calculator/calculatorProfiles';
 
 const INSTAGRAM_DIRECT_MAX_CHARACTERS = 1000;
 
-type CardProfile = 'STD' | 'PREM';
 type ShareMode = 'ALL' | 'SELECTED';
-
-interface SimulationResult {
-  installments: number;
-  installmentValue: number;
-  total: number;
-}
+type RateInputs = Record<CalculatorProfile, string[]>;
 
 interface InstagramSimulationTextResult {
   text: string;
@@ -36,77 +30,65 @@ const formatCurrency = (currencyValue: number): string => (
   })
 );
 
-import { formatDecimalBRL, maskDecimalInput, parseDecimalBRL } from '../utils/inputMasks';
+const browserStorage = (): Storage | null => (typeof window === 'undefined' ? null : window.localStorage);
 
-const readStoredRates = (key: string, fallback: number[]): number[] => {
-  if (typeof window === 'undefined') return fallback;
+const loadRateInputs = (): RateInputs =>
+  Object.fromEntries(
+    CALCULATOR_PROFILES.map((config) => [
+      config.id,
+      readStoredRates(browserStorage(), config.storageKey, config.defaultRates).map((rate) => formatDecimalBRL(rate))
+    ])
+  ) as RateInputs;
 
-  try {
-    const saved = window.localStorage.getItem(key);
-    if (!saved) return fallback;
-
-    const parsed = JSON.parse(saved);
-    if (!Array.isArray(parsed) || parsed.length !== fallback.length) return fallback;
-
-    return parsed.map((value, index) => (
-      Number.isFinite(Number(value)) ? Number(value) : fallback[index]
-    ));
-  } catch {
-    return fallback;
-  }
-};
+const profileButtonClass = (isActive: boolean, activeClassName: string) =>
+  `inline-flex min-h-11 items-center justify-center gap-2 rounded-ios-lg border-2 px-2 py-2.5 text-sm font-bold transition-all ${
+    isActive
+      ? activeClassName
+      : 'border-gray-200 text-gray-500 hover:border-gray-300 dark:border-surface-dark-300 dark:text-surface-dark-500'
+  }`;
 
 const Calculator: React.FC = () => {
   const toast = useToast();
   const [amount, setAmount] = useState('');
-  const [profile, setProfile] = useState<CardProfile>('STD');
+  const [profile, setProfile] = useState<CalculatorProfile>('STD');
+  const [configProfile, setConfigProfile] = useState<CalculatorProfile>('STD');
   const [showConfig, setShowConfig] = useState(false);
   const [shareMode, setShareMode] = useState<ShareMode>('ALL');
   const [selectedInstallments, setSelectedInstallments] = useState<number[]>([]);
-  const [ratesStd, setRatesStd] = useState<string[]>(() =>
-    readStoredRates('calc_rates_std', DEFAULT_RATES_STD).map((r) => formatDecimalBRL(r))
-  );
-  const [ratesPrem, setRatesPrem] = useState<string[]>(() =>
-    readStoredRates('calc_rates_prem', DEFAULT_RATES_PREMIUM).map((r) => formatDecimalBRL(r))
-  );
+  const [rateInputs, setRateInputs] = useState<RateInputs>(loadRateInputs);
 
-  useEffect(() => {
-    setRatesStd(readStoredRates('calc_rates_std', DEFAULT_RATES_STD).map((r) => formatDecimalBRL(r)));
-    setRatesPrem(readStoredRates('calc_rates_prem', DEFAULT_RATES_PREMIUM).map((r) => formatDecimalBRL(r)));
-  }, []);
-
-  const currentRates = profile === 'STD' ? ratesStd : ratesPrem;
+  const profileConfig = getCalculatorProfile(profile);
+  const profileLabel = profileConfig.label;
+  const isDebit = profile === 'DEBIT';
   const value = parseDecimalBRL(amount);
   const hasValidAmount = value > 0;
 
-  const simulations = useMemo<SimulationResult[]>(() => (
-    currentRates.map((rawRate, idx) => {
-      const installments = idx + 1;
-      if (value <= 0) {
-        return { installments, installmentValue: 0, total: 0 };
-      }
+  const simulations = useMemo<SimulationResult[]>(
+    () => simulateInstallments(value, rateInputs[profile]),
+    [rateInputs, profile, value]
+  );
 
-      const rate = parseDecimalBRL(rawRate);
-      const safeRate = Math.max(0, rate);
-      const receiveFactor = 1 - (safeRate / 100);
-      if (receiveFactor <= 0) {
-        return { installments, installmentValue: 0, total: 0 };
-      }
+  const changeProfile = (nextProfile: CalculatorProfile) => {
+    setProfile(nextProfile);
+    // Cada forma tem sua quantidade de parcelas: a seleção antiga não vale para a nova tabela.
+    setSelectedInstallments([]);
+  };
 
-      const total = value / receiveFactor;
-      return {
-        installments,
-        installmentValue: total / installments,
-        total
-      };
-    })
-  ), [currentRates, value]);
+  const openConfig = () => {
+    setConfigProfile(profile);
+    setShowConfig(true);
+  };
+
+  const closeConfig = () => {
+    // Fechar sem salvar descarta o que foi digitado.
+    setRateInputs(loadRateInputs());
+    setShowConfig(false);
+  };
 
   const saveRates = () => {
-    const stdNumeric = ratesStd.map(parseDecimalBRL);
-    const premNumeric = ratesPrem.map(parseDecimalBRL);
-    window.localStorage.setItem('calc_rates_std', JSON.stringify(stdNumeric));
-    window.localStorage.setItem('calc_rates_prem', JSON.stringify(premNumeric));
+    CALCULATOR_PROFILES.forEach((config) => {
+      window.localStorage.setItem(config.storageKey, JSON.stringify(rateInputs[config.id].map(parseDecimalBRL)));
+    });
     setShowConfig(false);
     toast.success('Taxas salvas com sucesso!');
   };
@@ -134,11 +116,10 @@ const Calculator: React.FC = () => {
   };
 
   const buildWhatsAppSimulationText = (items: SimulationResult[]): string => {
-    const profileLabel = profile === 'STD' ? 'Visa / Master' : 'Elo / Hiper';
     const generationDate = new Date().toLocaleString('pt-BR');
     const simulationLines = items.flatMap((item, index) => {
       const lines = [
-        `*${item.installments}x*`,
+        `*${simulationLabel(profile, item.installments)}*`,
         `Parcela: ${formatCurrency(item.installmentValue)}`,
         `Total: ${formatCurrency(item.total)}`
       ];
@@ -157,7 +138,7 @@ const Calculator: React.FC = () => {
     return [
       '*Simulacao de Parcelamento*',
       '',
-      `Bandeira: *${profileLabel}*`,
+      `Forma: *${profileLabel}*`,
       `Valor liquido desejado: *${formatCurrency(value)}*`,
       '',
       installmentsTitle,
@@ -169,12 +150,11 @@ const Calculator: React.FC = () => {
   };
 
   const buildInstagramSimulationText = (items: SimulationResult[]): InstagramSimulationTextResult => {
-    const profileLabel = profile === 'STD' ? 'Visa / Master' : 'Elo / Hiper';
     const generationDate = new Date().toLocaleString('pt-BR');
     const installmentsTitle = shareMode === 'ALL' ? 'Parcelas:' : 'Parcelas selecionadas:';
 
     const simulationLines = items.map((item) => (
-      `${item.installments}x: ${formatCurrency(item.installmentValue)} (total ${formatCurrency(item.total)})`
+      `${simulationLabel(profile, item.installments)}: ${formatCurrency(item.installmentValue)} (total ${formatCurrency(item.total)})`
     ));
 
     const headerLines = [
@@ -322,15 +302,16 @@ const Calculator: React.FC = () => {
     toast.info(copied ? 'WhatsApp aberto e simulação copiada.' : 'WhatsApp aberto, mas não foi possível copiar automaticamente.');
   };
 
-  const setRateAt = (kind: CardProfile, index: number, nextValue: string) => {
-    const masked = maskDecimalInput(nextValue, { maxDecimals: 2, max: 99.99 });
-    if (kind === 'STD') {
-      setRatesStd((current) => current.map((rate, rateIndex) => (rateIndex === index ? masked : rate)));
-      return;
-    }
-
-    setRatesPrem((current) => current.map((rate, rateIndex) => (rateIndex === index ? masked : rate)));
+  const setRateAt = (kind: CalculatorProfile, index: number, toValue: (current: string) => string) => {
+    setRateInputs((current) => ({
+      ...current,
+      [kind]: current[kind].map((rate, rateIndex) => (rateIndex === index ? toValue(rate) : rate))
+    }));
   };
+
+  const configLabel = getCalculatorProfile(configProfile).label;
+  const rateFieldLabel = (index: number) =>
+    configProfile === 'DEBIT' ? 'Taxa Débito' : `Taxa ${configLabel} ${index + 1}x`;
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-5 sm:space-y-6">
@@ -343,7 +324,7 @@ const Calculator: React.FC = () => {
         </div>
         <button
           type="button"
-          onClick={() => setShowConfig(true)}
+          onClick={openConfig}
           className="ios-button-secondary inline-flex min-h-11 items-center justify-center gap-2 self-start sm:self-auto"
         >
           <Settings size={18} />
@@ -373,30 +354,19 @@ const Calculator: React.FC = () => {
           </div>
 
           <div>
-            <p className="mb-2 block text-sm font-medium text-gray-700 dark:text-surface-dark-700">Bandeira do Cartão</p>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setProfile('STD')}
-                className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-ios-lg border-2 px-2 py-3 text-sm font-bold transition-all sm:text-base ${
-                  profile === 'STD'
-                    ? 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300'
-                    : 'border-gray-200 text-gray-500 hover:border-gray-300 dark:border-surface-dark-300 dark:text-surface-dark-500'
-                }`}
-              >
-                <CreditCard size={18} /> Visa / Master
-              </button>
-              <button
-                type="button"
-                onClick={() => setProfile('PREM')}
-                className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-ios-lg border-2 px-2 py-3 text-sm font-bold transition-all sm:text-base ${
-                  profile === 'PREM'
-                    ? 'border-orange-500 bg-orange-50 text-orange-700 dark:bg-orange-950/30 dark:text-orange-300'
-                    : 'border-gray-200 text-gray-500 hover:border-gray-300 dark:border-surface-dark-300 dark:text-surface-dark-500'
-                }`}
-              >
-                <CreditCard size={18} /> Elo / Hiper
-              </button>
+            <p id="calculator-profile-label" className="mb-2 block text-sm font-medium text-gray-700 dark:text-surface-dark-700">Forma de pagamento</p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-labelledby="calculator-profile-label">
+              {CALCULATOR_PROFILES.map((config) => (
+                <button
+                  key={config.id}
+                  type="button"
+                  aria-pressed={profile === config.id}
+                  onClick={() => changeProfile(config.id)}
+                  className={profileButtonClass(profile === config.id, config.activeClassName)}
+                >
+                  {config.id === 'LINK' ? <Link2 size={18} /> : <CreditCard size={18} />} {config.label}
+                </button>
+              ))}
             </div>
           </div>
         </div>
@@ -463,7 +433,7 @@ const Calculator: React.FC = () => {
                 >
                   <div className="mb-1 flex items-center justify-between gap-1">
                     <span className="inline-flex items-center justify-center rounded-full bg-brand-100 px-2 py-0.5 text-xs font-black text-brand-700 dark:bg-brand-900/25 dark:text-brand-300 sm:text-xs">
-                      {item.installments}x
+                      {simulationLabel(profile, item.installments)}
                     </span>
                     <label className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 pl-2 text-xs font-bold text-gray-600 dark:text-surface-dark-500">
                       <input
@@ -476,7 +446,7 @@ const Calculator: React.FC = () => {
                     </label>
                   </div>
                   <div>
-                    <span className="block text-xs font-bold uppercase text-gray-400 dark:text-surface-dark-400">Parcela</span>
+                    <span className="block text-xs font-bold uppercase text-gray-400 dark:text-surface-dark-400">{isDebit ? 'À vista' : 'Parcela'}</span>
                     <span className="block text-xs font-black text-gray-800 dark:text-white sm:text-sm">
                       {formatCurrency(item.installmentValue)}
                     </span>
@@ -528,7 +498,7 @@ const Calculator: React.FC = () => {
               <h2 className="text-xl font-bold text-gray-900 dark:text-white">Configurar Taxas da Maquininha</h2>
               <button
                 type="button"
-                onClick={() => setShowConfig(false)}
+                onClick={closeConfig}
                 className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-ios text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-surface-dark-200"
                 aria-label="Fechar configuração de taxas"
               >
@@ -537,61 +507,50 @@ const Calculator: React.FC = () => {
             </div>
 
             <div className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain p-4 sm:p-6 min-w-0 max-w-full">
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8">
-                <div>
-                  <h3 className="mb-4 rounded bg-emerald-50 p-2 text-center font-bold text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300">Visa / Master</h3>
-                  <div className="space-y-2">
-                    {ratesStd.map((rate, idx) => (
-                      <div key={`std-${idx}`} className="flex items-center gap-2">
-                        <span className="w-8 text-xs font-bold text-gray-500 dark:text-surface-dark-500">{idx + 1}x</span>
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          className="min-h-10 w-full rounded-ios border border-gray-200 bg-white px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-emerald-500 dark:border-surface-dark-300 dark:bg-surface-dark-50 dark:text-white tabular-nums"
-                          value={rate}
-                          placeholder="0,00"
-                          onChange={(event) => setRateAt('STD', idx, event.target.value)}
-                          onBlur={() => {
-                            setRatesStd((current) => current.map((r, i) => i === idx ? (r.trim() ? formatDecimalBRL(parseDecimalBRL(r)) : '0,00') : r));
-                          }}
-                          aria-label={`Taxa Visa / Master ${idx + 1}x`}
-                        />
-                        <span className="text-xs text-gray-400">%</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <h3 className="mb-4 rounded bg-orange-50 p-2 text-center font-bold text-orange-700 dark:bg-orange-950/30 dark:text-orange-300">Elo / Hiper</h3>
-                  <div className="space-y-2">
-                    {ratesPrem.map((rate, idx) => (
-                      <div key={`prem-${idx}`} className="flex items-center gap-2">
-                        <span className="w-8 text-xs font-bold text-gray-500 dark:text-surface-dark-500">{idx + 1}x</span>
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          className="min-h-10 w-full rounded-ios border border-gray-200 bg-white px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-orange-500 dark:border-surface-dark-300 dark:bg-surface-dark-50 dark:text-white tabular-nums"
-                          value={rate}
-                          placeholder="0,00"
-                          onChange={(event) => setRateAt('PREM', idx, event.target.value)}
-                          onBlur={() => {
-                            setRatesPrem((current) => current.map((r, i) => i === idx ? (r.trim() ? formatDecimalBRL(parseDecimalBRL(r)) : '0,00') : r));
-                          }}
-                          aria-label={`Taxa Elo / Hiper ${idx + 1}x`}
-                        />
-                        <span className="text-xs text-gray-400">%</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+              <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3" role="tablist" aria-label="Forma de pagamento das taxas">
+                {CALCULATOR_PROFILES.map((config) => (
+                  <button
+                    key={config.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={configProfile === config.id}
+                    onClick={() => setConfigProfile(config.id)}
+                    className={profileButtonClass(configProfile === config.id, config.activeClassName)}
+                  >
+                    {config.label}
+                  </button>
+                ))}
               </div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
+                {rateInputs[configProfile].map((rate, idx) => (
+                  <div key={`${configProfile}-${idx}`} className="flex items-center gap-2">
+                    <span className="w-12 shrink-0 text-xs font-bold text-gray-500 dark:text-surface-dark-500">
+                      {simulationLabel(configProfile, idx + 1)}
+                    </span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      className="min-h-11 w-full min-w-0 rounded-ios border border-gray-200 bg-white px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-brand-500 dark:border-surface-dark-300 dark:bg-surface-dark-50 dark:text-white tabular-nums"
+                      value={rate}
+                      placeholder="0,00"
+                      onFocus={(event) => event.target.select()}
+                      onChange={(event) => setRateAt(configProfile, idx, () => maskDecimalInput(event.target.value, { maxDecimals: 2, max: 99.99 }))}
+                      onBlur={() => setRateAt(configProfile, idx, (current) => (current.trim() ? formatDecimalBRL(parseDecimalBRL(current)) : '0,00'))}
+                      aria-label={rateFieldLabel(idx)}
+                    />
+                    <span className="text-xs text-gray-400">%</span>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-4 text-xs text-gray-500 dark:text-surface-dark-500">
+                Estas taxas valem só para a calculadora neste aparelho. As taxas da venda ficam em Configurações › Taxas de cartão.
+              </p>
             </div>
 
             <div className="flex flex-col-reverse gap-2 border-t border-gray-200 p-4 dark:border-surface-dark-200 sm:flex-row sm:justify-end sm:gap-3 sm:p-6">
               <button
                 type="button"
-                onClick={() => setShowConfig(false)}
+                onClick={closeConfig}
                 className="inline-flex min-h-11 items-center justify-center rounded-ios-lg px-4 py-2 text-gray-600 transition-colors hover:bg-gray-100 dark:text-surface-dark-600 dark:hover:bg-surface-dark-200"
               >
                 Cancelar

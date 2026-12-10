@@ -46,6 +46,53 @@ describe('Calculator page', () => {
     expect(screen.getAllByText('R$ 1.041,56').length).toBeGreaterThan(0);
   });
 
+  it('simula no link de pagamento só até 12x, com as taxas do link', async () => {
+    const user = userEvent.setup();
+
+    render(<Calculator />);
+
+    await user.type(screen.getByLabelText('Valor da Venda (Quero Receber)'), '1000');
+    await user.click(screen.getByRole('button', { name: /Link de pagamento/i }));
+
+    // 1x a 4,2%: 1000 / (1 - 0,042)
+    expect(screen.getAllByText('R$ 1.043,84').length).toBeGreaterThan(0);
+    expect(screen.getByText('12x')).toBeInTheDocument();
+    expect(screen.queryByText('13x')).not.toBeInTheDocument();
+  });
+
+  it('simula no débito com uma linha só, à vista', async () => {
+    const user = userEvent.setup();
+
+    render(<Calculator />);
+
+    await user.type(screen.getByLabelText('Valor da Venda (Quero Receber)'), '1000');
+    await user.click(screen.getByRole('button', { name: /Débito/i }));
+
+    // 1,87%: 1000 / (1 - 0,0187)
+    expect(screen.getAllByText('R$ 1.019,06').length).toBeGreaterThan(0);
+    expect(screen.queryByText('2x')).not.toBeInTheDocument();
+  });
+
+  it('oferece a bandeira Amex com tabela própria, editável em Configurar taxas', async () => {
+    const user = userEvent.setup();
+
+    render(<Calculator />);
+
+    await user.type(screen.getByLabelText('Valor da Venda (Quero Receber)'), '1000');
+    await user.click(screen.getByRole('button', { name: /Amex/i }));
+    expect(screen.getAllByText('R$ 1.041,56').length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole('button', { name: /Configurar taxas/i }));
+    const firstRate = screen.getByLabelText('Taxa Amex 1x');
+    await user.clear(firstRate);
+    await user.type(firstRate, '5');
+    await user.click(screen.getByRole('button', { name: 'Salvar Alterações' }));
+
+    // 5%: 1000 / 0,95
+    expect(screen.getAllByText('R$ 1.052,63').length).toBeGreaterThan(0);
+    expect(JSON.parse(window.localStorage.getItem('calc_rates_amex') || '[]')[0]).toBe(5);
+  });
+
   it('shows feedback when copying without an amount', async () => {
     const user = userEvent.setup();
 
