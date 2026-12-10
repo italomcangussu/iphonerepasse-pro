@@ -1,7 +1,7 @@
 {
   "versao": 3,
-  "geradoEm": "2026-12-02T20:57:22.940Z",
-  "commit": "38eb3d45",
+  "geradoEm": "2026-12-10T20:24:16.131Z",
+  "commit": "db014ab1",
   "pastas": [
     "components",
     "components/auth",
@@ -39,6 +39,8 @@
     "output/crm",
     "output/playwright",
     "pages",
+    "pages/__snapshots__",
+    "pages/calculator",
     "pages/care",
     "pages/clients",
     "pages/crm",
@@ -47,6 +49,7 @@
     "pages/inventory",
     "pages/legal",
     "pages/pdv",
+    "pages/settings",
     "public",
     "public/brand",
     "public/offline",
@@ -59,6 +62,7 @@
     "scripts/n8n",
     "scripts/smoke",
     "services",
+    "services/crm",
     "services/data",
     "supabase",
     "supabase/functions",
@@ -71,14 +75,14 @@
     "utils"
   ],
   "agentmap": {
-    "arquivos": 834,
-    "sha": "38eb3d4",
+    "arquivos": 988,
+    "sha": "db014ab",
     "hubs": [
-      "scripts/n8n/tool/patch-kit.mjs",
       "types.ts",
-      "scripts/n8n/tool/config.mjs",
+      "scripts/n8n/tool/patch-kit.mjs",
       "utils/inputMasks.ts",
       "services/supabase.ts",
+      "scripts/n8n/tool/config.mjs",
       "services/passwordRecovery.ts",
       "components/motion/transitions.ts",
       "supabase/functions/_shared/crm.ts",
@@ -219,6 +223,11 @@
         "hash": "dc1adc5cbe10"
       },
       {
+        "name": "aso",
+        "origem": "global",
+        "hash": "7ba5831b8903"
+      },
+      {
         "name": "audit-support",
         "origem": "plugin",
         "hash": "2f8810d6a06c"
@@ -239,14 +248,89 @@
         "hash": "5e8776e26d81"
       },
       {
+        "name": "brand-architecture",
+        "origem": "global",
+        "hash": "75d9bc6a0402"
+      },
+      {
+        "name": "brand-audit",
+        "origem": "global",
+        "hash": "f0da8c685961"
+      },
+      {
+        "name": "brand-context",
+        "origem": "global",
+        "hash": "db113155f327"
+      },
+      {
         "name": "brand-guidelines",
         "origem": "global",
         "hash": "f7f3c8d35f22"
       },
       {
+        "name": "brand-identity",
+        "origem": "global",
+        "hash": "bbd13fd04cc7"
+      },
+      {
+        "name": "brand-launch",
+        "origem": "global",
+        "hash": "71bfe4b9c2c8"
+      },
+      {
+        "name": "brand-manifesto",
+        "origem": "global",
+        "hash": "ff7f4ae526bb"
+      },
+      {
+        "name": "brand-measurement",
+        "origem": "global",
+        "hash": "c4b9e66b9b61"
+      },
+      {
+        "name": "brand-messaging",
+        "origem": "global",
+        "hash": "9d57404f5005"
+      },
+      {
+        "name": "brand-naming",
+        "origem": "global",
+        "hash": "09a095fd41b7"
+      },
+      {
+        "name": "brand-packaging",
+        "origem": "global",
+        "hash": "99a25d3d6b6d"
+      },
+      {
+        "name": "brand-partnerships",
+        "origem": "global",
+        "hash": "cd6df68ee775"
+      },
+      {
+        "name": "brand-positioning",
+        "origem": "global",
+        "hash": "e9d0c829be53"
+      },
+      {
         "name": "brand-review",
         "origem": "plugin",
         "hash": "b01afddf9232"
+      },
+      {
+        "name": "brand-story",
+        "origem": "global",
+        "hash": "63f9511e061d"
+      },
+      {
+        "name": "brand-strategy",
+        "origem": "global",
+        "hash": "004a5ad86d27"
+      },
+      {
+        "name": "brand-voice",
+        "origem": "global",
+        "hash": "54a56744117e"
       },
       {
         "name": "brandkit",
@@ -344,6 +428,11 @@
         "hash": "2df10d5b4d95"
       },
       {
+        "name": "competitor-branding",
+        "origem": "global",
+        "hash": "9ab1ab36d974"
+      },
+      {
         "name": "compliance-check",
         "origem": "plugin",
         "hash": "fac5f9a1726a"
@@ -356,7 +445,7 @@
       {
         "name": "computer-use",
         "origem": "global",
-        "hash": "6419991402ba"
+        "hash": "79e4349ac097"
       },
       {
         "name": "configurar-orcamento",
@@ -526,7 +615,7 @@
       {
         "name": "docx",
         "origem": "global",
-        "hash": "2c57cdc0688e"
+        "hash": "c079a67b5adc"
       },
       {
         "name": "draft-content",
@@ -601,7 +690,7 @@
       {
         "name": "fabuloso",
         "origem": "global",
-        "hash": "eaf43621688a"
+        "hash": "58ec5aed20c6"
       },
       {
         "name": "fabuloso-agente",
@@ -616,7 +705,7 @@
       {
         "name": "fabuloso-design",
         "origem": "global",
-        "hash": "0b52dcddf569"
+        "hash": "cf87944921b8"
       },
       {
         "name": "fabuloso-diretor",
@@ -934,6 +1023,11 @@
         "hash": "91ec7fecc265"
       },
       {
+        "name": "personal-brand",
+        "origem": "global",
+        "hash": "ce0598968cac"
+      },
+      {
         "name": "pipeline-review",
         "origem": "plugin",
         "hash": "0700cd81d1d2"
@@ -951,7 +1045,7 @@
       {
         "name": "pptx",
         "origem": "global",
-        "hash": "4c66c0218ea1"
+        "hash": "b4817102d454"
       },
       {
         "name": "process-doc",
@@ -997,6 +1091,11 @@
         "name": "real-sound",
         "origem": "global",
         "hash": "104c8d79d0fd"
+      },
+      {
+        "name": "rebranding",
+        "origem": "global",
+        "hash": "5424ff966304"
       },
       {
         "name": "receiving-code-review",
@@ -1171,7 +1270,7 @@
       {
         "name": "skill-creator",
         "origem": "global",
-        "hash": "23d3f559f29c"
+        "hash": "03bef09a12ab"
       },
       {
         "name": "skill-installer",
@@ -1267,6 +1366,11 @@
         "name": "systematic-debugging",
         "origem": "global",
         "hash": "3f62d80ed6a2"
+      },
+      {
+        "name": "target-audience",
+        "origem": "global",
+        "hash": "8d8d3054d9b2"
       },
       {
         "name": "team-pipeline",

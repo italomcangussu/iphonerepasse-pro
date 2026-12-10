@@ -145,3 +145,9 @@ Uma entrada por sessão: data, o que mudou no contexto e por quê.
 - Tarefa: "Reservar com esta simulação" leva as trocas à reserva; filtro de armazenamento no estoque; trocas da reserva (vários aparelhos, até 10) levadas ao PDV em "Vender reservado".
 - Contexto: `CLAUDE.md` (linha de deploy manual + índice de reservas), `conhecimento/reservas.md`, `arquitetura.md` (1 fluxo). Pendências em `.fabuloso/pendencias.md`.
 - Banco: migration `20261202120000_reservation_trade_in_items` aplicada no remoto (função `private.reservation_trade_in_item`); nenhuma edge function.
+
+## 2026-12-10 — Atualizações Repasse (Cofre, catálogo, link de pagamento, calculadora)
+- Modo: tarefa. Orquestrador: Fable 5.2. Commits 53cebe2..db014ab.
+- Tarefa: dinheiro da venda entra no Cofre; editar/excluir modelos e cores do catálogo; link de pagamento (taxas 1x–12x) nas condições; calculadora com Débito, Amex e Link.
+- Contexto: `conhecimento/financeiro.md`, novos `calculadora.md` e `estoque-catalogo.md`, `CLAUDE.md` (3 linhas de índice), `arquitetura.md` (módulos e 2 fluxos).
+- Banco: migration `20261210120000_payment_link_rates.sql` criada e testada no PGlite, NÃO aplicada no remoto (pendente); nenhuma edge function.

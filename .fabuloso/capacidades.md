@@ -49,6 +49,6 @@
 ### Estrutural/arquitetura
 - `architecture`, `system-design`, `deploy-checklist`, `brainstorming`, `writing-plans`, `executing-plans`, `subagent-driven-development`, `dispatching-parallel-agents`, `using-git-worktrees`, `finishing-a-development-branch`.
 ### Outras (raramente relevantes)
-- `playwright`, `built-in-browser`, `chrome-browser`, `computer-use` (navegador/tela), `imagegen*`, `image-to-code`, `brandkit`, `humanizer`, `full-output-enforcement`, `openai-docs`, `skill-*`/`plugin-*`/`Hook Development`… (criação de skills/plugins).
+- `playwright`, `built-in-browser`, `chrome-browser`, `computer-use` (navegador/tela), `imagegen*`, `image-to-code`, `brandkit`, `humanizer`, `full-output-enforcement`, `openai-docs`, `aso`, `brand-*`, `competitor-branding`, `personal-brand`, `rebranding`, `target-audience` (marca/marketing), `skill-*`/`plugin-*`/`Hook Development`… (criação de skills/plugins).
 - `review-agent`, `evolver:*` (setup/evolve/status/deploy) — revisão e otimização por subagente; fora da execução fabuloso.
 - Swift/Xcode nativo (o projeto é PWA, sem app nativo): `swiftui-specialist`, `swiftui-whats-new-27`, `app-intents-specialist`, `app-intents-whats-new-27`, `app-resizability`, `building-document-based-swiftui-applications`, `modernize-tests`, `xctrace`, `audit-xcode-security-settings`, `adopt-c-bounds-safety`, `device-interaction`.

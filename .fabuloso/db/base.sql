@@ -1,6 +1,6 @@
 -- base.sql — DDL do schema remoto. Gerado por `fabuloso.mjs db`; não edite.
 -- É a base do banco de teste em PGlite (`fabuloso.mjs pg`): schema real do remoto + migrations locais pendentes.
---@@ meta {"versao":1,"postgres":"17.6","schemas":["private","public"],"extensoes":[{"nome":"pg_cron","schema":"pg_catalog"},{"nome":"pg_stat_statements","schema":"extensions"},{"nome":"pgcrypto","schema":"extensions"},{"nome":"supabase_vault","schema":"vault"},{"nome":"uuid-ossp","schema":"extensions"}],"papeis":["anon","authenticated","authenticator","cli_login_postgres","dashboard_user","pgbouncer","postgres","service_role","supabase_auth_admin","supabase_etl_admin","supabase_privileged_role","supabase_read_only_user","supabase_realtime_admin","supabase_replication_admin","supabase_storage_admin"],"migracoes":["20260211124957","20260215173500","20260215175000","20260215213000","20260215232000","20260215235900","20260216090000","20260216103000","20260216123000","20260216150000","20260217103000","20260415183000","20260416113000","20260416143000","20260416154712","20260416155315","20260416162000","20260416162500","20260416170000","20260416174500","20260416191500","20260416220000","20260416230000","20260416231005","20260416233000","20260416234500","20260417125800","20260417141000","20260417194000","20260418123000","20260419093000","20260423120000","20260423193000","20260424140000","20260424150500","20260424160000","20260427000000","20260427133537","20260427133613","20260427200000","20260427210000","20260427220000","20260428000000","20260429000000","20260501000000","20260501090000","20260501120000","20260501121000","20260501130000","20260504130000","20260505161000","20260506164000","20260511125000","20260511161000","20260512090000","20260512120000","20260513205700","20260514155038","20260514160527","20260517120000","20260522170000","20260522170800","20260522174438","20260522180000","20260528130000","20260528133000","20260528160809","20260528161909","20260529130000","20260529143000","20260529162000","20260529163500","20260529170000","20260529171500","20260529173000","20260529174000","20260529174500","20260529175500","20260530120000","20260603120000","20260605120000","20260605134001","20260610150000","20260610154500","20260610161000","20260610162000","20260610162500","20260610175934","20260611181129","20260612143000","20260612144500","20260613134500","20260613150000","20260614160000","20260615120000","20260618150801","20260620230000","20260623160000","20260626120000","20260626120500","20260628120000","20260628130410","20260628140000","20260630182641","20260701130000","20260705120000","20260706151306","20260706153746","20260706190511","20260707143741","20260708120000","20260708150000","20260708154341","20260709150921","20260709151958","20260709153400","20260709153855","20260709154413","20260709154855","20260709160000","20260709160207","20260709161802","20260709162311","20260709163219","20260718120000","20260720120000","20260723120000","20260723150000","20260727190000","20260727205026","20260729170000","20260803120000","20260803132923","20260822120000","20260825160000","20260825200000","20260911011922","20260911113452","20260911113505","20260911113527","20260921181308","20260927205115","20260928212451","20260929131000","20261015120000","20261015120100","20261019120000","20261023120000","20261024120000","20261101120000","20261101130000","20261109190000","20261110120000","20261110150000","20261110170000","20261111120000","20261202120000"]}
+--@@ meta {"versao":1,"postgres":"17.6","schemas":["private","public"],"extensoes":[{"nome":"pg_cron","schema":"pg_catalog"},{"nome":"pg_stat_statements","schema":"extensions"},{"nome":"pgcrypto","schema":"extensions"},{"nome":"supabase_vault","schema":"vault"},{"nome":"uuid-ossp","schema":"extensions"}],"papeis":["anon","authenticated","authenticator","cli_login_postgres","dashboard_user","pgbouncer","postgres","service_role","supabase_auth_admin","supabase_etl_admin","supabase_privileged_role","supabase_read_only_user","supabase_realtime_admin","supabase_replication_admin","supabase_storage_admin"],"migracoes":["20260211124957","20260215173500","20260215175000","20260215213000","20260215232000","20260215235900","20260216090000","20260216103000","20260216123000","20260216150000","20260217103000","20260415183000","20260416113000","20260416143000","20260416154712","20260416155315","20260416162000","20260416162500","20260416170000","20260416174500","20260416191500","20260416220000","20260416230000","20260416231005","20260416233000","20260416234500","20260417125800","20260417141000","20260417194000","20260418123000","20260419093000","20260423120000","20260423193000","20260424140000","20260424150500","20260424160000","20260427000000","20260427133537","20260427133613","20260427200000","20260427210000","20260427220000","20260428000000","20260429000000","20260501000000","20260501090000","20260501120000","20260501121000","20260501130000","20260504130000","20260505161000","20260506164000","20260511125000","20260511161000","20260512090000","20260512120000","20260513205700","20260514155038","20260514160527","20260517120000","20260522170000","20260522170800","20260522174438","20260522180000","20260528130000","20260528133000","20260528160809","20260528161909","20260529130000","20260529143000","20260529162000","20260529163500","20260529170000","20260529171500","20260529173000","20260529174000","20260529174500","20260529175500","20260530120000","20260603120000","20260605120000","20260605134001","20260610150000","20260610154500","20260610161000","20260610162000","20260610162500","20260610175934","20260611181129","20260612143000","20260612144500","20260613134500","20260613150000","20260614160000","20260615120000","20260618150801","20260620230000","20260623160000","20260626120000","20260626120500","20260628120000","20260628130410","20260628140000","20260630182641","20260701130000","20260705120000","20260706151306","20260706153746","20260706190511","20260707143741","20260708120000","20260708150000","20260708154341","20260709150921","20260709151958","20260709153400","20260709153855","20260709154413","20260709154855","20260709160000","20260709160207","20260709161802","20260709162311","20260709163219","20260718120000","20260720120000","20260723120000","20260723150000","20260727190000","20260727205026","20260729170000","20260803120000","20260803132923","20260822120000","20260825160000","20260825200000","20260911011922","20260911113452","20260911113505","20260911113527","20260921181308","20260927205115","20260928212451","20260929131000","20261015120000","20261015120100","20261019120000","20261023120000","20261024120000","20261101120000","20261101130000","20261109190000","20261110120000","20261110150000","20261110170000","20261111120000","20261202120000","20261208120000","20261208130000"]}
 --@@ 10 schema private
 create schema if not exists private;
 --@@ 30 sequencia public.app_user_activity_logs_id_seq
@@ -2072,6 +2072,21 @@ begin
   ) using p_from, p_to;
 end;
 $function$;
+--@@ 45 funcao private.crm_can_access_lead(p_lead_id text)
+CREATE OR REPLACE FUNCTION private.crm_can_access_lead(p_lead_id text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select auth.role() = 'service_role'
+    or exists (
+      select 1
+      from public.crm_leads l
+      where l.id = p_lead_id
+        and public.crm_can_access_store(l.store_id)
+    );
+$function$;
 --@@ 45 funcao private.customers_normalize_birth_date()
 CREATE OR REPLACE FUNCTION private.customers_normalize_birth_date()
  RETURNS trigger
@@ -2112,6 +2127,199 @@ begin
   values (gen_random_uuid()::text, v_name, v_email, p_user_id, p_tenant_id)
   returning id into v_seller_id;
   return v_seller_id;
+end;
+$function$;
+--@@ 45 funcao private.get_lead_full_data_unchecked(p_lead_id text)
+CREATE OR REPLACE FUNCTION private.get_lead_full_data_unchecked(p_lead_id text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_lead jsonb;
+  v_conversations jsonb;
+  v_stage_history jsonb;
+  v_traceability jsonb;
+begin
+  if p_lead_id is null or btrim(p_lead_id) = '' then
+    return jsonb_build_object('success', false, 'error', 'lead_id is required');
+  end if;
+
+  select to_jsonb(l)
+  into v_lead
+  from public.crm_leads l
+  where l.id = p_lead_id
+  limit 1;
+
+  if v_lead is null then
+    return jsonb_build_object('success', false, 'error', 'Lead not found', 'lead_id', p_lead_id);
+  end if;
+
+  select coalesce(jsonb_agg(
+    to_jsonb(conv) || jsonb_build_object(
+      'messages', coalesce(msg.messages, '[]'::jsonb)
+    )
+    order by conv.last_message_at desc nulls last
+  ), '[]'::jsonb)
+  into v_conversations
+  from (
+    select c.*
+    from public.crm_conversations c
+    where c.lead_id = p_lead_id
+    order by c.last_message_at desc nulls last, c.created_at desc, c.id desc
+    limit 1
+  ) conv
+  left join lateral (
+    select coalesce(jsonb_agg(to_jsonb(m) - 'webhook_payload' order by m.created_at desc), '[]'::jsonb) as messages
+    from (
+      select m.*
+      from public.crm_messages m
+      where m.conversation_id = conv.id
+      order by m.created_at desc, m.id desc
+      limit 1
+    ) m
+  ) msg on true;
+
+  select coalesce(jsonb_agg(to_jsonb(h) order by h.created_at desc), '[]'::jsonb)
+  into v_stage_history
+  from (
+    select h.*
+    from public.crm_lead_stage_history h
+    where h.lead_id = p_lead_id
+    order by h.created_at desc nulls last, h.id desc
+    limit 1
+  ) h;
+
+  with lead_row as (
+    select l.*, c.name as customer_name, c.phone as customer_phone, c.alternative_phone as customer_alternative_phone
+    from public.crm_leads l
+    left join public.customers c on c.id = l.customer_id
+    where l.id = p_lead_id
+  ),
+  ad_row as (
+    select
+      a.group_key,
+      a.source_app,
+      a.raw_source_id,
+      a.detected_at,
+      g.auto_name,
+      g.sample_title,
+      g.sample_body,
+      g.sample_media_url,
+      g.sample_thumbnail_url,
+      g.sample_source_url
+    from public.crm_meta_ads_attributions a
+    left join public.crm_meta_ads_groups g on g.group_key = a.group_key
+    where a.lead_id = p_lead_id
+    order by a.detected_at desc nulls last, a.id desc
+    limit 1
+  ),
+  direct_sales as (
+    select s.*
+    from public.sales s
+    where s.crm_lead_id = p_lead_id
+    order by s.date desc nulls last, s.created_at desc nulls last, s.id desc
+    limit 10
+  ),
+  inferred_sales as (
+    select s.*
+    from public.sales s
+    join lead_row l on l.customer_id is not null and s.customer_id = l.customer_id
+    where s.crm_lead_id is distinct from p_lead_id
+    order by s.date desc nulls last, s.created_at desc nulls last, s.id desc
+    limit 10
+  ),
+  direct_summary as (
+    select
+      count(*)::int as direct_count,
+      coalesce(sum(s.total), 0) as direct_revenue,
+      coalesce(jsonb_agg(to_jsonb(s) order by s.date desc nulls last, s.created_at desc nulls last), '[]'::jsonb) as direct
+    from direct_sales s
+  ),
+  inferred_summary as (
+    select
+      count(*)::int as inferred_count,
+      coalesce(sum(s.total), 0) as inferred_revenue,
+      coalesce(jsonb_agg(to_jsonb(s) order by s.date desc nulls last, s.created_at desc nulls last), '[]'::jsonb) as inferred
+    from inferred_sales s
+  )
+  select jsonb_build_object(
+    'customer_link', jsonb_build_object(
+      'customer_id', l.customer_id,
+      'customer_name', l.customer_name,
+      'source', case
+        when l.customer_id is not null then 'explicit_customer_id'
+        when exists (
+          select 1 from public.customers c
+          where public.normalize_phone(c.phone) = l.phone_normalized
+        ) then 'phone_match'
+        when exists (
+          select 1 from public.customers c
+          where public.normalize_phone(c.alternative_phone) = l.phone_normalized
+        ) then 'alternative_phone_match'
+        else 'unmatched'
+      end,
+      'confidence', case
+        when l.customer_id is not null then 'direct'
+        when exists (
+          select 1 from public.customers c
+          where public.normalize_phone(c.phone) = l.phone_normalized
+        ) then 'high'
+        when exists (
+          select 1 from public.customers c
+          where public.normalize_phone(c.alternative_phone) = l.phone_normalized
+        ) then 'medium'
+        else 'none'
+      end
+    ),
+    'ads', jsonb_build_object(
+      'is_ad_lead', (
+        coalesce(l.source, '') in ('meta_ads', 'instagram_ads', 'click_to_whatsapp')
+        or l.source_ad_context is not null
+        or ad.group_key is not null
+      ),
+      'source', l.source,
+      'campaign_id', coalesce(l.source_campaign_id, l.source_ad_context->>'campaign_id', ad.raw_source_id),
+      'campaign_title', coalesce(l.source_campaign_title, l.source_ad_context->>'campaign_title', ad.auto_name, ad.sample_title),
+      'campaign_body', coalesce(l.source_ad_context->>'campaign_body', ad.sample_body),
+      'group_key', ad.group_key,
+      'source_app', ad.source_app,
+      'sample_media_url', ad.sample_media_url,
+      'sample_thumbnail_url', ad.sample_thumbnail_url,
+      'sample_source_url', ad.sample_source_url
+    ),
+    'sales', jsonb_build_object(
+      'direct', ds.direct,
+      'inferred_by_customer', ins.inferred,
+      'direct_revenue', ds.direct_revenue,
+      'inferred_revenue', ins.inferred_revenue,
+      'purchase_count', ds.direct_count + ins.inferred_count,
+      'last_sale', (
+        select to_jsonb(x)
+        from (
+          select * from direct_sales
+          union all
+          select * from inferred_sales
+          order by date desc nulls last, created_at desc nulls last, id desc
+          limit 1
+        ) x
+      )
+    )
+  )
+  into v_traceability
+  from lead_row l
+  left join ad_row ad on true
+  cross join direct_summary ds
+  cross join inferred_summary ins;
+
+  return jsonb_build_object(
+    'success', true,
+    'lead', v_lead,
+    'conversations', coalesce(v_conversations, '[]'::jsonb),
+    'stage_history', coalesce(v_stage_history, '[]'::jsonb),
+    'traceability', coalesce(v_traceability, '{}'::jsonb)
+  );
 end;
 $function$;
 --@@ 45 funcao private.legacy_membership_role(p_user_id uuid)
@@ -6417,190 +6625,14 @@ CREATE OR REPLACE FUNCTION public.get_lead_full_data(p_lead_id text)
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-declare
-  v_lead jsonb;
-  v_conversations jsonb;
-  v_stage_history jsonb;
-  v_traceability jsonb;
 begin
   if p_lead_id is null or btrim(p_lead_id) = '' then
     return jsonb_build_object('success', false, 'error', 'lead_id is required');
   end if;
-
-  select to_jsonb(l)
-  into v_lead
-  from public.crm_leads l
-  where l.id = p_lead_id
-  limit 1;
-
-  if v_lead is null then
+  if not private.crm_can_access_lead(p_lead_id) then
     return jsonb_build_object('success', false, 'error', 'Lead not found', 'lead_id', p_lead_id);
   end if;
-
-  select coalesce(jsonb_agg(
-    to_jsonb(conv) || jsonb_build_object(
-      'messages', coalesce(msg.messages, '[]'::jsonb)
-    )
-    order by conv.last_message_at desc nulls last
-  ), '[]'::jsonb)
-  into v_conversations
-  from (
-    select c.*
-    from public.crm_conversations c
-    where c.lead_id = p_lead_id
-    order by c.last_message_at desc nulls last, c.created_at desc, c.id desc
-    limit 1
-  ) conv
-  left join lateral (
-    select coalesce(jsonb_agg(to_jsonb(m) - 'webhook_payload' order by m.created_at desc), '[]'::jsonb) as messages
-    from (
-      select m.*
-      from public.crm_messages m
-      where m.conversation_id = conv.id
-      order by m.created_at desc, m.id desc
-      limit 1
-    ) m
-  ) msg on true;
-
-  select coalesce(jsonb_agg(to_jsonb(h) order by h.created_at desc), '[]'::jsonb)
-  into v_stage_history
-  from (
-    select h.*
-    from public.crm_lead_stage_history h
-    where h.lead_id = p_lead_id
-    order by h.created_at desc nulls last, h.id desc
-    limit 1
-  ) h;
-
-  with lead_row as (
-    select l.*, c.name as customer_name, c.phone as customer_phone, c.alternative_phone as customer_alternative_phone
-    from public.crm_leads l
-    left join public.customers c on c.id = l.customer_id
-    where l.id = p_lead_id
-  ),
-  ad_row as (
-    select
-      a.group_key,
-      a.source_app,
-      a.raw_source_id,
-      a.detected_at,
-      g.auto_name,
-      g.sample_title,
-      g.sample_body,
-      g.sample_media_url,
-      g.sample_thumbnail_url,
-      g.sample_source_url
-    from public.crm_meta_ads_attributions a
-    left join public.crm_meta_ads_groups g on g.group_key = a.group_key
-    where a.lead_id = p_lead_id
-    order by a.detected_at desc nulls last, a.id desc
-    limit 1
-  ),
-  direct_sales as (
-    select s.*
-    from public.sales s
-    where s.crm_lead_id = p_lead_id
-    order by s.date desc nulls last, s.created_at desc nulls last, s.id desc
-    limit 10
-  ),
-  inferred_sales as (
-    select s.*
-    from public.sales s
-    join lead_row l on l.customer_id is not null and s.customer_id = l.customer_id
-    where s.crm_lead_id is distinct from p_lead_id
-    order by s.date desc nulls last, s.created_at desc nulls last, s.id desc
-    limit 10
-  ),
-  direct_summary as (
-    select
-      count(*)::int as direct_count,
-      coalesce(sum(s.total), 0) as direct_revenue,
-      coalesce(jsonb_agg(to_jsonb(s) order by s.date desc nulls last, s.created_at desc nulls last), '[]'::jsonb) as direct
-    from direct_sales s
-  ),
-  inferred_summary as (
-    select
-      count(*)::int as inferred_count,
-      coalesce(sum(s.total), 0) as inferred_revenue,
-      coalesce(jsonb_agg(to_jsonb(s) order by s.date desc nulls last, s.created_at desc nulls last), '[]'::jsonb) as inferred
-    from inferred_sales s
-  )
-  select jsonb_build_object(
-    'customer_link', jsonb_build_object(
-      'customer_id', l.customer_id,
-      'customer_name', l.customer_name,
-      'source', case
-        when l.customer_id is not null then 'explicit_customer_id'
-        when exists (
-          select 1 from public.customers c
-          where public.normalize_phone(c.phone) = l.phone_normalized
-        ) then 'phone_match'
-        when exists (
-          select 1 from public.customers c
-          where public.normalize_phone(c.alternative_phone) = l.phone_normalized
-        ) then 'alternative_phone_match'
-        else 'unmatched'
-      end,
-      'confidence', case
-        when l.customer_id is not null then 'direct'
-        when exists (
-          select 1 from public.customers c
-          where public.normalize_phone(c.phone) = l.phone_normalized
-        ) then 'high'
-        when exists (
-          select 1 from public.customers c
-          where public.normalize_phone(c.alternative_phone) = l.phone_normalized
-        ) then 'medium'
-        else 'none'
-      end
-    ),
-    'ads', jsonb_build_object(
-      'is_ad_lead', (
-        coalesce(l.source, '') in ('meta_ads', 'instagram_ads', 'click_to_whatsapp')
-        or l.source_ad_context is not null
-        or ad.group_key is not null
-      ),
-      'source', l.source,
-      'campaign_id', coalesce(l.source_campaign_id, l.source_ad_context->>'campaign_id', ad.raw_source_id),
-      'campaign_title', coalesce(l.source_campaign_title, l.source_ad_context->>'campaign_title', ad.auto_name, ad.sample_title),
-      'campaign_body', coalesce(l.source_ad_context->>'campaign_body', ad.sample_body),
-      'group_key', ad.group_key,
-      'source_app', ad.source_app,
-      'sample_media_url', ad.sample_media_url,
-      'sample_thumbnail_url', ad.sample_thumbnail_url,
-      'sample_source_url', ad.sample_source_url
-    ),
-    'sales', jsonb_build_object(
-      'direct', ds.direct,
-      'inferred_by_customer', ins.inferred,
-      'direct_revenue', ds.direct_revenue,
-      'inferred_revenue', ins.inferred_revenue,
-      'purchase_count', ds.direct_count + ins.inferred_count,
-      'last_sale', (
-        select to_jsonb(x)
-        from (
-          select * from direct_sales
-          union all
-          select * from inferred_sales
-          order by date desc nulls last, created_at desc nulls last, id desc
-          limit 1
-        ) x
-      )
-    )
-  )
-  into v_traceability
-  from lead_row l
-  left join ad_row ad on true
-  cross join direct_summary ds
-  cross join inferred_summary ins;
-
-  return jsonb_build_object(
-    'success', true,
-    'lead', v_lead,
-    'conversations', coalesce(v_conversations, '[]'::jsonb),
-    'stage_history', coalesce(v_stage_history, '[]'::jsonb),
-    'traceability', coalesce(v_traceability, '{}'::jsonb)
-  );
+  return private.get_lead_full_data_unchecked(p_lead_id);
 end;
 $function$;
 --@@ 45 funcao public.get_lead_state(p_lead_id text)
@@ -10092,6 +10124,10 @@ declare
 begin
   if p_lead_id is null or btrim(p_lead_id) = '' then
     raise exception 'lead_id is required';
+  end if;
+
+  if not private.crm_can_access_lead(p_lead_id) then
+    raise exception 'Lead not found: %', p_lead_id;
   end if;
 
   update public.crm_leads
@@ -14535,8 +14571,12 @@ revoke all on routine private.care_overdue_cutoff() from public, anon, authentic
 revoke all on routine private.care_try_activate(uuid) from public, anon, authenticated, service_role;
 --@@ 89 revoke-funcao private.copy_tenant_rows(text,uuid,uuid,text)
 revoke all on routine private.copy_tenant_rows(text,uuid,uuid,text) from public, anon, authenticated, service_role;
+--@@ 89 revoke-funcao private.crm_can_access_lead(text)
+revoke all on routine private.crm_can_access_lead(text) from public, anon, authenticated, service_role;
 --@@ 89 revoke-funcao private.ensure_tenant_seller(uuid,uuid)
 revoke all on routine private.ensure_tenant_seller(uuid,uuid) from public, anon, authenticated, service_role;
+--@@ 89 revoke-funcao private.get_lead_full_data_unchecked(text)
+revoke all on routine private.get_lead_full_data_unchecked(text) from public, anon, authenticated, service_role;
 --@@ 89 revoke-funcao private.mirror_primary_membership(uuid,uuid,text)
 revoke all on routine private.mirror_primary_membership(uuid,uuid,text) from public, anon, authenticated, service_role;
 --@@ 89 revoke-funcao private.propagate_primary_membership()
@@ -15267,8 +15307,6 @@ grant execute on routine get_lead_custom_values(text) to authenticated;
 grant execute on routine get_lead_custom_values(text) to public;
 --@@ 90 grant-funcao get_lead_custom_values(text)→service_role
 grant execute on routine get_lead_custom_values(text) to service_role;
---@@ 90 grant-funcao get_lead_full_data(text)→anon
-grant execute on routine get_lead_full_data(text) to anon;
 --@@ 90 grant-funcao get_lead_full_data(text)→authenticated
 grant execute on routine get_lead_full_data(text) to authenticated;
 --@@ 90 grant-funcao get_lead_full_data(text)→service_role
@@ -15521,6 +15559,8 @@ grant execute on routine preview_campaign_audience(text,jsonb,integer) to authen
 grant execute on routine preview_campaign_audience(text,jsonb,integer) to public;
 --@@ 90 grant-funcao preview_campaign_audience(text,jsonb,integer)→service_role
 grant execute on routine preview_campaign_audience(text,jsonb,integer) to service_role;
+--@@ 90 grant-funcao private.get_lead_full_data_unchecked(text)→service_role
+grant execute on routine private.get_lead_full_data_unchecked(text) to service_role;
 --@@ 90 grant-funcao private.transfer_between_accounts_impl(numeric,text,text)→aut
 grant execute on routine private.transfer_between_accounts_impl(numeric,text,text) to authenticated;
 --@@ 90 grant-funcao private.transfer_between_accounts_impl(numeric,text,text)→ser

@@ -13,18 +13,19 @@ Gerado por `shield.mjs superficie`. Tudo o que recebe dado do usuário e a defes
 | campo de texto | components/crm/ConversationsListPanel.tsx:162 | 1 campo(s), 1 sem limite | nenhuma vista |
 | campo de texto | components/crm/CRMCrudField.tsx:87 | 1 campo(s), 1 sem limite | nenhuma vista |
 | campo de texto | components/marketing/AudienceTab.tsx:133 | 1 campo(s), 1 sem limite | nenhuma vista |
-| campo de texto | components/marketing/CampaignsTab.tsx:215 | 2 campo(s), 2 sem limite | nenhuma vista |
+| campo de texto | components/marketing/CampaignsTab.tsx:204 | 2 campo(s), 2 sem limite | nenhuma vista |
 | campo de texto | components/marketing/OpportunitiesTab.tsx:697 | 1 campo(s), 1 sem limite | nenhuma vista |
 | campo de texto | components/marketing/ScriptsTab.tsx:69 | 4 campo(s), 4 sem limite | nenhuma vista |
 | campo de texto | components/reservation/ReservationPaymentFields.tsx:168 | 6 campo(s), 6 sem limite | nenhuma vista |
-| campo de texto | components/SaleCompleteEditModal.tsx:587 | 18 campo(s), 18 sem limite | nenhuma vista |
-| campo de texto | components/StockFormModal.tsx:1264 | 8 campo(s), 8 sem limite | nenhuma vista |
+| campo de texto | components/SaleCompleteEditModal.tsx:600 | 18 campo(s), 18 sem limite | nenhuma vista |
+| campo de texto | components/stock-form/DeviceCatalogManagerModal.tsx:72 | 1 campo(s), 1 sem limite | nenhuma vista |
+| campo de texto | components/StockFormModal.tsx:1277 | 8 campo(s), 8 sem limite | nenhuma vista |
 | campo de texto | components/StockReservationModal.tsx:363 | 3 campo(s), 3 sem limite | nenhuma vista |
 | campo de texto | components/StockSimulatorModal.tsx:104 | 6 campo(s), 6 sem limite | nenhuma vista |
 | campo de texto | components/ui/Combobox.tsx:226 | 1 campo(s), 1 sem limite | nenhuma vista |
 | campo de texto | components/WhatsAppSendFailure.tsx:78 | 1 campo(s), 1 sem limite | nenhuma vista |
-| campo de texto | pages/Calculator.tsx:363 | 3 campo(s), 3 sem limite | nenhuma vista |
-| campo de texto | pages/CardFeesSettings.tsx:152 | 2 campo(s), 2 sem limite | nenhuma vista |
+| campo de texto | pages/Calculator.tsx:343 | 2 campo(s), 2 sem limite | nenhuma vista |
+| campo de texto | pages/CardFeesSettings.tsx:135 | 2 campo(s), 2 sem limite | nenhuma vista |
 | campo de texto | pages/care/CareFields.tsx:37 | 3 campo(s), 3 sem limite | nenhuma vista |
 | campo de texto | pages/care/contract/BenefitsSection.tsx:45 | 1 campo(s), 1 sem limite | nenhuma vista |
 | campo de texto | pages/care/contract/ContractDetailModal.tsx:45 | 1 campo(s), 1 sem limite | nenhuma vista |
@@ -38,13 +39,16 @@ Gerado por `shield.mjs superficie`. Tudo o que recebe dado do usuário e a defes
 | campo de texto | pages/care/tabs/CareContractsTab.tsx:78 | 1 campo(s), 1 sem limite | nenhuma vista |
 | campo de texto | pages/care/tabs/CareServiceRequestsTab.tsx:54 | 2 campo(s), 2 sem limite | nenhuma vista |
 | campo de texto | pages/Clients.tsx:287 | 7 campo(s), 3 sem limite | nenhuma vista |
-| campo de texto | pages/crm/AdminAgentPage.tsx:190 | 2 campo(s), 2 sem limite | nenhuma vista |
-| campo de texto | pages/crm/AISettingsPage.tsx:273 | 3 campo(s), 3 sem limite | nenhuma vista |
+| campo de texto | pages/crm/AdminAgentPage.tsx:227 | 2 campo(s), 2 sem limite | nenhuma vista |
+| campo de texto | pages/crm/AISettingsPage.tsx:306 | 3 campo(s), 3 sem limite | nenhuma vista |
 | campo de texto | pages/crm/CommentsPage.tsx:233 | 1 campo(s), 1 sem limite | nenhuma vista |
-| campo de texto | pages/crm/ConversationsPage.tsx:2109 | 6 campo(s), 6 sem limite | nenhuma vista |
+| campo de texto | pages/crm/conversations/MessageActionModals.tsx:31 | 1 campo(s), 1 sem limite | nenhuma vista |
+| campo de texto | pages/crm/conversations/NewConversationModal.tsx:37 | 3 campo(s), 3 sem limite | nenhuma vista |
+| campo de texto | pages/crm/conversations/SaveViewModal.tsx:46 | 1 campo(s), 1 sem limite | nenhuma vista |
+| campo de texto | pages/crm/ConversationsPage.tsx:1492 | 1 campo(s), 1 sem limite | nenhuma vista |
 | campo de texto | pages/crm/SimulatorPage.tsx:405 | 19 campo(s), 19 sem limite | nenhuma vista |
-| campo de texto | pages/CRMChannels.tsx:798 | 16 campo(s), 16 sem limite | nenhuma vista |
-| campo de texto | pages/CRMLeads.tsx:411 | 1 campo(s), 1 sem limite | nenhuma vista |
+| campo de texto | pages/CRMChannels.tsx:612 | 16 campo(s), 16 sem limite | nenhuma vista |
+| campo de texto | pages/CRMLeads.tsx:377 | 1 campo(s), 1 sem limite | nenhuma vista |
 | campo de texto | pages/Debtors.tsx:409 | 12 campo(s), 9 sem limite | nenhuma vista |
 | campo de texto | pages/finance/PayableDebtsTab.tsx:97 | 1 campo(s), 1 sem limite | nenhuma vista |
 | campo de texto | pages/finance/TransactionFormModal.tsx:172 | 2 campo(s), 2 sem limite | nenhuma vista |
@@ -53,18 +57,26 @@ Gerado por `shield.mjs superficie`. Tudo o que recebe dado do usuário e a defes
 | campo de texto | pages/Inventory.tsx:942 | 1 campo(s), 1 sem limite | nenhuma vista |
 | campo de texto | pages/Login.tsx:75 | 2 campo(s), 2 sem limite | nenhuma vista |
 | campo de texto | pages/PartsStock.tsx:256 | 2 campo(s), 2 sem limite | nenhuma vista |
-| campo de texto | pages/PayableDebts.tsx:428 | 10 campo(s), 9 sem limite | nenhuma vista |
-| campo de texto | pages/PDV.tsx:2030 | 9 campo(s), 9 sem limite | nenhuma vista |
+| campo de texto | pages/PayableDebts.tsx:432 | 10 campo(s), 9 sem limite | nenhuma vista |
+| campo de texto | pages/pdv/cart/TradeInCard.tsx:79 | 1 campo(s), 1 sem limite | nenhuma vista |
+| campo de texto | pages/pdv/payment/DiscountModal.tsx:80 | 1 campo(s), 1 sem limite | nenhuma vista |
+| campo de texto | pages/pdv/payment/EntryAccountSelect.tsx:40 | 1 campo(s), 1 sem limite | nenhuma vista |
+| campo de texto | pages/pdv/payment/SimplePaymentModals.tsx:167 | 1 campo(s), 1 sem limite | nenhuma vista |
 | campo de texto | pages/pdv/quote/QuoteControls.tsx:18 | 1 campo(s), 1 sem limite | nenhuma vista |
 | campo de texto | pages/pdv/quote/QuoteCustomerCard.tsx:50 | 3 campo(s), 3 sem limite | nenhuma vista |
 | campo de texto | pages/pdv/quote/QuoteItemsCard.tsx:170 | 3 campo(s), 3 sem limite | nenhuma vista |
+| campo de texto | pages/pdv/steps/SaleParticipantsCard.tsx:54 | 1 campo(s), 1 sem limite | nenhuma vista |
+| campo de texto | pages/pdv/summary/ClientRefundPanel.tsx:130 | 1 campo(s), 1 sem limite | nenhuma vista |
+| campo de texto | pages/pdv/summary/NegotiationPanel.tsx:30 | 1 campo(s), 1 sem limite | nenhuma vista |
 | campo de texto | pages/PDVHistory.tsx:527 | 1 campo(s), 1 sem limite | nenhuma vista |
 | campo de texto | pages/PDVQuotes.tsx:124 | 1 campo(s), 1 sem limite | nenhuma vista |
-| campo de texto | pages/Profile.tsx:182 | 7 campo(s), 5 sem limite | nenhuma vista |
+| campo de texto | pages/Profile.tsx:176 | 7 campo(s), 5 sem limite | nenhuma vista |
 | campo de texto | pages/Sellers.tsx:231 | 3 campo(s), 3 sem limite | nenhuma vista |
-| campo de texto | pages/Settings.tsx:1161 | 11 campo(s), 10 sem limite | nenhuma vista |
+| campo de texto | pages/settings/AccountSection.tsx:23 | 5 campo(s), 4 sem limite | nenhuma vista |
+| campo de texto | pages/settings/AppUserModals.tsx:52 | 5 campo(s), 5 sem limite | nenhuma vista |
+| campo de texto | pages/settings/FinanceCategoriesSection.tsx:98 | 1 campo(s), 1 sem limite | nenhuma vista |
 | campo de texto | pages/Stores.tsx:138 | 2 campo(s), 2 sem limite | nenhuma vista |
-| campo de texto | pages/Warranties.tsx:625 | 20 campo(s), 14 sem limite | nenhuma vista |
+| campo de texto | pages/Warranties.tsx:571 | 20 campo(s), 14 sem limite | nenhuma vista |
 | edge function | supabase/functions/admin-manage-user/index.ts:499 | admin-manage-user | autenticação |
 | edge function | supabase/functions/admin-provision-user/index.ts:186 | admin-provision-user | autenticação |
 | edge function | supabase/functions/care-contract/index.ts:1 | care-contract | limite de corpo, autenticação |
@@ -96,11 +108,12 @@ Gerado por `shield.mjs superficie`. Tudo o que recebe dado do usuário e a defes
 | edge function | supabase/functions/user-data-export/index.ts:1 | user-data-export | autenticação |
 | edge function | supabase/functions/warranty-link-create/index.ts:90 | warranty-link-create | schema, limite de corpo, autenticação |
 | edge function | supabase/functions/warranty-public/index.ts:124 | warranty-public | autenticação |
-| upload | components/stock-form/StockVideoSection.tsx:100 | components/stock-form/StockVideoSection.tsx | limite de tamanho ou tipo |
-| upload | components/StockFormModal.tsx:1787 | components/StockFormModal.tsx | limite de tamanho ou tipo |
-| upload | pages/crm/ConversationsPage.tsx:845 | pages/crm/ConversationsPage.tsx | limite de tamanho ou tipo |
-| upload | pages/PayableDebts.tsx:882 | pages/PayableDebts.tsx | limite de tamanho ou tipo |
-| upload | pages/Profile.tsx:163 | pages/Profile.tsx | limite de tamanho ou tipo |
+| upload | components/stock-form/StockVideoSection.tsx:102 | components/stock-form/StockVideoSection.tsx | limite de tamanho ou tipo |
+| upload | components/StockFormModal.tsx:1800 | components/StockFormModal.tsx | limite de tamanho ou tipo |
+| upload | pages/crm/ConversationsPage.tsx:1413 | pages/crm/ConversationsPage.tsx | limite de tamanho ou tipo |
+| upload | pages/PayableDebts.tsx:886 | pages/PayableDebts.tsx | limite de tamanho ou tipo |
+| upload | pages/Profile.tsx:157 | pages/Profile.tsx | limite de tamanho ou tipo |
+| upload | services/crm/conversationsApi.ts:109 | services/crm/conversationsApi.ts | nenhuma vista |
 | upload | supabase/functions/_shared/care/repository.ts:159 | supabase/functions/_shared/care/repository.ts | nenhuma vista |
 | upload | supabase/functions/crm-audio-transcribe/index.ts:42 | supabase/functions/crm-audio-transcribe/index.ts | limite de tamanho ou tipo |
 | webhook | supabase/functions/crm-admin-agent/index.ts:1 | crm-admin-agent | schema, autenticação |

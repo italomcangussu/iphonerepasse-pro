@@ -57,7 +57,9 @@ Two layers gate the UI:
 - Nunca libere ação de módulo por `role === 'admin'`: use `usePermissions().can(key, action)` (tela) e `has_app_permission()` (banco). Permissões por função: .fabuloso/conhecimento/permissoes.md — leia antes de mexer em `lib/permissions.ts`, políticas RLS de escrita, RPCs de cancelamento/edição ou botões por papel.
 - Orçamentos do PDV: .fabuloso/conhecimento/pdv-orcamentos.md — leia antes de mexer em `pages/pdv/quote/`, `services/quotesApi.ts` ou `pdv_quotes`.
 - Máscaras de campos: .fabuloso/conhecimento/mascaras.md — leia antes de criar campo de dinheiro, telefone ou documento digitado (`utils/inputMasks.ts`).
-- Financeiro: .fabuloso/conhecimento/financeiro.md — leia antes de mexer em `pages/Finance.tsx`, `pages/finance/` ou `lib/finance/accountSummary.ts`.
+- Financeiro: .fabuloso/conhecimento/financeiro.md — leia antes de mexer em `pages/Finance.tsx`, `pages/finance/`, `lib/finance/accountSummary.ts`, conta de entrada da venda (`utils/financialAccounts.ts`) ou link de pagamento (`utils/cardFees.ts`, `card_fee_settings`).
+- Calculadora: .fabuloso/conhecimento/calculadora.md — leia antes de mexer em `pages/Calculator.tsx` ou `pages/calculator/`.
+- Catálogo de aparelhos: .fabuloso/conhecimento/estoque-catalogo.md — leia antes de mexer em `DeviceCatalogManagerModal`, `registryActions.ts` ou `device_catalog`.
 - Reservas de estoque: .fabuloso/conhecimento/reservas.md — leia antes de mexer em `StockReservationModal`, `StockSimulatorModal` (reservar com a simulação), `pages/pdv/reservationTradeIns.ts`, `components/reservation/`, `lib/reservationDeposits.ts`, `reserve_stock_item`/`release_stock_reservation` ou `stock_reservations`.
 - Multiempresa: .fabuloso/conhecimento/multiempresa.md — leia antes de mexer em `tenant_id`, políticas RLS, `AuthContext`/`TenantSwitcher`, `pages/Companies.tsx`, `components/companies/`, `services/tenants.ts` ou UNIQUEs de tabelas de negócio.
 

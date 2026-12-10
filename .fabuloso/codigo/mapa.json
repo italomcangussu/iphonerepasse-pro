@@ -1582,7 +1582,7 @@
     "pages/crm/CRMStandaloneApp.tsx"
    ],
    "gancho": "useData",
-   "consumidores": 34
+   "consumidores": 35
   },
   {
    "nome": "FeedbackContext",
@@ -1610,7 +1610,7 @@
     "App.tsx"
    ],
    "gancho": "usePermissions, useOptionalPermissions",
-   "consumidores": 20
+   "consumidores": 21
   },
   {
    "nome": "ThemeContext",
@@ -1628,19 +1628,19 @@
   {
    "nome": "useToast",
    "arquivo": "components/ui/ToastProvider.tsx",
-   "usos": 64,
+   "usos": 65,
    "dados": "—"
   },
   {
    "nome": "useData",
    "arquivo": "services/dataContext.tsx",
-   "usos": 33,
+   "usos": 34,
    "dados": "—"
   },
   {
    "nome": "useAsyncHandler",
    "arquivo": "hooks/useAsyncHandler.ts",
-   "usos": 30,
+   "usos": 31,
    "dados": "—"
   },
   {
@@ -1658,7 +1658,7 @@
   {
    "nome": "usePermissions",
    "arquivo": "contexts/PermissionsContext.tsx",
-   "usos": 18,
+   "usos": 19,
    "dados": "—"
   },
   {
@@ -2164,7 +2164,7 @@
   {
    "nome": "Modal",
    "arquivo": "components/ui/Modal.tsx",
-   "usos": 43,
+   "usos": 44,
    "ui": true
   },
   {
@@ -2890,6 +2890,12 @@
   {
    "nome": "DebtScheduleHint",
    "arquivo": "pages/debtors/DebtScheduleHint.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "DeviceCatalogManagerModal",
+   "arquivo": "components/stock-form/DeviceCatalogManagerModal.tsx",
    "usos": 1,
    "ui": false
   },
@@ -3890,6 +3896,12 @@
    "ui": false
   },
   {
+   "nome": "CatalogRow",
+   "arquivo": "components/stock-form/DeviceCatalogManagerModal.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
    "nome": "CategoryColumn",
    "arquivo": "pages/settings/FinanceCategoriesSection.tsx",
    "usos": 0,
@@ -4826,6 +4838,12 @@
    "ui": false
   },
   {
+   "nome": "RenameField",
+   "arquivo": "components/stock-form/DeviceCatalogManagerModal.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
    "nome": "RepasseCare",
    "arquivo": "App.tsx",
    "usos": 0,
@@ -4852,6 +4870,12 @@
   {
    "nome": "Row",
    "arquivo": "components/care/CareQuoteSummary.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "RowActions",
+   "arquivo": "components/stock-form/DeviceCatalogManagerModal.tsx",
    "usos": 0,
    "ui": false
   },
@@ -5232,8 +5256,8 @@
    "front": [
     "pages/PayableDebts.tsx:275",
     "pages/PayableDebts.tsx:306",
-    "pages/PayableDebts.tsx:319",
-    "pages/PayableDebts.tsx:329"
+    "pages/PayableDebts.tsx:321",
+    "pages/PayableDebts.tsx:330"
    ],
    "edge": [],
    "telas": [
@@ -5386,7 +5410,7 @@
    "tipo": "edge",
    "nome": "sales-notify",
    "front": [
-    "services/dataContext.tsx:2164"
+    "services/dataContext.tsx:2150"
    ],
    "edge": [],
    "telas": []
@@ -5467,7 +5491,7 @@
    "tipo": "realtime",
    "nome": "business_profile",
    "front": [
-    "services/dataContext.tsx:729"
+    "services/dataContext.tsx:721"
    ],
    "edge": [],
    "telas": []
@@ -5476,7 +5500,7 @@
    "tipo": "realtime",
    "nome": "card_fee_settings",
    "front": [
-    "services/dataContext.tsx:729"
+    "services/dataContext.tsx:721"
    ],
    "edge": [],
    "telas": []
@@ -5485,7 +5509,7 @@
    "tipo": "realtime",
    "nome": "cost_history",
    "front": [
-    "services/dataContext.tsx:729"
+    "services/dataContext.tsx:721"
    ],
    "edge": [],
    "telas": []
@@ -5494,7 +5518,7 @@
    "tipo": "realtime",
    "nome": "costs",
    "front": [
-    "services/dataContext.tsx:729"
+    "services/dataContext.tsx:721"
    ],
    "edge": [],
    "telas": []
@@ -5503,7 +5527,7 @@
    "tipo": "realtime",
    "nome": "creditors",
    "front": [
-    "services/dataContext.tsx:729"
+    "services/dataContext.tsx:721"
    ],
    "edge": [],
    "telas": []
@@ -5566,7 +5590,7 @@
    "tipo": "realtime",
    "nome": "customers",
    "front": [
-    "services/dataContext.tsx:729"
+    "services/dataContext.tsx:721"
    ],
    "edge": [],
    "telas": []
@@ -5575,7 +5599,7 @@
    "tipo": "realtime",
    "nome": "debt_payments",
    "front": [
-    "services/dataContext.tsx:729"
+    "services/dataContext.tsx:721"
    ],
    "edge": [],
    "telas": []
@@ -5584,7 +5608,7 @@
    "tipo": "realtime",
    "nome": "debts",
    "front": [
-    "services/dataContext.tsx:729"
+    "services/dataContext.tsx:721"
    ],
    "edge": [],
    "telas": []
@@ -5593,7 +5617,7 @@
    "tipo": "realtime",
    "nome": "device_catalog",
    "front": [
-    "services/dataContext.tsx:729"
+    "services/dataContext.tsx:721"
    ],
    "edge": [],
    "telas": []
@@ -5602,7 +5626,7 @@
    "tipo": "realtime",
    "nome": "finance_categories",
    "front": [
-    "services/dataContext.tsx:729"
+    "services/dataContext.tsx:721"
    ],
    "edge": [],
    "telas": []
@@ -5611,7 +5635,7 @@
    "tipo": "realtime",
    "nome": "parts_inventory",
    "front": [
-    "services/dataContext.tsx:729"
+    "services/dataContext.tsx:721"
    ],
    "edge": [],
    "telas": []
@@ -5620,7 +5644,7 @@
    "tipo": "realtime",
    "nome": "payable_debt_payments",
    "front": [
-    "services/dataContext.tsx:729"
+    "services/dataContext.tsx:721"
    ],
    "edge": [],
    "telas": []
@@ -5629,7 +5653,7 @@
    "tipo": "realtime",
    "nome": "payable_debts",
    "front": [
-    "services/dataContext.tsx:729"
+    "services/dataContext.tsx:721"
    ],
    "edge": [],
    "telas": []
@@ -5638,7 +5662,7 @@
    "tipo": "realtime",
    "nome": "payment_methods",
    "front": [
-    "services/dataContext.tsx:729"
+    "services/dataContext.tsx:721"
    ],
    "edge": [],
    "telas": []
@@ -5647,7 +5671,7 @@
    "tipo": "realtime",
    "nome": "sale_items",
    "front": [
-    "services/dataContext.tsx:729"
+    "services/dataContext.tsx:721"
    ],
    "edge": [],
    "telas": []
@@ -5656,7 +5680,7 @@
    "tipo": "realtime",
    "nome": "sale_trade_in_items",
    "front": [
-    "services/dataContext.tsx:729"
+    "services/dataContext.tsx:721"
    ],
    "edge": [],
    "telas": []
@@ -5666,7 +5690,7 @@
    "nome": "sales",
    "front": [
     "components/Layout.tsx:129",
-    "services/dataContext.tsx:729"
+    "services/dataContext.tsx:721"
    ],
    "edge": [],
    "telas": []
@@ -5675,7 +5699,7 @@
    "tipo": "realtime",
    "nome": "sellers",
    "front": [
-    "services/dataContext.tsx:729"
+    "services/dataContext.tsx:721"
    ],
    "edge": [],
    "telas": []
@@ -5684,7 +5708,7 @@
    "tipo": "realtime",
    "nome": "simulator_trade_in_adjustments",
    "front": [
-    "services/dataContext.tsx:729"
+    "services/dataContext.tsx:721"
    ],
    "edge": [],
    "telas": []
@@ -5693,7 +5717,7 @@
    "tipo": "realtime",
    "nome": "simulator_trade_in_values",
    "front": [
-    "services/dataContext.tsx:729"
+    "services/dataContext.tsx:721"
    ],
    "edge": [],
    "telas": []
@@ -5702,7 +5726,7 @@
    "tipo": "realtime",
    "nome": "stock_items",
    "front": [
-    "services/dataContext.tsx:729"
+    "services/dataContext.tsx:721"
    ],
    "edge": [],
    "telas": []
@@ -5711,7 +5735,7 @@
    "tipo": "realtime",
    "nome": "stock_reservations",
    "front": [
-    "services/dataContext.tsx:729"
+    "services/dataContext.tsx:721"
    ],
    "edge": [],
    "telas": []
@@ -5720,7 +5744,7 @@
    "tipo": "realtime",
    "nome": "stores",
    "front": [
-    "services/dataContext.tsx:729"
+    "services/dataContext.tsx:721"
    ],
    "edge": [],
    "telas": []
@@ -5729,7 +5753,7 @@
    "tipo": "realtime",
    "nome": "transactions",
    "front": [
-    "services/dataContext.tsx:729"
+    "services/dataContext.tsx:721"
    ],
    "edge": [],
    "telas": []
@@ -5954,7 +5978,7 @@
    "tipo": "rpc",
    "nome": "cancel_sale",
    "front": [
-    "services/dataContext.tsx:2301"
+    "services/dataContext.tsx:2287"
    ],
    "edge": [],
    "telas": []
@@ -5963,7 +5987,7 @@
    "tipo": "rpc",
    "nome": "cancel_transaction",
    "front": [
-    "services/dataContext.tsx:2003"
+    "services/dataContext.tsx:1989"
    ],
    "edge": [],
    "telas": []
@@ -6182,7 +6206,7 @@
    "tipo": "rpc",
    "nome": "create_sale_full",
    "front": [
-    "services/dataContext.tsx:2083"
+    "services/dataContext.tsx:2069"
    ],
    "edge": [],
    "telas": []
@@ -6197,7 +6221,7 @@
     "supabase/functions/crm-conversation-handoff/index.ts:331",
     "supabase/functions/crm-instagram-webhook-receiver/index.ts:312",
     "supabase/functions/crm-send-message/index.ts:477",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:688"
+    "supabase/functions/crm-uaz-webhook-receiver/index.ts:689"
    ],
    "telas": [
     "/",
@@ -6246,7 +6270,7 @@
    "tipo": "rpc",
    "nome": "delete_debt_cascade",
    "front": [
-    "services/dataContext.tsx:1766"
+    "services/dataContext.tsx:1749"
    ],
    "edge": [],
    "telas": []
@@ -6390,7 +6414,7 @@
    "tipo": "rpc",
    "nome": "release_stock_reservation",
    "front": [
-    "services/dataContext.tsx:1499"
+    "services/dataContext.tsx:1482"
    ],
    "edge": [],
    "telas": []
@@ -6408,7 +6432,7 @@
    "tipo": "rpc",
    "nome": "reserve_stock_item",
    "front": [
-    "services/dataContext.tsx:1450"
+    "services/dataContext.tsx:1433"
    ],
    "edge": [],
    "telas": []
@@ -6485,7 +6509,7 @@
    "tipo": "rpc",
    "nome": "transfer_between_accounts",
    "front": [
-    "services/dataContext.tsx:1820"
+    "services/dataContext.tsx:1806"
    ],
    "edge": [],
    "telas": []
@@ -6503,7 +6527,7 @@
    "tipo": "rpc",
    "nome": "update_sale_full",
    "front": [
-    "services/dataContext.tsx:2233"
+    "services/dataContext.tsx:2219"
    ],
    "edge": [],
    "telas": []
@@ -6641,7 +6665,7 @@
    "front": [
     "services/data/actions/settingsActions.ts:26",
     "services/data/dataLoaders.ts:73",
-    "services/dataContext.tsx:522"
+    "services/dataContext.tsx:518"
    ],
    "edge": [
     "supabase/functions/_shared/care/repository.ts:111",
@@ -6655,7 +6679,7 @@
    "front": [
     "services/data/actions/settingsActions.ts:65",
     "services/data/dataLoaders.ts:74",
-    "services/dataContext.tsx:523"
+    "services/dataContext.tsx:519"
    ],
    "edge": [
     "supabase/functions/crm-simulator-quote/index.ts:440"
@@ -6799,7 +6823,7 @@
     "services/data/actions/partsActions.ts:42",
     "services/data/actions/partsActions.ts:51",
     "services/data/dataLoaders.ts:125",
-    "services/dataContext.tsx:545"
+    "services/dataContext.tsx:541"
    ],
    "edge": [],
    "telas": []
@@ -6814,10 +6838,10 @@
     "services/data/actions/partsActions.ts:61",
     "services/data/actions/partsActions.ts:70",
     "services/data/dataLoaders.ts:82",
-    "services/dataContext.tsx:1345",
-    "services/dataContext.tsx:1353",
-    "services/dataContext.tsx:2321",
-    "services/dataContext.tsx:537"
+    "services/dataContext.tsx:1328",
+    "services/dataContext.tsx:1336",
+    "services/dataContext.tsx:2307",
+    "services/dataContext.tsx:533"
    ],
    "edge": [],
    "telas": []
@@ -6826,11 +6850,11 @@
    "tipo": "tabela",
    "nome": "creditors",
    "front": [
-    "services/data/actions/payablesActions.ts:40",
-    "services/data/actions/payablesActions.ts:67",
-    "services/data/actions/payablesActions.ts:75",
+    "services/data/actions/payablesActions.ts:62",
+    "services/data/actions/payablesActions.ts:83",
+    "services/data/actions/payablesActions.ts:92",
     "services/data/dataLoaders.ts:128",
-    "services/dataContext.tsx:548"
+    "services/dataContext.tsx:544"
    ],
    "edge": [],
    "telas": []
@@ -6878,7 +6902,7 @@
     "services/crm/channelsApi.ts:71",
     "services/data/actions/settingsActions.ts:40",
     "services/data/dataLoaders.ts:76",
-    "services/dataContext.tsx:525"
+    "services/dataContext.tsx:521"
    ],
    "edge": [
     "supabase/functions/_shared/crm_ai_entry_engine.ts:58",
@@ -7031,9 +7055,9 @@
     "supabase/functions/crm-uaz-webhook-receiver/index.ts:604",
     "supabase/functions/crm-uaz-webhook-receiver/index.ts:622",
     "supabase/functions/crm-uaz-webhook-receiver/index.ts:637",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:679",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:820",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:927",
+    "supabase/functions/crm-uaz-webhook-receiver/index.ts:680",
+    "supabase/functions/crm-uaz-webhook-receiver/index.ts:821",
+    "supabase/functions/crm-uaz-webhook-receiver/index.ts:928",
     "supabase/functions/send-receipt-whatsapp/index.ts:211",
     "supabase/functions/send-reservation-whatsapp/index.ts:149"
    ],
@@ -7163,7 +7187,7 @@
     "supabase/functions/crm-scheduled-messages-worker/index.ts:106",
     "supabase/functions/crm-send-message/index.ts:342",
     "supabase/functions/crm-uaz-message-action/index.ts:89",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:841",
+    "supabase/functions/crm-uaz-webhook-receiver/index.ts:842",
     "supabase/functions/lead-form-public/index.ts:105",
     "supabase/functions/lead-form-public/index.ts:55",
     "supabase/functions/send-receipt-whatsapp/index.ts:216",
@@ -7204,9 +7228,9 @@
     "supabase/functions/crm-uaz-media-download/index.ts:192",
     "supabase/functions/crm-uaz-media-download/index.ts:63",
     "supabase/functions/crm-uaz-webhook-receiver/index.ts:297",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:753",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:788",
-    "supabase/functions/crm-uaz-webhook-receiver/index.ts:898",
+    "supabase/functions/crm-uaz-webhook-receiver/index.ts:754",
+    "supabase/functions/crm-uaz-webhook-receiver/index.ts:789",
+    "supabase/functions/crm-uaz-webhook-receiver/index.ts:899",
     "supabase/functions/crm-uaz-webhook-receiver/status_events.ts:141",
     "supabase/functions/crm-uaz-webhook-receiver/status_events.ts:161"
    ],
@@ -7255,13 +7279,13 @@
    "tipo": "tabela",
    "nome": "customers",
    "front": [
-    "services/data/actions/customerActions.ts:104",
+    "services/data/actions/customerActions.ts:105",
     "services/data/actions/customerActions.ts:44",
     "services/data/actions/customerActions.ts:62",
     "services/data/actions/customerActions.ts:73",
-    "services/data/actions/customerActions.ts:81",
+    "services/data/actions/customerActions.ts:82",
     "services/data/dataLoaders.ts:80",
-    "services/dataContext.tsx:529"
+    "services/dataContext.tsx:525"
    ],
    "edge": [
     "supabase/functions/_shared/admin_agent/operations.ts:220",
@@ -7281,10 +7305,10 @@
    "nome": "debt_payments",
    "front": [
     "services/data/dataLoaders.ts:121",
-    "services/dataContext.tsx:1201",
-    "services/dataContext.tsx:1688",
-    "services/dataContext.tsx:1735",
-    "services/dataContext.tsx:535"
+    "services/dataContext.tsx:1184",
+    "services/dataContext.tsx:1671",
+    "services/dataContext.tsx:1718",
+    "services/dataContext.tsx:531"
    ],
    "edge": [],
    "telas": []
@@ -7294,14 +7318,14 @@
    "nome": "debts",
    "front": [
     "services/data/dataLoaders.ts:118",
-    "services/dataContext.tsx:1167",
-    "services/dataContext.tsx:1268",
-    "services/dataContext.tsx:1563",
-    "services/dataContext.tsx:1652",
-    "services/dataContext.tsx:1707",
-    "services/dataContext.tsx:1745",
-    "services/dataContext.tsx:2014",
-    "services/dataContext.tsx:532"
+    "services/dataContext.tsx:1150",
+    "services/dataContext.tsx:1251",
+    "services/dataContext.tsx:1546",
+    "services/dataContext.tsx:1635",
+    "services/dataContext.tsx:1690",
+    "services/dataContext.tsx:1728",
+    "services/dataContext.tsx:2000",
+    "services/dataContext.tsx:528"
    ],
    "edge": [
     "supabase/functions/_shared/admin_agent/operations.ts:233",
@@ -7316,9 +7340,12 @@
    "nome": "device_catalog",
    "front": [
     "services/careApi.ts:239",
-    "services/data/actions/registryActions.ts:104",
+    "services/data/actions/registryActions.ts:112",
+    "services/data/actions/registryActions.ts:147",
+    "services/data/actions/registryActions.ts:156",
+    "services/data/actions/registryActions.ts:169",
     "services/data/dataLoaders.ts:84",
-    "services/dataContext.tsx:539"
+    "services/dataContext.tsx:535"
    ],
    "edge": [
     "supabase/functions/_shared/admin_agent/operations.ts:598"
@@ -7335,7 +7362,7 @@
     "services/data/actions/financialCategoryActions.ts:31",
     "services/data/actions/financialCategoryActions.ts:37",
     "services/data/dataLoaders.ts:126",
-    "services/dataContext.tsx:546"
+    "services/dataContext.tsx:542"
    ],
    "edge": [
     "supabase/functions/_shared/admin_agent/operations.ts:575"
@@ -7368,7 +7395,7 @@
     "services/data/actions/partsActions.ts:171",
     "services/data/actions/partsActions.ts:210",
     "services/data/dataLoaders.ts:123",
-    "services/dataContext.tsx:540"
+    "services/dataContext.tsx:536"
    ],
    "edge": [],
    "telas": []
@@ -7377,11 +7404,11 @@
    "tipo": "tabela",
    "nome": "payable_debt_payments",
    "front": [
-    "services/data/actions/payablesActions.ts:167",
-    "services/data/actions/payablesActions.ts:210",
+    "services/data/actions/payablesActions.ts:184",
+    "services/data/actions/payablesActions.ts:227",
     "services/data/dataLoaders.ts:134",
-    "services/dataContext.tsx:1219",
-    "services/dataContext.tsx:554"
+    "services/dataContext.tsx:1202",
+    "services/dataContext.tsx:550"
    ],
    "edge": [],
    "telas": []
@@ -7390,16 +7417,16 @@
    "tipo": "tabela",
    "nome": "payable_debts",
    "front": [
-    "services/data/actions/payablesActions.ts:142",
-    "services/data/actions/payablesActions.ts:157",
-    "services/data/actions/payablesActions.ts:189",
-    "services/data/actions/payablesActions.ts:215",
-    "services/data/actions/payablesActions.ts:87",
+    "services/data/actions/payablesActions.ts:104",
+    "services/data/actions/payablesActions.ts:159",
+    "services/data/actions/payablesActions.ts:174",
+    "services/data/actions/payablesActions.ts:206",
+    "services/data/actions/payablesActions.ts:232",
     "services/data/dataLoaders.ts:131",
-    "services/dataContext.tsx:1184",
-    "services/dataContext.tsx:1269",
-    "services/dataContext.tsx:2034",
-    "services/dataContext.tsx:551"
+    "services/dataContext.tsx:1167",
+    "services/dataContext.tsx:1252",
+    "services/dataContext.tsx:2020",
+    "services/dataContext.tsx:547"
    ],
    "edge": [
     "supabase/functions/_shared/admin_agent/operations.ts:1014",
@@ -7442,9 +7469,9 @@
    "tipo": "tabela",
    "nome": "reservation_message_settings",
    "front": [
-    "services/data/actions/settingsActions.ts:84",
+    "services/data/actions/settingsActions.ts:85",
     "services/data/dataLoaders.ts:75",
-    "services/dataContext.tsx:524"
+    "services/dataContext.tsx:520"
    ],
    "edge": [],
    "telas": []
@@ -7464,7 +7491,7 @@
    "nome": "sales",
    "front": [
     "services/data/dataLoaders.ts:44",
-    "services/dataContext.tsx:720",
+    "services/dataContext.tsx:712",
     "services/warrantiesApi.ts:64",
     "services/warrantiesApi.ts:79"
    ],
@@ -7485,10 +7512,10 @@
    "front": [
     "services/crm/adminAgentApi.ts:53",
     "services/data/actions/registryActions.ts:23",
-    "services/data/actions/registryActions.ts:41",
-    "services/data/actions/registryActions.ts:46",
+    "services/data/actions/registryActions.ts:45",
+    "services/data/actions/registryActions.ts:54",
     "services/data/dataLoaders.ts:81",
-    "services/dataContext.tsx:530"
+    "services/dataContext.tsx:526"
    ],
    "edge": [
     "supabase/functions/_shared/admin_agent/operations.ts:556",
@@ -7520,7 +7547,7 @@
     "services/data/actions/simulatorActions.ts:72",
     "services/data/actions/simulatorActions.ts:96",
     "services/data/dataLoaders.ts:78",
-    "services/dataContext.tsx:527"
+    "services/dataContext.tsx:523"
    ],
    "edge": [
     "supabase/functions/crm-simulator-quote/index.ts:439"
@@ -7535,7 +7562,7 @@
     "services/data/actions/simulatorActions.ts:50",
     "services/data/actions/simulatorActions.ts:56",
     "services/data/dataLoaders.ts:77",
-    "services/dataContext.tsx:526"
+    "services/dataContext.tsx:522"
    ],
    "edge": [
     "supabase/functions/crm-simulator-quote/index.ts:438"
@@ -7549,12 +7576,12 @@
     "services/data/actions/partsActions.ts:225",
     "services/data/actions/partsActions.ts:70",
     "services/data/dataLoaders.ts:82",
-    "services/dataContext.tsx:1310",
-    "services/dataContext.tsx:1353",
-    "services/dataContext.tsx:1398",
-    "services/dataContext.tsx:1526",
-    "services/dataContext.tsx:2321",
-    "services/dataContext.tsx:537"
+    "services/dataContext.tsx:1293",
+    "services/dataContext.tsx:1336",
+    "services/dataContext.tsx:1381",
+    "services/dataContext.tsx:1509",
+    "services/dataContext.tsx:2307",
+    "services/dataContext.tsx:533"
    ],
    "edge": [
     "supabase/functions/_shared/admin_agent/operations.ts:1125",
@@ -7573,12 +7600,12 @@
    "nome": "stock_reservations",
    "front": [
     "services/data/dataLoaders.ts:83",
-    "services/dataContext.tsx:1473",
-    "services/dataContext.tsx:1856",
-    "services/dataContext.tsx:1861",
-    "services/dataContext.tsx:1862",
-    "services/dataContext.tsx:2322",
-    "services/dataContext.tsx:538"
+    "services/dataContext.tsx:1456",
+    "services/dataContext.tsx:1842",
+    "services/dataContext.tsx:1847",
+    "services/dataContext.tsx:1848",
+    "services/dataContext.tsx:2308",
+    "services/dataContext.tsx:534"
    ],
    "edge": [
     "supabase/functions/_shared/admin_agent/operations.ts:1078",
@@ -7590,11 +7617,11 @@
    "tipo": "tabela",
    "nome": "stores",
    "front": [
-    "services/data/actions/registryActions.ts:55",
-    "services/data/actions/registryActions.ts:69",
-    "services/data/actions/registryActions.ts:78",
+    "services/data/actions/registryActions.ts:63",
+    "services/data/actions/registryActions.ts:77",
+    "services/data/actions/registryActions.ts:86",
     "services/data/dataLoaders.ts:79",
-    "services/dataContext.tsx:528"
+    "services/dataContext.tsx:524"
    ],
    "edge": [],
    "telas": []
@@ -7615,14 +7642,14 @@
    "nome": "transactions",
    "front": [
     "services/data/dataLoaders.ts:24",
-    "services/dataContext.tsx:1247",
-    "services/dataContext.tsx:1267",
-    "services/dataContext.tsx:1428",
-    "services/dataContext.tsx:1594",
-    "services/dataContext.tsx:1667",
-    "services/dataContext.tsx:1789",
-    "services/dataContext.tsx:1907",
-    "services/dataContext.tsx:1936"
+    "services/dataContext.tsx:1230",
+    "services/dataContext.tsx:1250",
+    "services/dataContext.tsx:1411",
+    "services/dataContext.tsx:1577",
+    "services/dataContext.tsx:1650",
+    "services/dataContext.tsx:1775",
+    "services/dataContext.tsx:1893",
+    "services/dataContext.tsx:1922"
    ],
    "edge": [
     "supabase/functions/_shared/admin_agent/operations.ts:1390",
@@ -8597,7 +8624,7 @@
     "crm.ts"
    ],
    "invocadaPor": [
-    "services/dataContext.tsx:2164"
+    "services/dataContext.tsx:2150"
    ],
    "deploy": "alterada desde o último deploy"
   },
@@ -8774,7 +8801,7 @@
   "Acesso a dados direto no componente: `AuthProvider` (contexts/AuthContext.tsx:65) chama user_profiles; o padrão do projeto é passar por hook/serviço",
   "Acesso a dados direto no componente: `PermissionsProvider` (contexts/PermissionsContext.tsx:80) chama app_role_permissions; o padrão do projeto é passar por hook/serviço",
   "Acesso a dados direto no componente: `CommentsPage` (pages/crm/CommentsPage.tsx:128) chama crm_instagram_comment_events; o padrão do projeto é passar por hook/serviço",
-  "Acesso a dados direto no componente: `DataProvider` (services/dataContext.tsx:522) chama business_profile, card_fee_settings, reservation_message_settings, crm_ai_entry_settings, simulator_trade_in_values, simulator_trade_in_adjustments, stores, customers, sellers, debts, debt_payments, stock_items, costs, stock_reservations, device_catalog, parts_inventory, cost_history, finance_categories, creditors, payable_debts, payable_debt_payments, sales, transactions, reserve_stock_item, release_stock_reservation, delete_debt_cascade, transfer_between_accounts, cancel_transaction, create_sale_full, update_sale_full, cancel_sale; o padrão do projeto é passar por hook/serviço",
+  "Acesso a dados direto no componente: `DataProvider` (services/dataContext.tsx:518) chama business_profile, card_fee_settings, reservation_message_settings, crm_ai_entry_settings, simulator_trade_in_values, simulator_trade_in_adjustments, stores, customers, sellers, debts, debt_payments, stock_items, costs, stock_reservations, device_catalog, parts_inventory, cost_history, finance_categories, creditors, payable_debts, payable_debt_payments, sales, transactions, reserve_stock_item, release_stock_reservation, delete_debt_cascade, transfer_between_accounts, cancel_transaction, create_sale_full, update_sale_full, cancel_sale; o padrão do projeto é passar por hook/serviço",
   "Tabelas do mapa sem uso no código (front + edge): `admin_agent_pending_actions`, `care_audit_log`, `care_contract_benefits`, `care_contract_inspections`, `care_contract_installments`, `crm_attendance_scripts`, `crm_automation_rules`, `crm_channel_store_links`, `crm_dispatch_runtime`, `crm_follow_up_tracker`, `crm_instagram_media_snapshots`, `crm_lead_custom_field_values`, `crm_lead_stage_history`, `crm_message_templates`, `crm_meta_ads_attributions`, `crm_meta_ads_groups`, `crm_settings`, `crm_uaz_avatar_jobs`, `crm_ui_preferences`, `crm_utm_config`, `tenant_transfers`, `tenants`",
   "Edge functions sem chamada no front (webhook, cron ou outra função?): `care-contract`, `care-sign-public`, `crm-admin-agent`, `crm-ai-agent-test-endpoint`, `crm-ai-inbound`, `crm-broadcast-worker`, `crm-event-publisher`, `crm-instagram-webhook-receiver`, `crm-lead-profile`, `crm-leads-api`, `crm-n8n-api`, `crm-scheduled-messages-worker`, `crm-simulator-quote`, `crm-uaz-avatar-refresh`, `crm-uaz-instance-admin`, `crm-uaz-webhook-receiver`, `lead-form-public`, `push-send`"
  ]

@@ -10,7 +10,8 @@ ERP de revenda de iPhones usados (estoque, PDV, financeiro, garantias) + CRM Plu
 |---|---|---|---|
 | `App.tsx`, `index.tsx` | bootstrap, rotas lazy, decide ERP × CRM | `App.tsx` | `--relates App.tsx` |
 | `pages/` | uma tela por rota do ERP (PDV, Inventory, Finance, Clients, Warranties…) | `pages/PDV.tsx`, `pages/Inventory.tsx` | `--feature pdv` |
-| `pages/pdv`, `pages/inventory`, `pages/finance` | lógica pura extraída das telas (cálculo, payload de venda, view-model) | `buildSalePayload.ts`, `pdvCalculations.ts` | `--relates pages/pdv/pdvCalculations.ts` |
+| `pages/pdv`, `pages/inventory`, `pages/finance`, `pages/calculator` | lógica pura extraída das telas (cálculo, payload, view-model, calculadora) | `buildSalePayload.ts`, `pdvCalculations.ts` | `--relates pages/pdv/pdvCalculations.ts` |
+| `pages/settings` | seções da tela de Configurações e seus hooks `use*` | `settingsSections.ts` | `--any settingsSections` |
 | `pages/crm/` | uma página por feature do CRM Plus (conversas, leads, IA, automações…) | `ConversationsPage.tsx` | `--find ConversationsPage` |
 | `components/` | modais e blocos de domínio do ERP (`StockFormModal`, `SaleCompleteEditModal`, `WhatsAppSendFailure`…) | — | `--any <nome>` |
 | `components/reservation` | campos de sinais e troca da reserva de estoque | `ReservationPaymentFields.tsx` | `--any ReservationPaymentFields` |
@@ -18,6 +19,7 @@ ERP de revenda de iPhones usados (estoque, PDV, financeiro, garantias) + CRM Plu
 | `components/crm` | painéis de conversa, bolhas, áudio, roteamento de páginas CRM, `pageAccess.ts` | `CRMStandaloneApp.tsx` | `--relates components/crm/pageAccess.ts` |
 | `pages/care`, `components/care`, `lib/care`, `services/careApi.ts` | Repasse Care+: painel, contratos, acionamentos, regras, simulador e página pública de assinatura | `pages/care/RepasseCare.tsx` | `--feature care` |
 | `components/motion` | springs/easings iOS compartilhados | `transitions.ts` | — |
+| `services/crm` | APIs do CRM Plus por domínio (conversas, canais, IA, leads, ads, campanhas, cashback) | `conversationsApi.ts` | `--find conversationsApi` |
 | `services/` | `supabase.ts` (client), `dataContext.tsx` (estado do ERP + todas as mutações), `data/` (loaders, realtime), push/PWA/telemetria | `services/dataContext.tsx` | `--relates services/dataContext.tsx` |
 | `contexts/` | Auth (sessão + role), Permissions (matriz), Theme, PageHeader | `AuthContext.tsx` | — |
 | `lib/` | regras de domínio sem UI: `permissions.ts`, `crmRouting.ts`, `runtimeBranding.ts`, `phone.ts`, `crm/`, `finance/`, `marketing/` | `lib/permissions.ts` | `--relates lib/permissions.ts` |
@@ -45,19 +47,21 @@ ERP de revenda de iPhones usados (estoque, PDV, financeiro, garantias) + CRM Plu
 ## Fluxos principais
 - Venda no PDV: tela (`/pdv/nova-venda`, `pages/PDV.tsx`) → `useData()` (`dataContext.tsx`) → `sales`/`sale_items`/`stock_items`/`transactions` → comprovante `utils/sendReceiptWhatsApp.ts` → edge `send-receipt-whatsapp` → `crm-send-message` → uazapi
 - Orçamento PDV: tela (`/pdv/orcamentos/novo`, `pages/PDVQuoteNew`) → `useQuoteDraft` (`computeQuoteTotals`) → `QuoteValidityDialog` → `services/quotesApi.createQuote` → `pdv_quotes` → `QuoteDocumentViewer` (HTML em iframe) → baixar/enviar/PDF; lista em `/pdv/orcamentos`
-- Extrato por tipo: tela (`/finance`, `pages/Finance.tsx`) → `useData().transactions` → `useAccountStatement` → `summarizeByCategory` → `AccountTab`/`CategoryBreakdownCard`/`TransactionStatement`; filtro → `matchesCategoryFilter` → extrato e cards
-- Pagamento de pessoal: tela (`/finance`, `pages/Finance.tsx`) → `useTransactionEditor` + `TransactionFormModal` (select Funcionário = `sellers`) → `useData().addTransaction` → `transactions.payee_seller_id` → extrato/CSV/detalhe mostram o nome (`resolvePayeeName`)
+- Extrato por tipo: `/finance` (`pages/Finance.tsx`) → `useData().transactions` → `useAccountStatement` → `summarizeByCategory` → `AccountTab`/`CategoryBreakdownCard`/`TransactionStatement`; filtro → `matchesCategoryFilter`
+- Pagamento de pessoal: `/finance` → `useTransactionEditor` + `TransactionFormModal` (Funcionário = `sellers`) → `addTransaction` → `transactions.payee_seller_id` → extrato/CSV mostram o nome (`resolvePayeeName`)
 - Reserva e liberação de estoque: `/inventory` → `StockReservationModal` → RPC `reserve_stock_item` / `release_stock_reservation` → `stock_reservations` + `transactions`. Detalhe: `conhecimento/reservas.md` (Fluxos)
-- Reservar pela simulação: `/inventory` → `StockSimulatorModal` → "Reservar com esta simulação" → `StockReservationModal` → reserva (`trade_in.items`) → Vender reservado → `/pdv/nova-venda` (`pdv/reservationTradeIns.ts`: trocas "Da reserva" no carrinho). Detalhe: `conhecimento/reservas.md`
+- Reservar pela simulação: `StockSimulatorModal` → `StockReservationModal` → reserva (`trade_in.items`) → Vender reservado → `/pdv/nova-venda` (`pdv/reservationTradeIns.ts`). Detalhe: `conhecimento/reservas.md`
+- Link de pagamento na venda: `/pdv/nova-venda` → `CardPaymentModal` (bandeira link) → `getCardRate(linkRates)` → `addSale` → `payment_methods.card_brand='link'`
+- Editar catálogo: `StockFormModal` → `DeviceCatalogManagerModal` → `registryActions` → `device_catalog`
 - Garantia pública: link (`/warranty/:token`, `PublicWarranty.tsx`) → edge `warranty-public` → `warranty_public_tokens`/`sales`
 - Atendimento CRM com IA: webhook uazapi/Instagram → `crm-uaz-webhook-receiver`/`crm-instagram-webhook-receiver` → `crm-ai-inbound` → n8n (webhook do canal) → `crm-n8n-api`/`crm-send-message` → `crm_messages` → realtime em `ConversationsPage`
 - Agente financeiro admin: WhatsApp do canal `is_admin_console` → `crm-uaz-webhook-receiver` → `crm-admin-agent` → `admin_agent_pending_actions` (SIM/NÃO) → RPCs `admin_agent_*` → `admin_agent_audit_log`
 - Repasse Care+: PDV/histórico (botão "Repasse Care+") → `CareContractModal` → RPC `care_quote_for_sale_item`/`care_create_contract` → edge `care-contract` (PDF + sessão + link por `crm-send-message`) → página pública `/care/assinar/:token` → edge `care-sign-public` (OTP uazapi) → `care_sign_session` → `/care` receber parcela → `care_confirm_installment_payment` → `transactions` + `care_try_activate`
-- Suspensão Care+: pg_cron / aba `/care` → RPC `care_refresh_suspensions` → `care_contracts.status=suspenso` + evento `contrato_suspenso`; `/care?contrato=id` → `SuspensionSection` → RPC `care_reactivate_after_inspection` → `care_contract_inspections` + evento `contrato_reativado`
+- Suspensão Care+: pg_cron / `/care` → RPC `care_refresh_suspensions` → `care_contracts.status=suspenso`; `SuspensionSection` → RPC `care_reactivate_after_inspection` → `care_contract_inspections` + evento `contrato_reativado`
 - Permissão de ação: Configurações > Permissões por função → `app_role_permissions` → `PermissionsContext.can()` (telas) + `has_app_permission()` nas políticas/RPCs (banco)
 - Multiempresa (trocar, criar, transferir, liberar funcionários): `TenantSwitcher` e `/settings/companies` → `services/tenants.ts` → RPCs `tenant_*`/`transfer_*`. Detalhe: `conhecimento/multiempresa.md` (Fluxos)
-- Vídeos do aparelho: `/inventory` → `StockFormModal` (aba Condição) → `StockVideoSection` → `useStockVideoUploads` → `services/storage.uploadDeviceVideo` → bucket `device-videos` → `useData().addStockItem`/`updateStockItem` → `stock_items.videos`
-- Compartilhar aparelho: `StockDetailsModal` → `utils/stockShareMedia` (`selectShareMediaUrls`, `usePreparedShareFiles`) → `navigator.share` com fotos + vídeos | wa.me + download
+- Vídeos do aparelho: `StockFormModal` (aba Condição) → `StockVideoSection` → `useStockVideoUploads` → `storage.uploadDeviceVideo` → bucket `device-videos` → `stock_items.videos`
+- Compartilhar aparelho: `StockDetailsModal` → `utils/stockShareMedia` → `navigator.share` com fotos + vídeos | wa.me + download
 
 ## Fora do alcance do agentmap
 - `supabase/migrations` — SQL; ler o mapa `.fabuloso/db/` antes.
@@ -71,6 +75,6 @@ ERP de revenda de iPhones usados (estoque, PDV, financeiro, garantias) + CRM Plu
 - Domínio e UI em pt-BR; erros para o usuário dizem causa + próximo passo, sem código HTTP cru.
 - Testes colocados ao lado do arquivo; `.red.test.*` = especificação TDD de comportamento desejado (não "teste quebrado").
 - Edge functions: `verify_jwt` varia por função (conferir em `config.toml`/deploy); segredos só por variável de ambiente, nunca no código.
-- Node não está no PATH da shell do agente: `source ~/.nvm/nvm.sh` antes de `node/npm/npx`.
+- Node fora do PATH do agente: `source ~/.nvm/nvm.sh` antes de `node/npm/npx`.
 - Backend real = projeto Supabase `ubuusaiezpyayqgfujbe` ("Sistema Repasse"); o MCP do Supabase enxerga esse projeto. Logs de edge: `function_edge_logs`; motivo real de falha de envio: `crm_messages.error_message` / `crm_event_log`.
 - Migrations aplicadas por psql manual exigem `supabase migration repair` (ledger mentiroso já causou migration dormente em prod).

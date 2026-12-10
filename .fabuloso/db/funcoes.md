@@ -1,5 +1,5 @@
 # Funções
-> 217 funções nos schemas private, public. Corpo completo sob demanda: `select pg_get_functiondef('<schema.nome>(<args>)'::regprocedure)`.
+> 219 funções nos schemas private, public. Corpo completo sob demanda: `select pg_get_functiondef('<schema.nome>(<args>)'::regprocedure)`.
 
 | Função | Argumentos | Retorno | Ling. | Segurança | anon | Nota |
 |---|---|---|---|---|---|---|
@@ -24,8 +24,10 @@
 | private.care_touch_updated_at | — | `trigger` | plpgsql | invoker | sim |  |
 | private.care_try_activate | `p_contract_id uuid` | `boolean` | plpgsql | DEFINER | não |  |
 | private.copy_tenant_rows | `p_table text, p_from uuid, p_to uuid, p_where text` | `void` | plpgsql | DEFINER | não |  |
+| private.crm_can_access_lead | `p_lead_id text` | `boolean` | sql | DEFINER | não |  |
 | private.customers_normalize_birth_date | — | `trigger` | plpgsql | invoker | sim |  |
 | private.ensure_tenant_seller | `p_tenant_id uuid, p_user_id uuid` | `text` | plpgsql | DEFINER | não |  |
+| private.get_lead_full_data_unchecked | `p_lead_id text` | `jsonb` | plpgsql | DEFINER | não |  |
 | private.legacy_membership_role | `p_user_id uuid` | `text` | sql | DEFINER | sim |  |
 | private.mirror_primary_membership | `p_tenant_id uuid, p_user_id uuid, p_role text` | `void` | plpgsql | DEFINER | não |  |
 | private.normalize_birth_day_month | `p_value text` | `text` | plpgsql | invoker | sim |  |
@@ -135,7 +137,7 @@
 | public.get_crm_ads_dashboard | `p_store_id text` | `jsonb` | plpgsql | DEFINER | sim |  |
 | public.get_crm_statistics | `p_store_id text` | `jsonb` | plpgsql | DEFINER | sim |  |
 | public.get_lead_custom_values | `p_lead_id text` | `jsonb` | sql | DEFINER | sim |  |
-| public.get_lead_full_data | `p_lead_id text` | `jsonb` | plpgsql | DEFINER | sim |  |
+| public.get_lead_full_data | `p_lead_id text` | `jsonb` | plpgsql | DEFINER | não |  |
 | public.get_lead_state | `p_lead_id text` | `jsonb` | sql | DEFINER | não |  |
 | public.get_store_custom_fields | `p_store_id text` | `SETOF crm_custom_fields` | sql | DEFINER | sim |  |
 | public.handle_debt_after_delete | — | `trigger` | plpgsql | DEFINER | sim |  |

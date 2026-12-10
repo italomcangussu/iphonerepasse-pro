@@ -47,8 +47,20 @@ Leia antes de mexer em `pages/Finance.tsx`, `pages/finance/` ou `lib/finance/acc
 - Dívida de cliente: `customBadge` manual manda na cor. 'Atrasado' é vermelho (se não quitada); 'Em dias', 'Pago' e 'Em aberto' nunca ficam vermelhos. `calculateDebtSummary` usa a mesma regra. Dívidas a pagar usam o mesmo núcleo, sem `customBadge`.
 - O card (`pages/debtors/DebtScheduleHint.tsx`) mostra uma linha: próxima parcela; "R$ X em atraso · parcela de ..."; ou "Marcado em dias · pelas parcelas faltam R$ X". Testes em `utils/debts.test.ts`.
 
+## Conta de entrada por forma de pagamento
+- `defaultEntryAccountFor(tipo)` em `utils/financialAccounts.ts`: Dinheiro → Cofre; o resto → Conta Bancária. Usada no PDV (modal Pix/Dinheiro) e na edição de venda (`SaleCompleteEditModal.setPaymentType`, que só troca a conta se ela ainda era a sugerida). A conta segue editável.
+- NÃO vale para sinal de reserva (a conta do sinal é decidida no banco pela RPC) nem para o troco ao cliente.
+
+## Link de pagamento (cartão com `cardBrand='link'`)
+- Não é tipo de pagamento novo: é `type='Cartão'` com `cardBrand='link'` (`CardBrand = 'visa_master' | 'outras' | 'link'` em `types.ts`), para reaproveitar cálculo de taxa, gatilhos/lançamentos e relatórios do cartão sem tocar nas RPCs de venda.
+- Taxas em `card_fee_settings.link_rates` (jsonb, exatamente 12 valores, check `is_valid_link_fee_rates`; migration `20261210120000_payment_link_rates.sql`), `CardFeeSettings.linkRates`, padrão `DEFAULT_LINK_RATES` (4,2 · 6,09 · 7,01 · 7,91 · 8,8 · 9,67 · 12,59 · 13,42 · 14,25 · 15,06 · 15,87 · 16,66).
+- `utils/cardFees.ts`: `getCardInstallmentsMax(brand)` (link = 12, demais = 18), `getCardBrandLabel`, `CARD_BRANDS`, `cardFeeSettingsFromRow` (único ponto que converte a linha do banco; linha sem `link_rates` cai no padrão). Rótulo de comprovante/lista: "Link de pagamento Nx".
+- Telas: Taxas de cartão (aba "Link de pagamento"), `CardPaymentModal` do PDV (3ª opção em Bandeira, parcelas até 12), `SaleCompleteEditModal`, orçamento (`QuotePaymentCard`: "Condições" = Só à vista | À vista + parcelado; "Parcelado em" = Visa/Master | Elo, Amex e outras | Link de pagamento; `installmentsForBrand` em `quoteModel.ts`).
+- Ainda SEM link: simulador (`utils/simulator.ts`, `StockSimulatorModal`, CRM `SimulatorPage`), `ShareStockSheet`, edge `crm-simulator-quote` e o agente Bia.
+
 ## Entrega no remoto neste projeto
-- O conector Supabase MCP nega permissão e não há URL de banco para `psql`. A entrega de migrations foi feita pela Management API com `SUPABASE_ACCESS_TOKEN` do `.env.local` (nunca exibir o valor).
+- Via CLI: `supabase db push --remote` exige `--workdir` temporário com cópia de `supabase/migrations`, `supabase/.temp` e um `config.toml` com `[inbucket]` trocado por `[local_smtp]`. Sem `--remote` o CLI 3.x aponta para a stack local.
+- Via Management API: com `SUPABASE_ACCESS_TOKEN` do `.env.local` (nunca exibir o valor). O conector Supabase MCP nega permissão e não há URL de banco para `psql`.
 
 ## Categorias criadas pela RPC de venda entre empresas
 - `Venda entre empresas` (IN, empresa de origem) e `Compra entre empresas` (OUT, empresa de destino) são texto livre gravado por `transfer_stock_items`; não existem em `finance_categories` (PK global). Detalhe em `multiempresa.md`.

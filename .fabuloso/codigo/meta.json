@@ -1,9 +1,9 @@
 {
   "versao": 1,
-  "entrada": "v1-f2ace9ba0c33",
-  "fontes": 551,
+  "entrada": "v1-7b2170a2a66c",
+  "fontes": 554,
   "rotas": 68,
-  "componentes": 509,
+  "componentes": 513,
   "hooks": 89,
   "contexts": 7,
   "stores": 0,

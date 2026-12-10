@@ -86,6 +86,9 @@ Layout/guardas: ProtectedLayout · ProtectedRoute · Rota declarada em: App.tsx
     - NextButton — pages/pdv/steps/StepActionsBar.tsx
   - StockFormModal — components/StockFormModal.tsx
     - Combobox (ui)
+    - DeviceCatalogManagerModal — components/stock-form/DeviceCatalogManagerModal.tsx
+      - CatalogRow — components/stock-form/DeviceCatalogManagerModal.tsx
+      - Modal (ui)
     - Modal (ui)
     - PermissionRequest — components/pwa/PermissionRequest.tsx
     - PhotoTileControls — components/StockFormModal.tsx

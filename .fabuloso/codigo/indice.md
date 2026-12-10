@@ -82,10 +82,10 @@ Dados: s=select i=insert u=update U=upsert d=delete.
 |---|---|---|---|---|---|
 | AuthContext | contexts/AuthContext.tsx | AuthProvider | App.tsx | useAuth | 27 |
 | CRMStoreContext | components/crm/useCRMStore.ts | — | — | useCRMStore | 7 |
-| DataContext | services/dataContext.tsx | DataProvider | App.tsx, pages/crm/CRMStandaloneApp.tsx | useData | 34 |
+| DataContext | services/dataContext.tsx | DataProvider | App.tsx, pages/crm/CRMStandaloneApp.tsx | useData | 35 |
 | FeedbackContext | components/ui/ToastProvider.tsx | FeedbackProvider | — | useFeedback | 1 |
 | PageHeaderContext | contexts/PageHeaderContext.tsx | PageHeaderProvider | components/Layout.tsx | usePageHeader | 3 |
-| PermissionsContext | contexts/PermissionsContext.tsx | PermissionsProvider | App.tsx | usePermissions, useOptionalPermissions | 20 |
+| PermissionsContext | contexts/PermissionsContext.tsx | PermissionsProvider | App.tsx | usePermissions, useOptionalPermissions | 21 |
 | ThemeContext | contexts/ThemeContext.tsx | ThemeProvider | index.tsx | useTheme | 6 |
 
 ## Stores (0)
@@ -94,12 +94,12 @@ _nenhum_
 ## Hooks próprios (89; os 60 mais usados)
 | Hook | Arquivo | Dados | Usado por |
 |---|---|---|---|
-| useToast | components/ui/ToastProvider.tsx | — | 64 |
-| useData | services/dataContext.tsx | — | 33 |
-| useAsyncHandler | hooks/useAsyncHandler.ts | — | 30 |
+| useToast | components/ui/ToastProvider.tsx | — | 65 |
+| useData | services/dataContext.tsx | — | 34 |
+| useAsyncHandler | hooks/useAsyncHandler.ts | — | 31 |
 | useAuth | contexts/AuthContext.tsx | — | 26 |
 | useDisclosure | hooks/useDisclosure.ts | — | 22 |
-| usePermissions | contexts/PermissionsContext.tsx | — | 18 |
+| usePermissions | contexts/PermissionsContext.tsx | — | 19 |
 | useCareQuery | pages/care/useCareQuery.ts | — | 6 |
 | useCRMStore | components/crm/useCRMStore.ts | — | 6 |
 | useSalesHistoryDemand | hooks/useDataGroupDemand.ts | — | 6 |
@@ -158,7 +158,7 @@ _nenhum_
 ## Componentes compartilhados (25 mais usados)
 | Componente | Arquivo | Usado por |
 |---|---|---|
-| Modal (ui) | components/ui/Modal.tsx | 43 |
+| Modal (ui) | components/ui/Modal.tsx | 44 |
 | IOSButton (ui) | components/ui/IOSButton.tsx | 30 |
 | Banner (ui) | components/ui/Banner.tsx | 11 |
 | ConfirmDialog (ui) | components/ui/ConfirmDialog.tsx | 11 |
@@ -188,4 +188,4 @@ _nenhum_
 - Acesso a dados direto no componente: `AuthProvider` (contexts/AuthContext.tsx:65) chama user_profiles; o padrão do projeto é passar por hook/serviço
 - Acesso a dados direto no componente: `PermissionsProvider` (contexts/PermissionsContext.tsx:80) chama app_role_permissions; o padrão do projeto é passar por hook/serviço
 - Acesso a dados direto no componente: `CommentsPage` (pages/crm/CommentsPage.tsx:128) chama crm_instagram_comment_events; o padrão do projeto é passar por hook/serviço
-- Acesso a dados direto no componente: `DataProvider` (services/dataContext.tsx:522) chama business_profile, card_fee_settings, reservation_message_settings, crm_ai_entry_settings, simulator_trade_in_values, simulator_trade_in_adjustments, stores, customers, sellers, debts, debt_payments, stock_items, costs, stock_reservations, device_catalog, parts_inventory, cost_history, finance_categories, creditors, payable_debts, payable_debt_payments, sales, transactions, reserve_stock_item, release_stock_reservation, delete_debt_cascade, transfer_between_accounts, cancel_transaction, create_sale_full, update_sale_full, cancel_sale; o padrão do projeto é passar por hook/serviço
+- Acesso a dados direto no componente: `DataProvider` (services/dataContext.tsx:518) chama business_profile, card_fee_settings, reservation_message_settings, crm_ai_entry_settings, simulator_trade_in_values, simulator_trade_in_adjustments, stores, customers, sellers, debts, debt_payments, stock_items, costs, stock_reservations, device_catalog, parts_inventory, cost_history, finance_categories, creditors, payable_debts, payable_debt_payments, sales, transactions, reserve_stock_item, release_stock_reservation, delete_debt_cascade, transfer_between_accounts, cancel_transaction, create_sale_full, update_sale_full, cancel_sale; o padrão do projeto é passar por hook/serviço

@@ -6,7 +6,7 @@
     "private",
     "public"
   ],
-  "ultima_migracao": "20261202120000",
+  "ultima_migracao": "20261208130000",
   "extensoes": [
     "pg_cron 1.6.4",
     "pg_stat_statements 1.11",
@@ -28387,6 +28387,19 @@
       "comentario": null
     },
     {
+      "nome": "private.crm_can_access_lead",
+      "args": "p_lead_id text",
+      "retorno": "boolean",
+      "linguagem": "sql",
+      "tipo": "f",
+      "security_definer": true,
+      "search_path": "search_path=public",
+      "volatilidade": "s",
+      "exec_anon": false,
+      "exec_authenticated": false,
+      "comentario": null
+    },
+    {
       "nome": "private.customers_normalize_birth_date",
       "args": "",
       "retorno": "trigger",
@@ -28403,6 +28416,19 @@
       "nome": "private.ensure_tenant_seller",
       "args": "p_tenant_id uuid, p_user_id uuid",
       "retorno": "text",
+      "linguagem": "plpgsql",
+      "tipo": "f",
+      "security_definer": true,
+      "search_path": "search_path=public",
+      "volatilidade": "v",
+      "exec_anon": false,
+      "exec_authenticated": false,
+      "comentario": null
+    },
+    {
+      "nome": "private.get_lead_full_data_unchecked",
+      "args": "p_lead_id text",
+      "retorno": "jsonb",
       "linguagem": "plpgsql",
       "tipo": "f",
       "security_definer": true,
@@ -29838,7 +29864,7 @@
       "security_definer": true,
       "search_path": "search_path=public",
       "volatilidade": "v",
-      "exec_anon": true,
+      "exec_anon": false,
       "exec_authenticated": true,
       "comentario": null
     },
