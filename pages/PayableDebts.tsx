@@ -16,6 +16,7 @@ import {
   validatePayableDebtPaymentAmount
 } from '../utils/payableDebts';
 import { formatCpfOrCnpj, formatCurrencyBRL, formatDateTimeBRL, formatDecimalBRL, formatPhone, maskDecimalInput, parseDecimalBRL } from '../utils/inputMasks';
+import { paidAtFromDateInput, todayInFortaleza } from '../utils/fortalezaDate';
 import { toFriendlyErrorMessage } from '../utils/friendlyError';
 import { trackUxEvent } from '../services/telemetry';
 import { useIsMobileViewport } from '../hooks/useIsMobileViewport';
@@ -217,7 +218,7 @@ const PayableDebts: React.FC = () => {
     paymentMethod: 'Pix' as 'Pix' | 'Dinheiro' | 'Cartão' | 'Cartão Débito',
     account: 'Conta Bancária' as 'Conta Bancária' | 'Cofre',
     notes: '',
-    paidAt: new Date().toISOString().slice(0, 10)
+    paidAt: todayInFortaleza()
   });
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [paymentToRevert, setPaymentToRevert] = useState<PayableDebtPayment | null>(null);
@@ -231,7 +232,7 @@ const PayableDebts: React.FC = () => {
       paymentMethod: 'Pix',
       account: 'Conta Bancária',
       notes: '',
-      paidAt: new Date().toISOString().slice(0, 10)
+      paidAt: todayInFortaleza()
     });
     setSelectedFile(null);
     setPaymentErrors({});
@@ -290,7 +291,7 @@ const PayableDebts: React.FC = () => {
         paymentMethod: paymentForm.paymentMethod,
         account: paymentForm.account,
         notes: paymentForm.notes.trim() || undefined,
-        paidAt: paymentForm.paidAt ? new Date(paymentForm.paidAt + 'T12:00:00').toISOString() : undefined,
+        paidAt: paidAtFromDateInput(paymentForm.paidAt, new Date()),
         attachmentPath,
         attachmentMime,
         attachmentName,
