@@ -156,4 +156,4 @@ Uma entrada por sessão: data, o que mudou no contexto e por quê.
 - Modo: tarefa. Orquestrador: Opus 5.5. Commits ce9704f..9ff098a.
 - Tarefa: pagamento de dívida ativa grava o momento real (antes: à noite caía no dia seguinte e sempre às 12:00); correção dos pagamentos antigos.
 - Contexto: `CLAUDE.md` (convenção Data e hora, 1 frase), `conhecimento/financeiro.md`. Pendências em `.fabuloso/pendencias.md`.
-- Banco: migration `20261211120000_fix_payable_payment_noon_paid_at` aplicada no remoto (81 de 83 pagamentos corrigidos, lançamentos junto); nenhuma edge function.
+- Banco: migration `20261211120000_fix_payable_payment_noon_paid_at` aplicada no remoto (81 de 83 pagamentos corrigidos, lançamentos junto), e `20261211130000_fix_payable_payment_noon_same_day` nos 2 restantes (registrados à noite no próprio dia); nenhuma edge function.

@@ -1,5 +1,7 @@
 {
-  "aplicadas": [],
+  "aplicadas": [
+    "20261211130000"
+  ],
   "jaNoRemoto": [],
   "edge": {
     "admin-manage-user": "aa42d4a2b628",
