@@ -199,6 +199,30 @@ describe('PayableDebts page', () => {
     expect(toastSuccessMock).toHaveBeenCalledWith('Pagamento registrado com sucesso.');
   });
 
+  it('registers a payment made at night with the Fortaleza day and the real time', async () => {
+    // 21:43 de 10/12/2026 em Fortaleza = 00:43 de 11/12 em UTC
+    const nightInFortaleza = new Date('2026-12-11T00:43:00Z');
+    vi.useFakeTimers({ toFake: ['Date'], now: nightInFortaleza });
+    try {
+      const user = userEvent.setup();
+      render(<PayableDebts />);
+
+      await user.click(screen.getByRole('button', { name: 'Pagar' }));
+      const dialog = screen.getByRole('dialog');
+      expect((dialog.querySelector('input[type="date"]') as HTMLInputElement).value).toBe('2026-12-10');
+
+      await user.click(within(dialog).getByRole('button', { name: 'Confirmar Pagamento' }));
+
+      await waitFor(() => {
+        expect(addPayableDebtPaymentMock).toHaveBeenCalledWith(expect.objectContaining({
+          paidAt: nightInFortaleza.toISOString()
+        }));
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows payment history and requests reversal confirmation', async () => {
     const user = userEvent.setup();
     getPayableDebtPaymentsMock.mockReturnValue([makePayablePayment()]);
