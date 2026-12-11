@@ -57,7 +57,7 @@ Gerado por `shield.mjs superficie`. Tudo o que recebe dado do usuário e a defes
 | campo de texto | pages/Inventory.tsx:942 | 1 campo(s), 1 sem limite | nenhuma vista |
 | campo de texto | pages/Login.tsx:75 | 2 campo(s), 2 sem limite | nenhuma vista |
 | campo de texto | pages/PartsStock.tsx:256 | 2 campo(s), 2 sem limite | nenhuma vista |
-| campo de texto | pages/PayableDebts.tsx:432 | 10 campo(s), 9 sem limite | nenhuma vista |
+| campo de texto | pages/PayableDebts.tsx:433 | 10 campo(s), 9 sem limite | nenhuma vista |
 | campo de texto | pages/pdv/cart/TradeInCard.tsx:79 | 1 campo(s), 1 sem limite | nenhuma vista |
 | campo de texto | pages/pdv/payment/DiscountModal.tsx:80 | 1 campo(s), 1 sem limite | nenhuma vista |
 | campo de texto | pages/pdv/payment/EntryAccountSelect.tsx:40 | 1 campo(s), 1 sem limite | nenhuma vista |
@@ -111,7 +111,7 @@ Gerado por `shield.mjs superficie`. Tudo o que recebe dado do usuário e a defes
 | upload | components/stock-form/StockVideoSection.tsx:102 | components/stock-form/StockVideoSection.tsx | limite de tamanho ou tipo |
 | upload | components/StockFormModal.tsx:1800 | components/StockFormModal.tsx | limite de tamanho ou tipo |
 | upload | pages/crm/ConversationsPage.tsx:1413 | pages/crm/ConversationsPage.tsx | limite de tamanho ou tipo |
-| upload | pages/PayableDebts.tsx:886 | pages/PayableDebts.tsx | limite de tamanho ou tipo |
+| upload | pages/PayableDebts.tsx:887 | pages/PayableDebts.tsx | limite de tamanho ou tipo |
 | upload | pages/Profile.tsx:157 | pages/Profile.tsx | limite de tamanho ou tipo |
 | upload | services/crm/conversationsApi.ts:109 | services/crm/conversationsApi.ts | nenhuma vista |
 | upload | supabase/functions/_shared/care/repository.ts:159 | supabase/functions/_shared/care/repository.ts | nenhuma vista |

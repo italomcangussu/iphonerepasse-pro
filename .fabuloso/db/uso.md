@@ -559,7 +559,7 @@
 
 ## Storage (3)
 - bucket `admin-agent-reports` (uso): supabase/functions/_shared/admin_agent/reports.ts:209
-- bucket `payable-debt-receipts` (upload, remove, createSignedUrl): pages/PayableDebts.tsx:275, pages/PayableDebts.tsx:306, pages/PayableDebts.tsx:321, pages/PayableDebts.tsx:330
+- bucket `payable-debt-receipts` (upload, remove, createSignedUrl): pages/PayableDebts.tsx:276, pages/PayableDebts.tsx:307, pages/PayableDebts.tsx:322, pages/PayableDebts.tsx:331
 - bucket `receipts` (upload, createSignedUrl): supabase/functions/send-receipt-whatsapp/index.ts:133, supabase/functions/send-receipt-whatsapp/index.ts:142
 
 ## Realtime (28)

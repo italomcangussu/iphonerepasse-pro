@@ -150,4 +150,10 @@ Uma entrada por sessão: data, o que mudou no contexto e por quê.
 - Modo: tarefa. Orquestrador: Fable 5.2. Commits 53cebe2..db014ab.
 - Tarefa: dinheiro da venda entra no Cofre; editar/excluir modelos e cores do catálogo; link de pagamento (taxas 1x–12x) nas condições; calculadora com Débito, Amex e Link.
 - Contexto: `conhecimento/financeiro.md`, novos `calculadora.md` e `estoque-catalogo.md`, `CLAUDE.md` (3 linhas de índice), `arquitetura.md` (módulos e 2 fluxos).
-- Banco: migration `20261210120000_payment_link_rates.sql` criada e testada no PGlite, NÃO aplicada no remoto (pendente); nenhuma edge function.
+- Banco: migration `20261210120000_payment_link_rates.sql` criada e testada no PGlite; aplicada no remoto (confirmado em 2026-12-11); nenhuma edge function.
+
+## 2026-12-11 — Data e hora reais no pagamento de dívida ativa
+- Modo: tarefa. Orquestrador: Opus 5.5. Commits ce9704f..9ff098a.
+- Tarefa: pagamento de dívida ativa grava o momento real (antes: à noite caía no dia seguinte e sempre às 12:00); correção dos pagamentos antigos.
+- Contexto: `CLAUDE.md` (convenção Data e hora, 1 frase), `conhecimento/financeiro.md`. Pendências em `.fabuloso/pendencias.md`.
+- Banco: migration `20261211120000_fix_payable_payment_noon_paid_at` aplicada no remoto (81 de 83 pagamentos corrigidos, lançamentos junto); nenhuma edge function.

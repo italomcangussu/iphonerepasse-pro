@@ -6,7 +6,7 @@
     "private",
     "public"
   ],
-  "ultima_migracao": "20261210120000",
+  "ultima_migracao": "20261211120000",
   "extensoes": [
     "pg_cron 1.6.4",
     "pg_stat_statements 1.11",

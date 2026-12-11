@@ -1,6 +1,6 @@
 # Mapa do banco — postgres
-> Gerado por `fabuloso.mjs db` em 2026-12-10 20:30 UTC · fonte: api supabase (ubuusaiezpyayqgfujbe) · Postgres 17.6 · hash 1df5f2d1edf9
-> Última migração aplicada no remoto: 20261210120000 · última local no mapa: 20261210120000
+> Gerado por `fabuloso.mjs db` em 2026-12-11 12:26 UTC · fonte: api supabase (ubuusaiezpyayqgfujbe) · Postgres 17.6 · hash 3daad4ff8125
+> Última migração aplicada no remoto: 20261211120000 · última local no mapa: 20261211120000
 > Detalhe: `tabelas/<schema>.<tabela>.md` (colunas, FKs, índices, políticas, gatilhos) · `funcoes.md` · `relacoes.mmd`. Não introspecte o banco para o que está aqui.
 
 ## Alertas (47)

@@ -28,6 +28,8 @@ Leia antes de mexer em `pages/Finance.tsx`, `pages/finance/` ou `lib/finance/acc
 
 ## Data e hora nas listas
 - Momento (lançamento, venda, pagamento, criação de dívida) usa `formatDateTimeBRL` (`utils/inputMasks.ts`); prazo/vencimento usa `formatDateBRL`.
+- Campo só de data que grava um momento (ex.: registrar pagamento em `pages/PayableDebts.tsx`): `utils/fortalezaDate.ts`. Valor inicial = `todayInFortaleza()` (nunca `new Date().toISOString().slice(0,10)`, que à noite já é o dia seguinte); ao gravar, `paidAtFromDateInput(data, agora)`: data = hoje em Fortaleza → momento real; data retroativa → meio-dia de Fortaleza (-03:00) nessa data.
+- O gatilho `handle_payable_debt_payment_after_insert` copia `paid_at` para `transactions.date` só no INSERT (não há gatilho de UPDATE): corrigir `paid_at` depois exige corrigir o lançamento junto. A migration `20261211120000_fix_payable_payment_noon_paid_at.sql` (aplicada no remoto) fez isso em 81 de 83 pagamentos antigos (`paid_at = created_at`, lançamento acompanhando).
 - Extrato: celular mostra "31/10/2026 · 14:32"; tabela tem coluna fixa "Data e hora" (hora embaixo). CSV do extrato: Data, Hora, Conta, Tipo, Categoria, Descrição, Valor.
 - Detalhe do lançamento mostra "Registrado em" quando `createdAt` difere de `date` em mais de 1 minuto.
 - Faturamento mostra data e hora, cliente e vendedor (`Finance` passa `customers`/`sellers` ao `FaturamentoTab`); lucro negativo em vermelho com sinal.
