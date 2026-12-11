@@ -2894,6 +2894,12 @@
    "ui": false
   },
   {
+   "nome": "DepositMethodDetails",
+   "arquivo": "components/reservation/DepositMethodDetails.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
    "nome": "DeviceCatalogManagerModal",
    "arquivo": "components/stock-form/DeviceCatalogManagerModal.tsx",
    "usos": 1,
@@ -3124,6 +3130,12 @@
   {
    "nome": "PayableDebtsTab",
    "arquivo": "pages/finance/PayableDebtsTab.tsx",
+   "usos": 1,
+   "ui": false
+  },
+  {
+   "nome": "PaymentBalance",
+   "arquivo": "components/reservation/PaymentBalance.tsx",
    "usos": 1,
    "ui": false
   },
@@ -3753,7 +3765,7 @@
   },
   {
    "nome": "BalanceLine",
-   "arquivo": "components/reservation/ReservationPaymentFields.tsx",
+   "arquivo": "components/reservation/PaymentBalance.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3820,6 +3832,12 @@
   {
    "nome": "CancelContract",
    "arquivo": "pages/care/contract/ContractDetailModal.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "CardDetails",
+   "arquivo": "components/reservation/DepositMethodDetails.tsx",
    "usos": 0,
    "ui": false
   },
@@ -3928,6 +3946,12 @@
   {
    "nome": "ChannelPicker",
    "arquivo": "pages/crm/AISettingsPage.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "ChargeSummary",
+   "arquivo": "components/reservation/DepositMethodDetails.tsx",
    "usos": 0,
    "ui": false
   },
@@ -4150,6 +4174,12 @@
   {
    "nome": "DebtDetail",
    "arquivo": "pages/pdv/summary/PaymentListItem.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "DebtDetails",
+   "arquivo": "components/reservation/DepositMethodDetails.tsx",
    "usos": 0,
    "ui": false
   },
@@ -4682,12 +4712,6 @@
    "ui": false
   },
   {
-   "nome": "PaymentBalance",
-   "arquivo": "components/reservation/ReservationPaymentFields.tsx",
-   "usos": 0,
-   "ui": false
-  },
-  {
    "nome": "PaymentDescription",
    "arquivo": "pages/pdv/summary/PaymentListItem.tsx",
    "usos": 0,
@@ -4726,6 +4750,12 @@
   {
    "nome": "PaymentTypeButtons",
    "arquivo": "pages/pdv/summary/PaymentMethodsSection.tsx",
+   "usos": 0,
+   "ui": false
+  },
+  {
+   "nome": "PayRemainingButton",
+   "arquivo": "components/reservation/ReservationPaymentFields.tsx",
    "usos": 0,
    "ui": false
   },

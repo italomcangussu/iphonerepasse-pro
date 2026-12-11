@@ -16,11 +16,11 @@ Gerado por `shield.mjs superficie`. Tudo o que recebe dado do usuário e a defes
 | campo de texto | components/marketing/CampaignsTab.tsx:204 | 2 campo(s), 2 sem limite | nenhuma vista |
 | campo de texto | components/marketing/OpportunitiesTab.tsx:697 | 1 campo(s), 1 sem limite | nenhuma vista |
 | campo de texto | components/marketing/ScriptsTab.tsx:69 | 4 campo(s), 4 sem limite | nenhuma vista |
-| campo de texto | components/reservation/ReservationPaymentFields.tsx:168 | 6 campo(s), 6 sem limite | nenhuma vista |
+| campo de texto | components/reservation/ReservationPaymentFields.tsx:75 | 6 campo(s), 6 sem limite | nenhuma vista |
 | campo de texto | components/SaleCompleteEditModal.tsx:600 | 18 campo(s), 18 sem limite | nenhuma vista |
 | campo de texto | components/stock-form/DeviceCatalogManagerModal.tsx:72 | 1 campo(s), 1 sem limite | nenhuma vista |
 | campo de texto | components/StockFormModal.tsx:1277 | 8 campo(s), 8 sem limite | nenhuma vista |
-| campo de texto | components/StockReservationModal.tsx:363 | 3 campo(s), 3 sem limite | nenhuma vista |
+| campo de texto | components/StockReservationModal.tsx:365 | 3 campo(s), 3 sem limite | nenhuma vista |
 | campo de texto | components/StockSimulatorModal.tsx:104 | 6 campo(s), 6 sem limite | nenhuma vista |
 | campo de texto | components/ui/Combobox.tsx:226 | 1 campo(s), 1 sem limite | nenhuma vista |
 | campo de texto | components/WhatsAppSendFailure.tsx:78 | 1 campo(s), 1 sem limite | nenhuma vista |
@@ -54,7 +54,7 @@ Gerado por `shield.mjs superficie`. Tudo o que recebe dado do usuário e a defes
 | campo de texto | pages/finance/TransactionFormModal.tsx:172 | 2 campo(s), 2 sem limite | nenhuma vista |
 | campo de texto | pages/finance/TransferModal.tsx:84 | 1 campo(s), 1 sem limite | nenhuma vista |
 | campo de texto | pages/InUse.tsx:115 | 1 campo(s), 1 sem limite | nenhuma vista |
-| campo de texto | pages/Inventory.tsx:942 | 1 campo(s), 1 sem limite | nenhuma vista |
+| campo de texto | pages/Inventory.tsx:919 | 1 campo(s), 1 sem limite | nenhuma vista |
 | campo de texto | pages/Login.tsx:75 | 2 campo(s), 2 sem limite | nenhuma vista |
 | campo de texto | pages/PartsStock.tsx:256 | 2 campo(s), 2 sem limite | nenhuma vista |
 | campo de texto | pages/PayableDebts.tsx:433 | 10 campo(s), 9 sem limite | nenhuma vista |

@@ -11,7 +11,7 @@ Uma entrada por sessão: data, o que mudou no contexto e por quê.
 - Integração: ainda local em `main` (ahead do origin); push pendente de confirmação.
 
 ## 2026-10-08 — lista de clientes do PDV (Combobox) no iPhone
-- Modo: tarefa. Orquestrador: Sonnet 5.5. Commits 79fcd3c..79b101d.
+- Modo: tarefa. Orquestrador: Opus 5.5. Commits 79fcd3c..79b101d.
 - Tarefa: lista do Combobox cobria o campo de busca no iPhone com teclado aberto. Posicionamento saiu do `Combobox.tsx` para `comboboxPosition.ts` + `useListboxPosition.ts` (absolute em coordenadas de página, `visualViewport`).
 - Contexto: convenção de popover portaled no body acrescentada ao CLAUDE.md (AGENTS.md/GEMINI.md divergem do CLAUDE.md e não foram alterados). `arquitetura.md` ganhou a seção "Fluxos principais" (pendência do bootstrap), montada a partir de CLAUDE.md, `codigo/indice.md` e `db/uso.md`.
 - Mapas regenerados; banco: `public.device_catalog` alterada no mapa. Sem migrations nem edge functions. `pg marcar --edge-todas` não feito (aguarda confirmação do usuário).
@@ -83,7 +83,7 @@ Uma entrada por sessão: data, o que mudou no contexto e por quê.
 - Banco: nada.
 
 ## 2026-11-01 — Financeiro: pagamento de pessoal por funcionário e atraso de devedores pelas parcelas
-- Modo: tarefa. Orquestrador: Sonnet 5.5. Commits 5e66aba..a5cc0c0.
+- Modo: tarefa. Orquestrador: Opus 5.5. Commits 5e66aba..a5cc0c0.
 - Tarefa: lançamento guarda o funcionário pago (`payee_seller_id`, categorias Salário/Serviço semanal); atraso de devedores e dívidas a pagar calculado pelas parcelas, com `customBadge` mandando na cor.
 - Contexto: `.fabuloso/conhecimento/financeiro.md` (3 seções novas, incluindo o caminho de entrega pela Management API) + fluxo "Pagamento de pessoal" em `arquitetura.md`. Mapas regenerados.
 - Banco: migrations `20261101120000_transactions_payee_seller` e `20261101130000_migrate_legacy_payroll_categories` aplicadas no remoto (102 lançamentos migrados), via Management API.
@@ -102,7 +102,7 @@ Uma entrada por sessão: data, o que mudou no contexto e por quê.
 - Observação: deriva do remoto em tabelas `care_*`, `ai_turn_events` e outras (ver mapa do banco); pendências no multiempresa.md.
 
 ## 2026-11-10 — Venda de aparelhos entre empresas
-- Modo: tarefa. Orquestrador: Sonnet 5.5. Commits 968ae5c, a45ce1b.
+- Modo: tarefa. Orquestrador: Opus 5.5. Commits 968ae5c, a45ce1b.
 - Tarefa: transferência de aparelhos entre empresas pode ser venda (lançamento IN/OUT, preço por aparelho, custos ficam na origem).
 - Contexto: `multiempresa.md` (seção nova), `financeiro.md` (categorias da RPC), fluxo em `arquitetura.md`. Mapas regenerados.
 - Banco: migration `20261110150000_tenant_stock_sale` aplicada no remoto; nenhuma edge function.
@@ -129,13 +129,13 @@ Uma entrada por sessão: data, o que mudou no contexto e por quê.
 - 2026-11-23 · arquitetura.md enxugada (11,6 KB): fluxos de multiempresa e reservas movidos para conhecimento/<área>.md (Fluxos). Pendências em aberto: 0.
 
 ## 2026-11-23 — Máscaras corretas nos campos de valor e telefone
-- Modo: tarefa. Orquestrador: Sonnet 5.5. Commits 8bf0ac1, 24c4300, 97938a4.
+- Modo: tarefa. Orquestrador: Opus 5.5. Commits 8bf0ac1, 24c4300, 97938a4.
 - Tarefa: auditar campos sem máscara; dinheiro com centavos em Dívidas Ativas e no Simulador, telefone na reserva e no roteiro de marketing.
 - Contexto: `CLAUDE.md` (1 linha de índice) + novo `conhecimento/mascaras.md`. Mapas regenerados.
 - Banco: nada (sem migration nem edge function).
 
 ## 2026-11-23 — Busca de aparelho por termos
-- Modo: tarefa. Orquestrador: Sonnet 5.5. Commits 93288ad e o seguinte (placeholder).
+- Modo: tarefa. Orquestrador: Opus 5.5. Commits 93288ad e o seguinte (placeholder).
 - Tarefa: `utils/productSearch.ts` busca por termos (geração, capacidade, variante, cor PT/EN, IMEI) em Estoque, Em uso, Garantias, PDV e Orçamentos.
 - Contexto: `CLAUDE.md` (Conventions, 1 linha). Mapas regenerados.
 - Banco: nada (sem migration nem edge function).
@@ -157,3 +157,9 @@ Uma entrada por sessão: data, o que mudou no contexto e por quê.
 - Tarefa: pagamento de dívida ativa grava o momento real (antes: à noite caía no dia seguinte e sempre às 12:00); correção dos pagamentos antigos.
 - Contexto: `CLAUDE.md` (convenção Data e hora, 1 frase), `conhecimento/financeiro.md`. Pendências em `.fabuloso/pendencias.md`.
 - Banco: migration `20261211120000_fix_payable_payment_noon_paid_at` aplicada no remoto (81 de 83 pagamentos corrigidos, lançamentos junto), e `20261211130000_fix_payable_payment_noon_same_day` nos 2 restantes (registrados à noite no próprio dia); nenhuma edge function.
+
+## 2026-12-11 — Sinal da reserva com todas as formas do PDV
+- Modo: tarefa. Orquestrador: Opus 5.5. Commits cd9410f..ae29e65.
+- Tarefa: sinal da reserva aceita cartão parcelado com acréscimo, débito com taxa e Devedor, e permite pagar o aparelho inteiro na reserva.
+- Contexto: `conhecimento/reservas.md`. Pendências em `.fabuloso/pendencias.md`.
+- Banco: migration `20261211150000_reservation_deposit_card_and_debt` aplicada no remoto; nenhuma edge function.

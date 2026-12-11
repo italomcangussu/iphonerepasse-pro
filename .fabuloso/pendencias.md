@@ -9,3 +9,5 @@
 - 2026-12-10 · calculadora · taxas da Amex começam iguais às de "outras bandeiras" · dono informa as taxas reais ou ajusta em Configurar taxas
 - 2026-12-10 · estoque · editar/excluir vale só para modelos e cores cadastrados pela loja; os de linha da Apple (constants.ts) seguem fixos · dono decide se quer poder ocultar
 - 2026-12-10 · visual · telas novas conferidas só em harness com dados simulados (390 px e 1280 px), sem login no app real · conferir no aparelho após o deploy
+- 2026-12-11 · reservas · conferir na tela a reserva com cartão parcelado/Devedor e o "Vender reservado" (não testado no navegador: sem login na sessão) · dono
+- 2026-12-11 · reservas · fabuloso-shield não instalada nesta máquina; auditoria de entrada da reserva não rodou · dono

@@ -1,7 +1,7 @@
 {
-  "geradoEm": "2026-12-11T12:26:47.607Z",
+  "geradoEm": "2026-12-11T13:12:49.728Z",
   "fonte": "api supabase (ubuusaiezpyayqgfujbe)",
-  "hash": "3daad4ff8125",
+  "hash": "9649d33ad713",
   "banco": "postgres",
   "schemas": [
     "private",
@@ -14,7 +14,7 @@
     "media": 0,
     "info": 47
   },
-  "ultimaMigracaoRemota": "20261211120000",
-  "ultimaMigracaoLocal": "20261211120000",
+  "ultimaMigracaoRemota": "20261211150000",
+  "ultimaMigracaoLocal": "20261211150000",
   "projectRef": "ubuusaiezpyayqgfujbe"
 }
