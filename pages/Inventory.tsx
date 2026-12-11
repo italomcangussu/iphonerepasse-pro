@@ -7,7 +7,8 @@ import { AlertTriangle, Battery, Calculator, Copy, Edit, Instagram, MessageCircl
 import { useToast } from '../components/ui/ToastProvider';
 import { useAsyncHandler } from '../hooks/useAsyncHandler';
 import { useData } from '../services/dataContext';
-import { Condition, Customer, PaymentMethod, ReservationTradeIn, StockItem, StockStatus } from '../types';
+import { Condition, Customer, ReservationTradeIn, StockItem, StockStatus } from '../types';
+import { buildReservationDebtPayments, buildReservationDepositPayment } from '../lib/reservationDeposits';
 import { StockFormModal } from '../components/StockFormModal';
 import { StockReservationModal } from '../components/StockReservationModal';
 import { AddCustomerModal } from '../components/AddCustomerModal';
@@ -55,7 +56,6 @@ const DEFAULT_LIST_STATUSES: StockStatus[] = [StockStatus.AVAILABLE];
 const DEFAULT_RESERVED_STATUSES: StockStatus[] = [StockStatus.RESERVED];
 const DEFAULT_PREP_STATUSES: StockStatus[] = [StockStatus.PREPARATION];
 const COMPLETE_SHARE_STOCK_STATUSES = new Set([StockStatus.AVAILABLE]);
-const RESERVATION_DEPOSIT_PAYMENT_TYPES = new Set<PaymentMethod['type']>(['Pix', 'Dinheiro', 'Cartão', 'Cartão Débito']);
 const INVENTORY_PAGE_SIZE_MOBILE = 12;
 const INVENTORY_PAGE_SIZE_DESKTOP = 30;
 const StockSimulatorModal = lazy(() => import('../components/StockSimulatorModal').then((module) => ({ default: module.StockSimulatorModal })));
@@ -739,37 +739,14 @@ const Inventory: React.FC = () => {
     return actions;
   };
 
-  const buildReservationDepositPayment = (item: StockItem): PaymentMethod | null => {
-    const reservation = item.reservation;
-    if (
-      !reservation?.id ||
-      !reservation.depositTransactionId ||
-      typeof reservation.depositAmount !== 'number' ||
-      reservation.depositAmount <= 0 ||
-      !reservation.depositPaymentMethod ||
-      !RESERVATION_DEPOSIT_PAYMENT_TYPES.has(reservation.depositPaymentMethod as PaymentMethod['type'])
-    ) {
-      return null;
-    }
-
-    const type = reservation.depositPaymentMethod as PaymentMethod['type'];
-    return {
-      type,
-      amount: reservation.depositAmount,
-      account: type === 'Dinheiro' ? 'Cofre' : 'Conta Bancária',
-      source: 'reservation_deposit',
-      reservationId: reservation.id,
-      reservationDepositTransactionId: reservation.depositTransactionId
-    };
-  };
-
   const handleSellReserved = async (item: StockItem) => {
     if (!canSellReserved) {
       toast.error('Voce nao tem permissao para vender um aparelho reservado.');
       return;
     }
     const reservation = item.reservation;
-    const reservationDepositPayment = buildReservationDepositPayment(item);
+    const reservationDepositPayment = buildReservationDepositPayment(reservation);
+    const reservationDebtPayments = buildReservationDebtPayments(reservation);
 
     let selectedClient: string | undefined;
     if (reservation?.customerName?.trim()) {
@@ -789,7 +766,7 @@ const Inventory: React.FC = () => {
       selectedClient,
       cartItemIds: [item.id],
       productConditionFilter: item.condition,
-      payments: reservationDepositPayment ? [reservationDepositPayment] : [],
+      payments: [...(reservationDepositPayment ? [reservationDepositPayment] : []), ...reservationDebtPayments],
       draftTradeIns: buildReservationTradeIns(reservation, item.storeId),
       negotiatedPriceInput: item.sellPrice.toFixed(2)
     });
@@ -1564,6 +1541,7 @@ const Inventory: React.FC = () => {
             initialReservation={selectedReservationItem?.reservation || null}
             initialTradeIn={reservationInitialTradeIn}
             customers={reservationCustomers}
+            cardFeeSettings={cardFeeSettings}
             customerToSelectId={reservationCustomerToSelectId}
             isSaving={isSavingReservation}
             messageTemplate={reservationMessageSettings?.template}

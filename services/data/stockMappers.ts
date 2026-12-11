@@ -14,7 +14,7 @@ import {
   mapTradeInFromDb,
   normalizeTradeIn,
   resolveInputDepositParts,
-  sumDepositParts
+  depositSummaryOf
 } from '../../lib/reservationDeposits';
 import { normalizeFinancialAccount } from '../../utils/financialAccounts';
 import { toNumber, toOptionalNumber } from './mappers';
@@ -57,8 +57,7 @@ export const normalizeReservationInput = (
 
   const depositParts = resolveInputDepositParts(input);
   assertValidDepositParts(depositParts);
-  const depositAmount = depositParts.length > 0 ? sumDepositParts(depositParts) : null;
-  const depositPaymentMethod = depositParts[0]?.method || null;
+  const { depositAmount, depositPaymentMethod } = depositSummaryOf(depositParts);
   const tradeIn = normalizeTradeIn(input.tradeIn);
 
   const sellerId = input.sellerId?.trim() || context.profileSellerId || null;

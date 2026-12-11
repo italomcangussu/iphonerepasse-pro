@@ -1,136 +1,36 @@
 import React from 'react';
 import { AlertCircle, Plus, Trash2 } from 'lucide-react';
 import { formatCurrencyBRL, parseCurrencyBRL } from '../../utils/inputMasks';
-import type { ReservationDepositPart, ReservationTradeIn, ReservationTradeInAdjustment, ReservationTradeInItem, StockReservation } from '../../types';
-import { reservationRemainingAmount, sumDepositParts } from '../../lib/reservationDeposits';
-import { buildReservationTradeIn, describeTradeInAdjustments, reservationTradeInItems } from '../../lib/reservationTradeIn';
+import type { CardFeeSettings } from '../../types';
+import { reservationUnallocatedAmount } from '../../lib/reservationDeposits';
+import { PaymentBalance } from './PaymentBalance';
+import { DEFAULT_CARD_FEE_SETTINGS } from '../../utils/cardFees';
+import { DepositMethodDetails } from './DepositMethodDetails';
+import { describeTradeInAdjustments } from '../../lib/reservationTradeIn';
 import { SIMULATOR_MAX_TRADE_INS } from '../../utils/simulator';
+import {
+  type DepositDraft,
+  type PaymentFieldErrors,
+  type TradeInDraft,
+  amountErrorKey,
+  amountFieldId,
+  cardChargeForDraft,
+  debtErrorKey,
+  debtInstallmentsFieldId,
+  depositPartsFromDrafts,
+  emptyDepositDraft,
+  emptyTradeInDraft,
+  methodErrorKey,
+  methodFieldId,
+  methodOptionsFor,
+  parseDraftAmount,
+  tradeInErrorKey,
+  tradeInFieldId,
+  tradeInFromDrafts,
+  withUnallocatedAmount,
+} from './paymentDrafts';
 
-/** Um sinal como o usuário digita: valor com máscara de moeda e a forma escolhida. */
-export interface DepositDraft {
-  key: string;
-  amount: string;
-  method: string;
-}
-
-/** Um aparelho da troca como o usuário digita; os ajustes vêm da simulação e só acompanham. */
-export interface TradeInDraft {
-  key: string;
-  model: string;
-  capacity: string;
-  color: string;
-  value: string;
-  adjustments: ReservationTradeInAdjustment[];
-}
-
-export type PaymentFieldErrors = Partial<Record<string, string>>;
-
-const DEPOSIT_METHODS = ['Pix', 'Dinheiro', 'Cartão', 'Cartão Débito', 'Outro'];
-
-let draftSequence = 0;
-const nextDraftKey = () => `draft-${++draftSequence}`;
-
-export const emptyDepositDraft = (): DepositDraft => ({ key: nextDraftKey(), amount: '', method: '' });
-
-// Hidrata já formatado (R$ 200,00): o parse do campo é em centavos, então
-// um valor cru como "200" seria relido como R$ 2,00 ao salvar a edição.
-const formatDraftAmount = (amount: number | null | undefined) =>
-  typeof amount === 'number' && amount > 0 ? formatCurrencyBRL(amount) : '';
-
-export const depositDraftsFromReservation = (reservation?: StockReservation | null): DepositDraft[] => {
-  const parts = reservation?.depositParts?.length
-    ? reservation.depositParts
-    : [{ amount: reservation?.depositAmount ?? 0, method: reservation?.depositPaymentMethod || '' }];
-  return parts.map((part) => ({ key: nextDraftKey(), amount: formatDraftAmount(part.amount), method: part.method || '' }));
-};
-
-export const emptyTradeInDraft = (): TradeInDraft => ({
-  key: nextDraftKey(), model: '', capacity: '', color: '', value: '', adjustments: [],
-});
-
-const tradeInDraftFromItem = (item: ReservationTradeInItem): TradeInDraft => ({
-  key: nextDraftKey(),
-  model: item.model,
-  capacity: item.capacity || '',
-  color: item.color || '',
-  value: formatDraftAmount(item.value),
-  adjustments: item.adjustments ?? [],
-});
-
-/** Sempre ao menos uma linha, para a troca poder ser digitada à mão. */
-export const tradeInDraftsFrom = (tradeIn?: ReservationTradeIn | null): TradeInDraft[] => {
-  const drafts = reservationTradeInItems(tradeIn).map(tradeInDraftFromItem);
-  return drafts.length > 0 ? drafts : [emptyTradeInDraft()];
-};
-
-const parseDraftAmount = (value: string): number | null => {
-  if (!value.trim()) return null;
-  const parsed = parseCurrencyBRL(value);
-  return Number.isFinite(parsed) ? parsed : Number.NaN;
-};
-
-export const amountFieldId = (index: number) => (index === 0 ? 'reservation-deposit-amount' : `reservation-deposit-amount-${index + 1}`);
-export const methodFieldId = (index: number) => (index === 0 ? 'reservation-deposit-method' : `reservation-deposit-method-${index + 1}`);
-const amountErrorKey = (index: number) => `amount:${index}`;
-const methodErrorKey = (index: number) => `method:${index}`;
-
-/** Sinais preenchidos (sem os vazios) — o que é salvo e o que entra na mensagem. */
-export const depositPartsFromDrafts = (drafts: DepositDraft[]): ReservationDepositPart[] =>
-  drafts
-    .map((draft) => ({ amount: parseDraftAmount(draft.amount) ?? 0, method: draft.method.trim() }))
-    .filter((part) => Number.isFinite(part.amount) && part.amount > 0);
-
-const tradeInItemFromDraft = (draft: TradeInDraft): ReservationTradeInItem => {
-  const capacity = draft.capacity.trim();
-  const color = draft.color.trim();
-  return {
-    model: draft.model.trim(),
-    value: parseDraftAmount(draft.value) ?? 0,
-    ...(capacity && { capacity }),
-    ...(color && { color }),
-    ...(draft.adjustments.length > 0 && { adjustments: draft.adjustments }),
-  };
-};
-
-export const tradeInFromDrafts = (drafts: TradeInDraft[]): ReservationTradeIn | null =>
-  buildReservationTradeIn(drafts.map(tradeInItemFromDraft).filter((item) => item.model));
-
-const tradeInFieldId = (field: 'description' | 'capacity' | 'color' | 'value', index: number) =>
-  `reservation-trade-in-${field}${index === 0 ? '' : `-${index + 1}`}`;
-const tradeInErrorKey = (index: number) => `tradeIn:${index}`;
-const isTradeInMissingModel = (draft: TradeInDraft) =>
-  !draft.model.trim() && Boolean(draft.value.trim() || draft.capacity.trim() || draft.color.trim());
-
-/** Erros por campo e o id do primeiro campo inválido, para levar o foco até ele. */
-export const validatePaymentDrafts = (
-  drafts: DepositDraft[],
-  tradeIns: TradeInDraft[]
-): { errors: PaymentFieldErrors; firstInvalidId: string | null } => {
-  const errors: PaymentFieldErrors = {};
-  let firstInvalidId: string | null = null;
-  const flag = (key: string, id: string, message: string) => {
-    errors[key] = message;
-    firstInvalidId = firstInvalidId ?? id;
-  };
-
-  drafts.forEach((draft, index) => {
-    const amount = parseDraftAmount(draft.amount);
-    if (amount !== null && (!Number.isFinite(amount) || amount < 0)) {
-      flag(amountErrorKey(index), amountFieldId(index), 'Informe um valor de sinal válido.');
-    } else if (amount !== null && amount > 0 && !draft.method.trim()) {
-      flag(methodErrorKey(index), methodFieldId(index), 'Informe a forma do sinal.');
-    }
-  });
-
-  tradeIns.forEach((draft, index) => {
-    if (isTradeInMissingModel(draft)) {
-      flag(tradeInErrorKey(index), tradeInFieldId('description', index), 'Informe o aparelho da troca.');
-    }
-  });
-
-  return { errors, firstInvalidId };
-};
-
+export * from './paymentDrafts';
 const FieldError = ({ id, children }: { id: string; children: string }) => (
   <p id={id} role="alert" aria-label={children} className="mt-1 flex items-start gap-1.5 text-ios-footnote font-medium text-red-600 dark:text-red-400">
     <AlertCircle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
@@ -142,7 +42,10 @@ const FieldError = ({ id, children }: { id: string; children: string }) => (
 // visível, então o valor salvo é o valor exibido.
 const maskCurrency = (value: string) => (/\d/.test(value) ? formatCurrencyBRL(parseCurrencyBRL(value)) : '');
 
-const depositLabel = (index: number) => (index === 0 ? 'Sinal' : `Sinal ${index + 1}`);
+const depositLabel = (index: number, method: string) => {
+  const base = method === 'Devedor' ? 'Fica devendo' : 'Sinal';
+  return index === 0 ? base : `${base} ${index + 1}`;
+};
 const depositMethodLabel = (index: number) => (index === 0 ? 'Forma do sinal' : `Forma do sinal ${index + 1}`);
 const errorIdFor = (fieldId: string, error?: string) => (error ? `${fieldId}-error` : undefined);
 
@@ -151,17 +54,21 @@ interface DepositRowProps {
   index: number;
   amountError?: string;
   methodError?: string;
+  debtError?: string;
+  settings: CardFeeSettings;
   disabled: boolean;
   onChange: (changes: Partial<DepositDraft>) => void;
   onRemove: () => void;
 }
 
-const DepositRow: React.FC<DepositRowProps> = ({ draft, index, amountError, methodError, disabled, onChange, onRemove }) => {
-  const label = depositLabel(index);
+const DepositRow: React.FC<DepositRowProps> = ({ draft, index, amountError, methodError, debtError, settings, disabled, onChange, onRemove }) => {
+  const label = depositLabel(index, draft.method);
   const amountId = amountFieldId(index);
   const methodId = methodFieldId(index);
-  const hasAmount = (parseDraftAmount(draft.amount) ?? 0) > 0;
+  const amount = parseDraftAmount(draft.amount) ?? 0;
+  const hasAmount = amount > 0;
   return (
+    <div className="space-y-2">
     <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 items-start">
       <div className="min-w-0">
         <label className="ios-label" htmlFor={amountId}>{label}</label>
@@ -190,7 +97,7 @@ const DepositRow: React.FC<DepositRowProps> = ({ draft, index, amountError, meth
           aria-describedby={errorIdFor(methodId, methodError)}
         >
           <option value="">Selecione</option>
-          {DEPOSIT_METHODS.map((method) => <option key={method} value={method}>{method}</option>)}
+          {methodOptionsFor(draft.method).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
         {methodError && <FieldError id={`${methodId}-error`}>{methodError}</FieldError>}
       </div>
@@ -208,6 +115,19 @@ const DepositRow: React.FC<DepositRowProps> = ({ draft, index, amountError, meth
       ) : (
         <span className="w-11" aria-hidden="true" />
       )}
+    </div>
+    {hasAmount && (
+      <DepositMethodDetails
+        index={index}
+        draft={draft}
+        charge={cardChargeForDraft(draft, amount, settings)}
+        settings={settings}
+        debtError={debtError}
+        debtInstallmentsId={debtInstallmentsFieldId(index)}
+        disabled={disabled}
+        onChange={onChange}
+      />
+    )}
     </div>
   );
 };
@@ -359,33 +279,28 @@ const TradeInFields: React.FC<TradeInFieldsProps> = ({ tradeIns, errors, disable
   );
 };
 
-const BalanceLine: React.FC<{ label: string; value: string }> = ({ label, value }) => (
-  <div className="flex justify-between gap-2"><dt className="app-text-muted">{label}</dt><dd className="app-text-primary">{value}</dd></div>
-);
-
-interface PaymentBalanceProps {
-  price: number;
-  parts: ReservationDepositPart[];
-  tradeIn: ReservationTradeIn | null;
-}
-
-const PaymentBalance: React.FC<PaymentBalanceProps> = ({ price, parts, tradeIn }) => (
-  <dl className="rounded-ios-lg border app-border app-surface-soft p-3 text-sm space-y-1" aria-label="Resumo do pagamento">
-    <BalanceLine label="Valor do aparelho" value={formatCurrencyBRL(price)} />
-    {parts.length > 0 && <BalanceLine label="Sinais" value={`− ${formatCurrencyBRL(sumDepositParts(parts))}`} />}
-    {!!tradeIn?.value && <BalanceLine label="Troca" value={`− ${formatCurrencyBRL(tradeIn.value)}`} />}
-    <div className="flex justify-between gap-2 border-t app-border pt-1 font-semibold">
-      <dt className="app-text-primary">Falta pagar</dt>
-      <dd className="app-text-primary">{formatCurrencyBRL(reservationRemainingAmount(price, parts, tradeIn))}</dd>
-    </div>
-  </dl>
-);
+/** Lança o que falta do preço como sinal; depois a pessoa escolhe a forma (cartão parcelado, Pix, Devedor…). */
+const PayRemainingButton: React.FC<{ amount: number; disabled: boolean; onClick: () => void }> = ({ amount, disabled, onClick }) => {
+  if (amount <= 0) return null;
+  return (
+    <button
+      type="button"
+      className="ios-button-secondary ml-2 inline-flex h-9 items-center gap-1.5 px-3 text-xs"
+      onClick={onClick}
+      disabled={disabled}
+      title="Lançar o restante do valor como sinal; depois escolha a forma (cartão parcelado, Pix, Devedor…)"
+    >
+      Pagar o restante · {formatCurrencyBRL(amount)}
+    </button>
+  );
+};
 
 interface ReservationPaymentFieldsProps {
   deposits: DepositDraft[];
   tradeIns: TradeInDraft[];
   errors: PaymentFieldErrors;
   sellPrice?: number | null;
+  cardFeeSettings?: CardFeeSettings;
   disabled?: boolean;
   onDepositsChange: (deposits: DepositDraft[]) => void;
   onTradeInsChange: (tradeIns: TradeInDraft[]) => void;
@@ -397,6 +312,7 @@ export const ReservationPaymentFields: React.FC<ReservationPaymentFieldsProps> =
   tradeIns,
   errors,
   sellPrice,
+  cardFeeSettings = DEFAULT_CARD_FEE_SETTINGS,
   disabled = false,
   onDepositsChange,
   onTradeInsChange,
@@ -404,12 +320,12 @@ export const ReservationPaymentFields: React.FC<ReservationPaymentFieldsProps> =
 }) => {
   const updateDeposit = (index: number, changes: Partial<DepositDraft>) => {
     onDepositsChange(deposits.map((draft, position) => (position === index ? { ...draft, ...changes } : draft)));
-    onClearError(amountErrorKey(index), methodErrorKey(index));
+    onClearError(amountErrorKey(index), methodErrorKey(index), debtErrorKey(index));
   };
 
   const removeDeposit = (index: number) => {
     onDepositsChange(deposits.filter((_, position) => position !== index));
-    onClearError(amountErrorKey(index), methodErrorKey(index));
+    onClearError(amountErrorKey(index), methodErrorKey(index), debtErrorKey(index));
   };
 
   const updateTradeIn = (index: number, changes: Partial<TradeInDraft>) => {
@@ -423,11 +339,14 @@ export const ReservationPaymentFields: React.FC<ReservationPaymentFieldsProps> =
     onClearError(...tradeIns.map((_, position) => tradeInErrorKey(position)));
   };
 
-  const parts = depositPartsFromDrafts(deposits);
+  const parts = depositPartsFromDrafts(deposits, cardFeeSettings);
   const parsedTradeIn = tradeInFromDrafts(tradeIns);
   const price = typeof sellPrice === 'number' && sellPrice > 0 ? sellPrice : 0;
   const showBalance = price > 0 && (parts.length > 0 || !!parsedTradeIn?.value);
   const lastDepositFilled = !!parseDraftAmount(deposits[deposits.length - 1]?.amount ?? '');
+  const unallocated = reservationUnallocatedAmount(price, parts, parsedTradeIn);
+
+  const fillUnallocated = () => onDepositsChange(withUnallocatedAmount(deposits, unallocated));
 
   return (
     <div className="space-y-4">
@@ -440,6 +359,8 @@ export const ReservationPaymentFields: React.FC<ReservationPaymentFieldsProps> =
             index={index}
             amountError={errors[amountErrorKey(index)]}
             methodError={errors[methodErrorKey(index)]}
+            debtError={errors[debtErrorKey(index)]}
+            settings={cardFeeSettings}
             disabled={disabled}
             onChange={(changes) => updateDeposit(index, changes)}
             onRemove={() => removeDeposit(index)}
@@ -455,6 +376,7 @@ export const ReservationPaymentFields: React.FC<ReservationPaymentFieldsProps> =
           <Plus size={14} aria-hidden="true" />
           Adicionar outro sinal
         </button>
+        <PayRemainingButton amount={unallocated} disabled={disabled} onClick={fillUnallocated} />
       </fieldset>
 
       <TradeInFields

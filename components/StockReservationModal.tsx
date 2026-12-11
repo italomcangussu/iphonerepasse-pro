@@ -4,7 +4,7 @@ import Modal from './ui/Modal';
 import IOSButton from './ui/IOSButton';
 import { Combobox } from './ui/Combobox';
 import { getCpfOrCnpjLabel, maskPhoneInput } from '../utils/inputMasks';
-import { Customer, ReservationTradeIn, StockItem, StockReservation, StockReservationInput } from '../types';
+import { CardFeeSettings, Customer, ReservationTradeIn, StockItem, StockReservation, StockReservationInput } from '../types';
 import { toReservationCalendarDay } from '../utils/reservations';
 import {
   DEFAULT_RESERVATION_MESSAGE_TEMPLATE,
@@ -13,7 +13,7 @@ import {
   renderReservationMessage,
   type ReservationMessageContext,
 } from '../lib/reservationMessage';
-import { sumDepositParts } from '../lib/reservationDeposits';
+import { depositSummaryOf } from '../lib/reservationDeposits';
 import {
   ReservationPaymentFields,
   depositDraftsFromReservation,
@@ -50,6 +50,8 @@ interface StockReservationModalProps {
   /** Troca já combinada (ex.: na simulação) para uma reserva NOVA; editável. */
   initialTradeIn?: ReservationTradeIn | null;
   customers?: Customer[];
+  /** Taxas do cartão para mostrar parcelas e acréscimo do sinal; sem elas, as padrão. */
+  cardFeeSettings?: CardFeeSettings;
   customerToSelectId?: string | null;
   isSaving?: boolean;
   /** Template padrão da loja (configurável); cai no padrão do app quando vazio. */
@@ -94,6 +96,7 @@ export const StockReservationModal: React.FC<StockReservationModalProps> = ({
   initialReservation,
   initialTradeIn = null,
   customers = [],
+  cardFeeSettings,
   customerToSelectId,
   isSaving = false,
   messageTemplate,
@@ -166,7 +169,7 @@ export const StockReservationModal: React.FC<StockReservationModalProps> = ({
     setErrors((current) => ({ ...current, customer: undefined, phone: undefined }));
   }, [customerToSelectId, customers, open]);
 
-  const depositParts = useMemo(() => depositPartsFromDrafts(deposits), [deposits]);
+  const depositParts = useMemo(() => depositPartsFromDrafts(deposits, cardFeeSettings), [cardFeeSettings, deposits]);
   const parsedTradeIn = useMemo(() => tradeInFromDrafts(tradeIns), [tradeIns]);
 
   const customerOptions = useMemo(() => {
@@ -288,8 +291,7 @@ export const StockReservationModal: React.FC<StockReservationModalProps> = ({
       customerName: trimmedName,
       customerPhone: trimmedPhone,
       expiresAt: expiresAt || null,
-      depositAmount: depositParts.length > 0 ? sumDepositParts(depositParts) : null,
-      depositPaymentMethod: depositParts[0]?.method || null,
+      ...depositSummaryOf(depositParts),
       depositParts,
       tradeIn: parsedTradeIn,
       notes: notes.trim() || null,
@@ -397,6 +399,7 @@ export const StockReservationModal: React.FC<StockReservationModalProps> = ({
           tradeIns={tradeIns}
           errors={errors}
           sellPrice={stockItem?.sellPrice}
+          cardFeeSettings={cardFeeSettings}
           disabled={isSaving}
           onDepositsChange={setDeposits}
           onTradeInsChange={setTradeIns}

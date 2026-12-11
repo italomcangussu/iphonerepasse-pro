@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { Condition, Customer, DeviceType, StockItem, StockStatus, WarrantyType } from '../types';
 import { StockReservationModal } from './StockReservationModal';
+import { DEFAULT_CARD_FEE_SETTINGS, calculateCardCharge, getCardRate } from '../utils/cardFees';
+import { formatCurrencyBRL } from '../utils/inputMasks';
 
 const stockItem: StockItem = {
   id: 'stk-1',
@@ -225,6 +227,69 @@ describe('StockReservationModal', () => {
       }),
       expect.anything()
     );
+  });
+
+  it('pays the whole device on the card in 10x with the surcharge charged to the customer', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(<StockReservationModal open stockItem={stockItem} customers={customers} onClose={vi.fn()} onSave={onSave} />);
+
+    await user.click(screen.getByRole('combobox', { name: 'Cliente' }));
+    await user.type(screen.getByPlaceholderText('Buscar cliente cadastrado...'), 'maria');
+    await user.click(screen.getByRole('option', { name: /MARIA CLIENTE/i }));
+
+    await user.click(screen.getByRole('button', { name: /Pagar o restante · R\$ 6\.700,00/ }));
+    expect(screen.getByLabelText('Sinal')).toHaveValue('R$ 6.700,00');
+    await user.selectOptions(screen.getByLabelText('Forma do sinal'), 'Cartão');
+    await user.selectOptions(screen.getByLabelText('Parcelas'), '10');
+
+    const charge = calculateCardCharge(6700, getCardRate(DEFAULT_CARD_FEE_SETTINGS, 'visa_master', 10), 10);
+    expect(screen.getByText(/Cliente paga/)).toHaveTextContent(`Cliente paga ${formatCurrencyBRL(charge.customerAmount)} em 10x no cartão`);
+    expect(screen.getByLabelText('Resumo do pagamento')).toHaveTextContent('Falta pagarR$ 0,00');
+    expect(screen.queryByRole('button', { name: /Pagar o restante/ })).not.toBeInTheDocument();
+    expect(screen.getByTestId('reservation-message-preview')).toHaveTextContent(
+      `Entrada recebida: ${formatCurrencyBRL(charge.customerAmount)} (Cartão Visa / Master 10x)`
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Salvar reserva' }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      depositAmount: 6700,
+      depositPaymentMethod: 'Cartão',
+      depositParts: [{
+        amount: 6700, method: 'Cartão', cardBrand: 'visa_master', installments: 10,
+        customerAmount: charge.customerAmount, feeRate: charge.feeRate, feeAmount: charge.feeAmount,
+      }],
+    }), expect.anything());
+  });
+
+  it('leaves part as Devedor without counting it as a paid deposit', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(<StockReservationModal open stockItem={stockItem} customers={customers} onClose={vi.fn()} onSave={onSave} />);
+
+    await user.click(screen.getByRole('combobox', { name: 'Cliente' }));
+    await user.type(screen.getByPlaceholderText('Buscar cliente cadastrado...'), 'maria');
+    await user.click(screen.getByRole('option', { name: /MARIA CLIENTE/i }));
+
+    await user.type(screen.getByLabelText('Sinal'), '50000');
+    await user.selectOptions(screen.getByLabelText('Forma do sinal'), 'Pix');
+    await user.click(screen.getByRole('button', { name: 'Adicionar outro sinal' }));
+    await user.type(screen.getByLabelText('Sinal 2'), '100000');
+    await user.selectOptions(screen.getByLabelText('Forma do sinal 2'), 'Devedor');
+    expect(screen.getByLabelText('Fica devendo 2')).toHaveValue('R$ 1.000,00');
+    await user.clear(screen.getByLabelText('Parcelas da dívida'));
+    await user.type(screen.getByLabelText('Parcelas da dívida'), '3');
+
+    const summary = screen.getByLabelText('Resumo do pagamento');
+    expect(summary).toHaveTextContent('Falta pagarR$ 6.200,00');
+    expect(summary).toHaveTextContent('fica devendo (dívida na venda)R$ 1.000,00');
+
+    await user.click(screen.getByRole('button', { name: 'Salvar reserva' }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      depositAmount: 500,
+      depositPaymentMethod: 'Pix',
+      depositParts: [{ amount: 500, method: 'Pix' }, { amount: 1000, method: 'Devedor', debtInstallments: 3 }],
+    }), expect.anything());
   });
 
   it('asks for the method of every extra deposit before saving', async () => {

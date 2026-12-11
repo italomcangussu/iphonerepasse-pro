@@ -1,6 +1,7 @@
 import { formatCurrencyBRL } from '../utils/inputMasks';
 import { formatReservationDayBR } from '../utils/reservations';
 import type { ReservationDepositPart, ReservationTradeIn } from '../types';
+import { describeDepositMethod, isDebtDepositPart } from './reservationDeposits';
 
 /**
  * Mensagem automática de confirmação de reserva.
@@ -62,18 +63,24 @@ const depositParts = (context: ReservationMessageContext): ReservationDepositPar
   return parts.filter((part) => positive(part.amount) > 0);
 };
 
+/** Só o que o cliente já pagou: a parte em Devedor não é sinal recebido. */
 const depositTotal = (context: ReservationMessageContext): number =>
-  depositParts(context).reduce((total, part) => total + positive(part.amount), 0);
+  depositParts(context).filter((part) => !isDebtDepositPart(part)).reduce((total, part) => total + positive(part.amount), 0);
 
 const depositMethods = (context: ReservationMessageContext): string =>
-  [...new Set(depositParts(context).map((part) => text(part.method)).filter(Boolean))].join(' + ');
+  [...new Set(depositParts(context).filter((part) => !isDebtDepositPart(part)).map((part) => text(part.method)).filter(Boolean))].join(' + ');
 
-/** "R$ 500,00 (Pix) + R$ 300,00 (Dinheiro)" */
+/** No cartão com acréscimo, o cliente vê o que pagou de fato. */
+const describeDepositPart = (part: ReservationDepositPart): string => {
+  const charged = positive(part.customerAmount);
+  const amount = charged > positive(part.amount) ? charged : positive(part.amount);
+  const method = text(part.method) && describeDepositMethod(part);
+  return [formatCurrencyBRL(amount), method && `(${method})`].filter(Boolean).join(' ');
+};
+
+/** "R$ 500,00 (Pix) + R$ 4.600,00 (Cartão Visa / Master 10x) + R$ 1.000,00 (fica devendo)" */
 const describeDeposits = (context: ReservationMessageContext): string =>
-  depositParts(context)
-    .map((part) => [formatCurrencyBRL(positive(part.amount)), text(part.method) && `(${text(part.method)})`]
-      .filter(Boolean).join(' '))
-    .join(' + ');
+  depositParts(context).map(describeDepositPart).join(' + ');
 
 const tradeInValue = (context: ReservationMessageContext): number => positive(context.tradeIn?.value);
 

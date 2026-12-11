@@ -112,11 +112,24 @@ export interface StockItem {
 export type StockReservationStatus = 'active' | 'released' | 'sold';
 
 /** Um sinal da reserva: cada forma de pagamento entra na sua conta. */
+/**
+ * Um sinal da reserva. `amount` é o que abate do preço (no cartão, o líquido da loja).
+ * `method` usa os tipos do PDV (`PaymentMethod['type']`) e o legado 'Outro'.
+ * 'Devedor' não entra no caixa: vira dívida na venda pelo PDV.
+ */
 export interface ReservationDepositPart {
   amount: number;
   method: string;
   transactionId?: string | null;
   refundTransactionId?: string | null;
+  cardBrand?: CardBrand;
+  installments?: number;
+  customerAmount?: number;
+  feeRate?: number;
+  feeAmount?: number;
+  debtDueDate?: string;
+  debtInstallments?: number;
+  debtNotes?: string;
 }
 
 export interface ReservationTradeInAdjustment {
